@@ -344,7 +344,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     // family view of a shared trip
     const shared = state.jobs.find((j) => j.shareToken);
     const t = shared && A.sharedTrip(shared.shareToken);
-    const fh = t && !t.ended ? `<h2>What the family link shows</h2><b>${esc(t.provider.name)}</b>, ${esc(t.provider.trade || '').toLowerCase()} · ${t.eta != null ? esc(t.eta) + ' min away' : esc(A.label(shared.status))}<div class="mute">A live map with the provider's position and the destination to about 500 m. No phone numbers. The link stops working when the job ends.</div>` : '';
+    const fh = t && !t.ended ? `<h2>What the family link shows</h2><b>${esc(t.provider.name)}</b>, ${esc(t.provider.trade || '').toLowerCase()} · ${t.etaMin != null ? esc(t.etaMin) + ' min away' : esc(A.label(shared.status))}<div class="mute">A live map with the provider's position and the destination to about 500 m. No phone numbers. The link stops working when the job ends.</div>` : '';
 
     const logh = events.slice(0, 40).map((e) => `<li><em class="${esc(e.t)}">${e.t === 'push' ? 'Push' : e.t === 'engine' ? 'Engine' : esc(e.t)}</em><span>${esc(e.m)}</span></li>`).join('') || '<li class="empty">Nothing yet.</li>';
     const ops = jh + ah + fh + logh;

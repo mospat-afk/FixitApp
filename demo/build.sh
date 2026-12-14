@@ -30,4 +30,7 @@ s2 = re.sub(r'_flutter\.loader\.load\(\{[\s\S]*?\}\);\s*$', '_flutter.loader.loa
 assert s2 != s, 'loader call not found'
 open(p, 'w').write(s2)
 PY
+# The web app does not use these, and the artifact host does not serve their types.
+rm -f "$OUT/app/assets/AssetManifest.bin" "$OUT/app/assets/NOTICES" "$OUT"/app/assets/shaders/*.frag
+rmdir "$OUT/app/assets/shaders" 2>/dev/null || true
 echo "demo built in $OUT ($(du -sh "$OUT" | cut -f1), $(find "$OUT" -type f | wc -l) files)"

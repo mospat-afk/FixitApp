@@ -31,6 +31,12 @@ Once the backend is deployed, set the repository variable `API_BASE` (Settings â
 
 `SHOW_CODES=1` shows login codes on screen, because no SMS gateway is connected yet. Remove it once SMS is wired up.
 
+## Investor demo
+
+[`demo/`](demo/) is a live, shareable demo for investors and stakeholders. The real Flutter app runs twice in phone frames: a customer, and Kabo the plumber (or a new provider applying). An operations panel shows a live map, jobs, provider applications and what the server is doing. An 8-step guided tour walks through booking, live tracking, ratings both ways and approving a new provider.
+
+It needs no server. `backend/api.js` (the same routes `server.js` uses) and `backend/core.js` run in the browser. `demo/shim.js` stands in for GPS, so Kabo drives to the customer at demo speed, and also provides storage and map tiles drawn from a simplified map of Gaborone. Build it with `bash demo/build.sh` and serve `demo/dist` from any static host. The demo build signs in the sample accounts itself (`--dart-define=DEMO=true`); production builds are unaffected.
+
 ## Verified
 
 - Engine rules (`backend/core.test.js`): nearest provider first and hand-over after 30 s, arrival within 80 m, trail deleted after rating, share links only while a job is active, three ratings of 2 or below trigger a review both ways.
