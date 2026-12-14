@@ -91,6 +91,10 @@ class AppState extends ChangeNotifier {
     if (api.token != null) {
       try {
         await _afterLogin(fresh: false);
+        if (!isProvider && await _readJoining()) {
+          joinAsProvider = true;
+          needsLocationChoice = false;
+        }
       } on ApiException catch (e) {
         if (e.status == 401) {
           await _clearSession();
@@ -134,9 +138,12 @@ class AppState extends ChangeNotifier {
     final r = await api.post('/api/otp/verify', {'phone': phone, 'code': code, 'name': name, 'locationConsent': 'manual'});
     api.token = (r as Map)['token'] as String;
     await _storage.write(key: 'token', value: api.token);
+    // Set before loading the account, so the customer screens never show in between.
+    joinAsProvider = asProvider;
     await _afterLogin(fresh: true);
     joinAsProvider = asProvider && !isProvider;
     if (joinAsProvider) needsLocationChoice = false;
+    await _saveJoining(joinAsProvider);
     notifyListeners();
   }
 
@@ -148,7 +155,7 @@ class AppState extends ChangeNotifier {
     _eventsSub ??= events.events.listen(_onEvent);
     events.start();
     await refreshJobs();
-    needsLocationChoice = fresh && !isProvider;
+    needsLocationChoice = fresh && !isProvider && !joinAsProvider;
     if (isProvider) {
       final loc = me!.provider!.location;
       if (loc != null) {
@@ -180,6 +187,26 @@ class AppState extends ChangeNotifier {
     joinAsProvider = false;
     try {
       await _storage.delete(key: 'token');
+    } catch (_) {}
+    await _saveJoining(false);
+  }
+
+  /// Remembers an unfinished provider application, so a reload goes back to it and not to the customer screens.
+  Future<bool> _readJoining() async {
+    try {
+      return await _storage.read(key: 'joining') == 'provider';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _saveJoining(bool on) async {
+    try {
+      if (on) {
+        await _storage.write(key: 'joining', value: 'provider');
+      } else {
+        await _storage.delete(key: 'joining');
+      }
     } catch (_) {}
   }
 
@@ -414,6 +441,7 @@ class AppState extends ChangeNotifier {
   /// Leaves the provider application started from the login screen and books as a customer instead.
   void skipProviderApplication() {
     joinAsProvider = false;
+    _saveJoining(false);
     needsLocationChoice = true;
     notifyListeners();
   }
@@ -450,6 +478,7 @@ class AppState extends ChangeNotifier {
     });
     me = Me.fromJson(m as Map<String, dynamic>);
     joinAsProvider = false;
+    await _saveJoining(false);
     needsLocationChoice = false;
     myLocation = base;
     activeJobs = [];

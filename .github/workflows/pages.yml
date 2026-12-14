@@ -20,12 +20,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
-        if: vars.API_BASE != ''
         with: { channel: stable, cache: true }
       - name: Interactive prototype at /
         run: |
           mkdir -p site
           cp prototype/index.html site/index.html
+      - name: Investor demo at /demo/ (the real app with the server running in the browser; no backend needed)
+        run: |
+          (cd app && flutter create --org bw.fixit --project-name fixit_connect --platforms web . && flutter pub get)
+          bash demo/build.sh
+          cp -r demo/dist site/demo
       - name: Flutter web app at /app/ (only when the repository variable API_BASE points at a deployed backend)
         if: vars.API_BASE != ''
         working-directory: app

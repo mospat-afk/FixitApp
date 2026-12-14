@@ -34,7 +34,7 @@ class ProviderApplicationScreen extends StatefulWidget {
 }
 
 class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
-  static const _titles = ['About you', 'Your work', 'Check and send'];
+  static const _titles = ['About you', 'Your service', 'Check and send'];
   final _forms = [GlobalKey<FormState>(), GlobalKey<FormState>()];
   final _scroll = ScrollController();
   late final TextEditingController _name, _licence, _fee, _bio;
@@ -253,7 +253,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
           DropdownButtonFormField<String>(
             initialValue: _trade,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Your service'),
+            decoration: const InputDecoration(labelText: "What's your service?"),
             items: [for (final sv in s.services) DropdownMenuItem(value: sv.name, child: Text('${sv.name}  ·  ${sv.category}', overflow: TextOverflow.ellipsis))],
             onChanged: (v) => setState(() => _trade = v),
             validator: (v) => v == null ? 'Choose your service' : null,

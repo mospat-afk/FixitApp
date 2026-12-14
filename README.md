@@ -14,7 +14,7 @@ The prototype: customer app, provider app and operations map side by side, on si
 
 Provider registration: "Join as a service provider" on the login screen, the 3-step application, the application tracker, and a declined application with the team's reason.
 
-![Join as a provider, step 1 About you, step 2 Your work, step 3 Check and send, the application tracker, a declined application](docs/screenshots/provider-registration.png)
+![Join as a provider, step 1 About you, step 2 Your service, step 3 Check and send, the application tracker, a declined application](docs/screenshots/provider-registration.png)
 
 ![The /admin verification page with one application](docs/screenshots/admin-verification.png)
 
@@ -36,6 +36,10 @@ Once the backend is deployed, set the repository variable `API_BASE` (Settings â
 [`demo/`](demo/) is a live, shareable demo for investors and stakeholders. The real Flutter app runs twice in phone frames: a customer, and Kabo the plumber (or a new provider applying). An operations panel shows a live map, jobs, provider applications and what the server is doing. An 8-step guided tour walks through booking, live tracking, ratings both ways and approving a new provider.
 
 It needs no server. `backend/api.js` (the same routes `server.js` uses) and `backend/core.js` run in the browser. `demo/shim.js` stands in for GPS, so Kabo drives to the customer at demo speed, and also provides storage and map tiles drawn from a simplified map of Gaborone. Build it with `bash demo/build.sh` and serve `demo/dist` from any static host. The demo build signs in the sample accounts itself (`--dart-define=DEMO=true`); production builds are unaffected.
+
+Open it at https://claude.ai/artifact/85KSLEFMJKnZb2CBraWP4u, or on GitHub Pages at https://mospat-afk.github.io/FixitApp/demo/ once Pages is on (Settings, Pages, Source: GitHub Actions): the Pages workflow builds and publishes it on every push to `main`.
+
+The "New provider" phone opens the sign-up in provider mode. In the web app, a link ending in `?join=provider` does the same.
 
 ## Verified
 
@@ -71,7 +75,7 @@ CI runs the engine rules, the API test, `flutter analyze`, `flutter test`, the A
 **Provider mode**
 - **Provider registration**: "Join as a service provider" on the login screen (or "Become a provider" from a customer account) opens a 3-step application:
   1. *About you*: full name, Omang number, and optional photos of the Omang and a selfie for the verification team.
-  2. *Your work*: service, trade licence number and optional licence photo (required for electricians, plumbers and pest control), years of experience, languages, fee, about, and a base pin on the map.
+  2. *Your service*: what you do, trade licence number and optional licence photo (required for electricians, plumbers and pest control), years of experience, languages, fee, about, and a base pin on the map.
   3. *Check and send*: a summary with tap-to-edit lines, what happens next, and the provider agreement.
 - Application tracker: received, documents checked, met in person, verified, with a notification at each step. A declined application shows the team's reason and an "Apply again" button with the details filled in.
 - Online switch. Location is shared only while online with the app open.

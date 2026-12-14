@@ -19,6 +19,9 @@ class AppConfig {
   static const demo = bool.fromEnvironment('DEMO');
   static String? get demoAs => demo ? Uri.base.queryParameters['as'] : null;
 
+  /// Web links ending in `?join=provider` (and the demo's `?as=new` phone) open the login screen in provider mode.
+  static bool get openAsProvider => kIsWeb && (Uri.base.queryParameters['join'] == 'provider' || demoAs == 'new');
+
   static const tileUrl = String.fromEnvironment('TILE_URL', defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
 
   /// Regulated trades: a licence number is required at sign-up and checked in person (same list as the server).

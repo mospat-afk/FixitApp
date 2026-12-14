@@ -267,6 +267,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const m = e.data, slot = slotOf(e.source);
     if (!m || !m.fx || !slot) return;
     ready(slot);
+    if (m.kind === 'hello') return;
     if (m.kind === 'req') {
       let r;
       try { r = api.handle({ method: m.method, path: m.path, query: m.query, headers: m.headers, body: m.body, origin: 'https://fixit.demo' }); }

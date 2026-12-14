@@ -16,6 +16,8 @@
   const streams = new Map(); // id -> ReadableStreamDefaultController
   const watchers = new Map(); // id -> success callback
   const post = (msg) => parentWin.postMessage(Object.assign({ fx: true }, msg), '*');
+  // Tells the page the app has drawn its first screen, even one that asks the server nothing (the sign-up screen).
+  window.addEventListener('flutter-first-frame', () => post({ kind: 'hello' }));
 
   window.addEventListener('message', (e) => {
     const m = e.data;

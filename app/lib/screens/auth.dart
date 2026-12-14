@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../services/location_service.dart';
 import '../state/app_state.dart';
 import '../ui/theme.dart';
@@ -39,7 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _codeSent = false;
   bool _terms = false;
   bool _busy = false;
-  bool _asProvider = false; // "Join as a provider": the application follows the login
+  bool _asProvider = AppConfig.openAsProvider; // "Join as a provider": the application follows the login
   String? _devCode;
 
   @override
