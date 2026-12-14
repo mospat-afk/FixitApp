@@ -18,6 +18,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--or);outline-offset:
 header{background:var(--or);color:#fff}
 header .in{max-width:1480px;margin:0 auto;padding:22px 20px 20px;display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}
+.mobile-only{display:none}@media (max-width:760px){.mobile-only{display:inline}}
 .logo i{width:36px;height:36px;border-radius:10px;background:#fff;color:var(--or);display:grid;place-items:center;font-style:normal;font-size:20px}
 h1{font-size:clamp(28px,2.7vw,40px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em;flex:1 1 460px}
 header p{margin:6px 0 0;font-size:17px;max-width:62ch;color:#fff}
@@ -88,22 +89,62 @@ section.about h2{grid-column:1/-1;margin:0;font-size:clamp(24px,2.4vw,32px);line
 section.about h3{margin:0 0 4px;font-size:17px;color:#fff}
 section.about p{margin:0;color:#c3cfdb;font-size:15.5px}
 footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);font-size:13.5px}
-@media (max-width:1460px){.stage{grid-template-columns:auto auto minmax(0,1fr)}.tour{grid-column:1/-1;order:-1}.tour ol{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}}
+.dot{display:none;width:9px;height:9px;border-radius:50%;background:var(--or);margin-left:6px;vertical-align:1px}
+.switch button.ping .dot{display:inline-block}
+.next{display:none;align-items:center;gap:10px;font-size:14px;line-height:1.35}
+.next>div{flex:1}
+.next small{display:block;color:var(--mute);font-size:12.5px;font-weight:700}
+.next b{display:block;font-size:15px}
+.next span{color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.next button{border:0;border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px;min-height:40px;flex:none}
+#nextGo{background:var(--or);color:#fff}#tourBtn{background:var(--card);color:var(--ink)}
+.restart{display:none;margin-top:12px;width:100%;border:0;border-radius:12px;background:var(--navy);color:#fff;font-weight:700;min-height:44px}
+.tourx{display:none;float:right;border:0;background:var(--card);color:var(--ink);border-radius:10px;min-height:40px;padding:6px 12px;font-weight:700}
+.scrim{display:none}
+@media (max-width:1460px){
+  header .in{padding-top:16px;padding-bottom:16px}
+  .stage{grid-template-columns:auto auto minmax(0,1fr)}
+  .bar{position:sticky;top:0;z-index:10;background:var(--bg);padding:10px 0;margin:-10px 0 12px;border-bottom:1px solid var(--line)}
+  .next{display:flex}
+  .tour{display:none}
+  .tour.open{display:block;position:fixed;left:0;right:0;bottom:0;max-height:78dvh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));z-index:30;box-shadow:0 -10px 30px rgba(0,0,0,.25);max-width:640px;margin:0 auto}
+  .tour.open .tourx{display:block}
+  .tour ol{grid-template-columns:minmax(0,1fr)}
+  .scrim.open{display:block;position:fixed;inset:0;background:rgba(15,27,42,.45);z-index:25}
+}
 @media (max-width:1180px){
-  .switch{display:flex}
-  .stage{grid-template-columns:minmax(0,1fr)}
-  .stage>[data-pane]{display:none}.stage>[data-pane].show{display:flex}
-  .stage>.ops[data-pane].show{display:grid}
+  .switch{display:flex;margin:0 0 10px}
+  .switch button{flex:1 1 0;padding:8px 10px}
+  .stage{grid-template-columns:minmax(0,1fr);position:relative}
+  .stage>[data-pane]:not(.show){position:absolute;left:0;top:0;width:100%;height:0;overflow:hidden;visibility:hidden;pointer-events:none}
   .phone{margin:0 auto}
 }
-@media (max-width:420px){.phone{width:100%}.device{transform:scale(.86);transform-origin:top center;margin-bottom:-108px}}
+@media (max-width:760px){
+  header{display:none}
+  #nextD{display:none}
+  .next b{font-size:14.5px}
+  .cust-title{display:none}
+  .tour .restart{display:block}
+  main{padding:0 0 16px}
+  .bar{margin:0 0 0;padding:8px 12px}
+  .switch{margin-bottom:8px;gap:4px}
+  .switch button{font-size:14px;padding:6px 6px;min-height:40px}
+  .phone{width:100%;gap:0}
+  .ptitle{min-height:0;font-size:14px;padding:4px 8px}
+  .ptabs button{min-height:34px;padding:4px 12px}
+  .device{width:100%;height:var(--app-h,600px);border-radius:0;padding:0;background:none;box-shadow:none}
+  .screen{width:100%;height:100%;border-radius:0}
+  .ops{padding:12px}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #map{max-height:none}
+}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header><div class="in">
   <div style="flex:1 1 560px">
-    <div class="logo"><i>F</i>FixIt Connect</div>
+    <div class="logo"><i>F</i>FixIt Connect <small class="mobile-only">· live demo</small></div>
     <h1 style="margin-top:12px">Book a trusted pro and watch them come to your door</h1>
     <p>This is the real FixIt Connect app, running twice: once as a customer and once as Kabo, a verified plumber. Follow the steps, or explore freely. Everything runs in your browser, with sample providers in Gaborone.</p>
   </div>
@@ -111,20 +152,30 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
 </div></header>
 
 <main>
-  <div class="switch" role="group" aria-label="Show">
-    <button data-show="customer" aria-pressed="true">Customer app</button>
-    <button data-show="provider" aria-pressed="false">Provider app</button>
-    <button data-show="ops" aria-pressed="false">Operations</button>
+  <div class="bar">
+    <div class="switch" role="group" aria-label="Show">
+      <button data-show="customer" aria-pressed="true">Customer<i class="dot" aria-hidden="true"></i></button>
+      <button data-show="provider" aria-pressed="false">Provider<i class="dot" aria-hidden="true"></i></button>
+      <button data-show="ops" aria-pressed="false">Operations<i class="dot" aria-hidden="true"></i></button>
+    </div>
+    <div class="next" aria-live="polite">
+      <div><small id="nextN"></small><b id="nextT"></b><span id="nextD"></span></div>
+      <button id="nextGo" hidden></button>
+      <button id="tourBtn" aria-expanded="false" aria-controls="tourPanel">Steps</button>
+    </div>
   </div>
+  <div class="scrim" id="scrim"></div>
   <div class="stage">
-    <aside class="panel tour" aria-label="Guided tour">
+    <aside class="panel tour" id="tourPanel" aria-label="Guided tour">
+      <button class="tourx" id="tourClose">Close</button>
       <h2>Try it in 8 steps</h2>
       <ol id="tour"></ol>
+      <button class="restart" id="reset2">Start over</button>
       <p class="note">Kabo drives at demo speed. Offers wait 30 seconds before moving to the next nearest plumber, as in the live service.</p>
     </aside>
 
     <div class="phone" data-pane="customer">
-      <div class="ptitle"><span class="who c" style="font-size:12px;border-radius:6px;padding:1px 7px">Customer</span> Neo, in Broadhurst</div>
+      <div class="ptitle cust-title"><span class="who c" style="font-size:12px;border-radius:6px;padding:1px 7px">Customer</span> Neo, in Broadhurst</div>
       <div class="device"><div class="screen" id="scr-customer">
         <iframe id="f-customer" title="Customer app" src="about:blank"></iframe>
         <div class="loading" id="l-customer">Opening the customer app<small>The first load takes a few seconds</small></div>
@@ -194,7 +245,8 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     gps = { customer: { ...HOME }, kabo: { lat: k.lat, lng: k.lng }, applicant: { lat: -24.6655, lng: 25.8875 } };
     frames = {};
     for (const slot of ['customer', 'kabo', 'applicant']) frames[slot] = $('f-' + slot);
-    load('customer'); load('kabo');
+    load('customer');
+    if (!tabs() || pane === 'provider') load('kabo'); else { frames.kabo.src = 'about:blank'; frames.kabo.dataset.loaded = ''; }
     $('f-applicant').src = 'about:blank'; $('f-applicant').dataset.loaded = '';
   }
   function load(slot) {
@@ -251,7 +303,9 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
       if (j.providerId === KABO) {
         const n = step(gps.kabo, j.loc, DRIVE_M);
         gps.kabo = { lat: n.lat, lng: n.lng };
-        for (const w of watches.values()) if (w.slot === 'kabo') reply(w.win, Object.assign({ kind: 'pos', id: w.id, speed: 14 }, gps.kabo));
+        let fed = false;
+        for (const w of watches.values()) if (w.slot === 'kabo') { fed = true; reply(w.win, Object.assign({ kind: 'pos', id: w.id, speed: 14 }, gps.kabo)); }
+        if (!fed) A.updateLocation(KABO, gps.kabo.lat, gps.kabo.lng); // his app is not open yet: his phone still reports in
       } else {
         const p = A.findProvider(j.providerId); // other sample providers have no phone in the demo: the simulator drives them
         const n = step(p, j.loc, DRIVE_M);
@@ -289,7 +343,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     ['c', 'Watch him come', 'Kabo drives toward the pin on both maps. Try "Share my trip with family".', (s) => s.jobs.some((j) => j.providerId === KABO && ['arrived', 'done', 'rated'].includes(j.status))],
     ['p', 'Finish the job', 'He arrives automatically within 80 m. On Kabo\'s phone, tap Job done.', (s) => s.jobs.some((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status))],
     ['c', 'Rate both ways', 'Rate Kabo as the customer, and rate the customer from Kabo\'s phone.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status === 'rated')],
-    ['o', 'Approve a new provider', 'Switch the right phone to "New provider" and apply. Then approve them under Provider applications.', (s) => s.providers.some((p) => p.status === 'verified' && p.appliedAt)]
+    ['o', 'Approve a new provider', 'On the provider phone, switch to "New provider" and apply. Then approve them in Operations, under Provider applications.', (s) => s.providers.some((p) => p.status === 'verified' && p.appliedAt)]
   ];
   const WHO = { c: 'Customer', p: 'Kabo', o: 'Operations' };
 
@@ -300,6 +354,23 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const now = doneFlags.findIndex((d) => !d);
     const tour = STEPS.map(([w, t, d], i) => `<li data-n="${i + 1}" class="${doneFlags[i] ? 'done' : i === now ? 'now' : ''}"><b><span class="who ${w}">${WHO[w]}</span>${esc(t)}</b><span>${esc(d)}</span></li>`).join('');
     if (tour !== lastTour) { $('tour').innerHTML = tour; lastTour = tour; }
+    const PANE = { c: 'customer', p: 'provider', o: 'ops' };
+    const GO = { customer: 'Open customer', provider: "Open Kabo's phone", ops: 'Open operations' };
+    if (now < 0) {
+      $('nextN').textContent = 'All 8 steps done'; $('nextT').textContent = 'Explore freely, or start over'; $('nextD').textContent = '';
+      $('nextGo').hidden = true;
+    } else {
+      const [w, t, d] = STEPS[now], want = now === 7 && pane === 'provider' ? (state.providers.some((p) => p.status === 'pending') ? 'ops' : 'provider') : PANE[w];
+      $('nextN').textContent = `Step ${now + 1} of 8 · ${WHO[w]}`; $('nextT').textContent = t; $('nextD').textContent = d;
+      $('nextGo').hidden = !tabs() || want === pane; $('nextGo').textContent = GO[want]; $('nextGo').dataset.to = want;
+    }
+    const kaboOffer = state.jobs.some((j) => j.status === 'offered' && j.offeredTo === KABO);
+    const need = {
+      customer: now >= 0 && STEPS[now][0] === 'c',
+      provider: kaboOffer || (now >= 0 && STEPS[now][0] === 'p'),
+      ops: state.providers.some((p) => p.status === 'pending') || (now >= 0 && STEPS[now][0] === 'o')
+    };
+    document.querySelectorAll('.switch button').forEach((b) => b.classList.toggle('ping', need[b.dataset.show] && b.dataset.show !== pane));
 
     const online = state.providers.filter((p) => p.verified && p.online).length;
     const live = state.jobs.filter((j) => ['offered', 'onway', 'arrived'].includes(j.status));
@@ -366,25 +437,45 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
   });
 
   // provider phone tabs
-  let providerTab = 'kabo';
+  let providerTab = 'kabo', pane = 'customer';
+  const tabs = () => matchMedia('(max-width:1180px)').matches;
   document.querySelector('.ptabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-p]'); if (!b) return;
     providerTab = b.dataset.p;
     document.querySelectorAll('.ptabs button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
     frames.kabo.classList.toggle('off', providerTab !== 'kabo');
     frames.applicant.classList.toggle('off', providerTab !== 'applicant');
-    if (providerTab === 'applicant' && !frames.applicant.dataset.loaded) load('applicant');
+    if (!frames[providerTab].dataset.loaded) load(providerTab);
     else $('l-provider').classList.add('gone');
   });
 
-  // narrow screens: one pane at a time
-  document.querySelector('.switch').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-show]'); if (!b) return;
-    document.querySelectorAll('.switch button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    document.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('show', p.dataset.pane === b.dataset.show));
-  });
-  document.querySelector('[data-pane=customer]').classList.add('show');
+  // narrow screens: one pane at a time, the others stay running out of sight
+  function show(name) {
+    pane = name;
+    document.querySelectorAll('.switch button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.show === name)));
+    document.querySelectorAll('[data-pane]').forEach((p) => p.classList.toggle('show', p.dataset.pane === name));
+    if (name === 'provider' && !frames[providerTab].dataset.loaded) load(providerTab);
+    fit(); render();
+  }
+  document.querySelector('.switch').addEventListener('click', (e) => { const b = e.target.closest('button[data-show]'); if (b) show(b.dataset.show); });
+  $('nextGo').addEventListener('click', (e) => { show(e.currentTarget.dataset.to); scrollTo(0, 0); });
+  const sheet = (open) => { $('tourPanel').classList.toggle('open', open); $('scrim').classList.toggle('open', open); $('tourBtn').setAttribute('aria-expanded', String(open)); if (open) $('tourClose').focus(); };
+  $('tourBtn').addEventListener('click', () => sheet(true));
+  $('tourClose').addEventListener('click', () => { sheet(false); $('tourBtn').focus(); });
+  $('scrim').addEventListener('click', () => sheet(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('tourPanel').classList.contains('open')) sheet(false); });
 
+  // phones: the app fills the screen below the bars, so its own bottom tabs stay in view
+  function fit() {
+    if (!matchMedia('(max-width:760px)').matches) return document.documentElement.style.removeProperty('--app-h');
+    const scr = document.querySelector(`[data-pane=${pane === 'ops' ? 'customer' : pane}] .screen`);
+    const shown = document.querySelector('[data-pane].show .screen') || scr;
+    const top = shown.getBoundingClientRect().top + scrollY;
+    document.documentElement.style.setProperty('--app-h', Math.max(400, Math.round(innerHeight - top)) + 'px');
+  }
+  addEventListener('resize', fit);
+
+  $('reset2').addEventListener('click', () => { sheet(false); $('reset').click(); });
   $('reset').addEventListener('click', () => {
     for (const off of streams.values()) off();
     document.querySelector('.ptabs [data-p=kabo]').click();
@@ -392,7 +483,8 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     boot(); render();
   });
 
-  boot(); render();
+  document.querySelector('[data-pane=customer]').classList.add('show');
+  fit(); boot(); render();
   setInterval(tick, TICK);
 }
 </script>
