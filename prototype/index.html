@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FixIt Connect prototype</title>
+<meta name="claude:search" content="Interactive prototype of a service-provider marketplace that works on any phone. Two simulated basic phones use a USSD menu and SMS while a simulated smartphone app books the same jobs, all running on one shared backend engine shown in a live log. Similar to a clickable app mock-up or USSD simulator for handymen, plumbers and electricians.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1620);--ink:light-dark(#0f1b2a,#e8eef4);--mute:light-dark(#5b6876,#9aa9b8);--sky:light-dark(#6da9d2,#1c3b55);--skyink:light-dark(#0f1b2a,#e8eef4);--line:light-dark(#dde4ea,#24323f);--card:light-dark(#f4f7fa,#13212d);--acc:#f26b21;--ok:#1f8a4c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--sky);color:var(--skyink);padding:22px 16px 18px}
+.wrap{max-width:1240px;margin:0 auto}
+.hero h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800;letter-spacing:-.01em}
+.hero p{margin:0;max-width:66ch;font-size:17px}
+.stripe{height:10px;background:linear-gradient(#fff 0 25%,#0f1b2a 25% 75%,#fff 75%)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700;background:var(--ink);color:var(--bg)}
+.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+.btn.acc{background:var(--acc);color:#fff}
+details.tour{margin-top:14px;background:light-dark(#ffffffcc,#0c1620cc);border-radius:12px;padding:10px 14px;max-width:880px}
+details.tour summary{font-weight:700;cursor:pointer;min-height:28px}
+details.tour ol{margin:8px 0 4px;padding-left:22px}
+details.tour li{margin:4px 0}
+kbd{font-family:VT323,monospace;font-size:18px;background:light-dark(#eef2f5,#1f2e3b);padding:0 6px;border-radius:5px}
+.sample{font-size:13px;color:var(--mute);margin-top:8px}
+.hero .sample{color:inherit;opacity:.8}
+</style>
+<header class="hero">
+  <div class="wrap">
+    <h1>One job, any phone</h1>
+    <p>A customer on a basic phone dials <b>*123#</b>, a plumber accepts by SMS, and a smartphone user books through the app. All three share one backend engine, the same code as the starter server.</p>
+    <details class="tour" id="tour">
+      <summary>Try it in 2 minutes</summary>
+      <ol>
+        <li>On the <b>customer basic phone</b>, key in <kbd>*123#</kbd> and press the green call key. Choose <kbd>1</kbd> Accept, then <kbd>1</kbd> Request, <kbd>1</kbd> Plumber, <kbd>2</kbd> Tlokweng, <kbd>1</kbd> Now, <kbd>1</kbd> Kabo.</li>
+        <li>On <b>Kabo's phone</b> (the plumber), tap the <b>YES</b> reply chip under the phone, or dial <kbd>*123#</kbd> and accept from the menu.</li>
+        <li>The customer gets an SMS with Kabo's number. When Kabo replies <b>DONE</b>, the customer rates by SMS.</li>
+        <li>In the <b>smartphone app</b>, log in and book an electrician. Answer for any provider from the <b>Backend</b> panel, or press "No answer" to see the job move to the next provider.</li>
+        <li>Register as a new provider from a basic phone (menu option 4), then verify them in the Backend.</li>
+      </ol>
+    </details>
+    <div class="bar">
+      <button class="btn" id="reset">Reset demo</button>
+    </div>
+    <div class="sample">Names, numbers and providers are sample data. *123# stands in for the code BOCRA would assign.</div>
+  </div>
+</header>
+<div class="stripe" aria-hidden="true"></div>
+
+<style>
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:8px 12px}
+.tabs button{flex:none;border:0;background:none;padding:10px 14px;min-height:44px;border-radius:10px;font-weight:600;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs .dot[hidden]{display:none}.tabs .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
+@media(min-width:1100px){.tabs{display:none}}
+.stage{max-width:1240px;margin:0 auto;padding:20px 16px 28px;display:grid;gap:24px}
+@media(min-width:1100px){.stage{grid-template-columns:repeat(3,minmax(0,1fr))}.panel{display:block!important}.panel.wide{grid-column:1/-1}}
+.panel{display:none}
+.panel.on{display:block}
+.panel>h2{font-size:20px;margin:0 0 2px;line-height:1.2}
+.panel>.who{color:var(--mute);font-size:14px;margin:0 0 14px}
+</style>
+<nav class="tabs" role="tablist" aria-label="Devices">
+  <button role="tab" data-v="cust" aria-selected="true">Customer phone<span class="dot" hidden></span></button>
+  <button role="tab" data-v="prov" aria-selected="false">Kabo's phone<span class="dot" hidden></span></button>
+  <button role="tab" data-v="app" aria-selected="false">Smartphone app<span class="dot" hidden></span></button>
+  <button role="tab" data-v="back" aria-selected="false">Backend</button>
+</nav>
+
+<style>
+.fpw{display:flex;flex-direction:column;align-items:center;gap:12px}
+.fp{width:248px;background:#24272c;border-radius:34px 34px 46px 46px;padding:18px 16px 22px;box-shadow:0 18px 40px -18px #000a,inset 0 2px 0 #ffffff1a;outline:none}
+.fp.red{background:#7a2420}
+.fp.shake{animation:shake .5s}
+@keyframes shake{20%{transform:translateX(-4px) rotate(-1deg)}40%{transform:translateX(4px) rotate(1deg)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
+.ear{width:54px;height:6px;border-radius:3px;background:#0006;margin:0 auto 12px}
+.lcd{background:#c4d4b6;color:#16240f;border-radius:10px;height:228px;padding:6px 8px;font:20px/1.02 VT323,monospace;display:flex;flex-direction:column;position:relative;overflow:hidden;box-shadow:inset 0 0 0 3px #0003}
+.sb{display:flex;justify-content:space-between;font-size:17px;border-bottom:1px solid #16240f55;padding-bottom:2px;margin-bottom:4px}
+.body{flex:1;overflow-y:auto;white-space:pre-wrap;word-break:break-word;scrollbar-width:thin}
+.sk{display:flex;justify-content:space-between;font-size:18px;border-top:1px solid #16240f55;padding-top:2px;margin-top:3px;min-height:20px}
+.sk span{flex:1}.sk span:nth-child(2){text-align:center}.sk span:last-child{text-align:right}
+.big{font-size:34px;text-align:center;margin-top:30px;letter-spacing:1px;word-break:break-all}
+.hint{font-size:17px;text-align:center;opacity:.75;margin-top:16px}
+.uin{width:100%;background:#b3c6a3;border:0;border-bottom:2px solid #16240f;font:20px VT323,monospace;color:#16240f;padding:1px 4px;margin-top:4px;outline:none}
+.banner{position:absolute;left:6px;right:6px;top:30px;background:#16240f;color:#c4d4b6;padding:6px 8px;border-radius:6px;font-size:18px}
+.msg{padding:2px 0;border-bottom:1px dotted #16240f66}
+.msg.sel{background:#16240f;color:#c4d4b6}
+.msg.unread::before{content:"\2022 "}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.keys button{height:40px;border:0;border-radius:14px;background:#3a3e45;color:#f2f2f2;font:600 18px Figtree,sans-serif;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 -2px 0 #0005}
+.fp.red .keys button{background:#93332d}
+.keys button small{font-size:9px;font-weight:500;opacity:.7;letter-spacing:.06em}
+.keys button:active{transform:translateY(1px)}
+.keys .call{background:#1f8a4c!important}.keys .end{background:#c9302c!important}
+.keys .nav{background:#2f3238!important;font-size:13px}
+.fp.red .keys .nav{background:#5e1c19!important}
+.compose{display:flex;gap:6px;width:100%;max-width:300px}
+.compose input{flex:1;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);min-height:44px}
+.compose button{border:0;border-radius:10px;background:var(--ink);color:var(--bg);padding:0 14px;font-weight:700;min-height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:300px;min-height:10px}
+.chips button{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:8px 12px;min-height:40px;font-weight:600;font-size:14px}
+.cap{font-size:13px;color:var(--mute);text-align:center;max-width:290px;margin:0}
+</style>
+<main class="stage">
+  <section class="panel on" data-p="cust">
+    <h2>Customer on a basic phone</h2>
+    <p class="who">Mma Dikeledi, 71 000 001, Mascom. No data, no app.</p>
+    <div class="fpw" id="ph1"></div>
+  </section>
+  <section class="panel" data-p="prov">
+    <h2>Provider on a basic phone</h2>
+    <p class="who">Kabo Molefe, plumber, 72 000 002, Orange.</p>
+    <div class="fpw" id="ph2"></div>
+  </section>
+
+<style>
+.sp{width:300px;height:620px;margin:0 auto;border-radius:44px;background:#11161c;padding:12px;box-shadow:0 18px 40px -18px #000a}
+.scr{height:100%;border-radius:34px;overflow:hidden;background:#fff;color:#0f1b2a;display:flex;flex-direction:column;position:relative;font-size:15px}
+.notch{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:700}
+.ab{flex:1;overflow-y:auto;padding:4px 16px 16px}
+.nav3{display:flex;border-top:1px solid #e4e9ee;background:#fff}
+.nav3 button{flex:1;border:0;background:none;padding:8px 0 10px;font-size:12px;font-weight:600;color:#6b7785;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px}
+.nav3 button.on{color:#0f1b2a}
+.nav3 svg{width:22px;height:22px}
+.ab h3{font-size:22px;line-height:1.15;margin:6px 0 10px}
+.ab label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:#3b4652}
+.ab input,.ab select,.ab textarea{width:100%;font-size:16px;border:1px solid #d3dbe3;border-radius:10px;padding:10px;background:#fff;color:#0f1b2a}
+.ab textarea{min-height:70px;resize:vertical}
+.cta{width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;padding:13px;margin-top:14px;min-height:48px;font-size:16px}
+.cta:disabled{opacity:.45;cursor:not-allowed}
+.cta.alt{background:#0f1b2a}
+.cta.line{background:#fff;color:#0f1b2a;box-shadow:inset 0 0 0 2px #0f1b2a}
+.cta.danger{background:#fff;color:#c9302c;box-shadow:inset 0 0 0 2px #c9302c}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{border:0;border-radius:14px;background:#eef4f9;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#0f1b2a;min-height:84px}
+.tile svg{width:30px;height:30px;color:#2a6f9e}
+.seg{display:flex;background:#eef2f5;border-radius:10px;padding:3px}
+.seg button{flex:1;border:0;background:none;border-radius:8px;padding:8px 0;font-weight:600;font-size:14px;color:#0f1b2a;min-height:38px}
+.seg button.on{background:#fff;box-shadow:0 1px 3px #0002}
+.pc{border:1px solid #e1e7ed;border-radius:14px;padding:12px;margin-top:10px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center}
+.av{width:42px;height:42px;border-radius:50%;background:#2a6f9e;color:#fff;display:grid;place-items:center;font-weight:800;grid-row:span 2}
+.pc b{font-size:15px}
+.ver{display:inline-block;font-size:11px;font-weight:700;color:#1f8a4c;background:#e3f4ea;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.pend{color:#9a5b00;background:#fff1d6}
+.meta{font-size:13px;color:#5b6876}
+.pc .cta{grid-column:1/-1;margin-top:8px;padding:10px;min-height:44px}
+.steps{list-style:none;padding:0;margin:12px 0}
+.steps li{position:relative;padding:0 0 14px 28px;font-size:14px;color:#8a96a3}
+.steps li::before{content:"";position:absolute;left:5px;top:4px;width:12px;height:12px;border-radius:50%;background:#d3dbe3}
+.steps li::after{content:"";position:absolute;left:10px;top:18px;width:2px;bottom:0;background:#e4e9ee}
+.steps li:last-child::after{display:none}
+.steps li.done{color:#0f1b2a}.steps li.done::before{background:var(--ok)}
+.steps li.now{color:#0f1b2a;font-weight:700}.steps li.now::before{background:var(--acc);box-shadow:0 0 0 4px #f26b2133}
+.card{background:#f4f7fa;border-radius:14px;padding:12px;margin-top:10px;font-size:14px}
+.stars{display:flex;gap:6px;margin-top:8px}
+.stars button{flex:1;border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px #d3dbe3;font-size:20px;padding:6px 0;min-height:44px;color:#e0a100}
+.toast{position:absolute;left:10px;right:10px;top:32px;background:#0f1b2a;color:#fff;border-radius:14px;padding:10px 12px;font-size:13px;z-index:3;box-shadow:0 8px 20px #0004}
+@keyframes drop{from{transform:translateY(-12px);opacity:0}}
+.modal{position:absolute;inset:0;background:#0f1b2a99;display:flex;align-items:flex-end;z-index:4}
+.sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:16px;max-height:85%;overflow-y:auto}
+.sheet pre{font-size:11px;background:#f4f7fa;padding:10px;border-radius:10px;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.back{border:0;background:none;font-weight:700;padding:8px 0;min-height:40px;color:#2a6f9e}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px}
+.chk input{width:20px;height:20px;flex:none;margin-top:2px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;margin-top:20px}
+.brand i{width:34px;height:34px;border-radius:10px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal}
+.photo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.photo label{margin:0;border:1.5px dashed #b7c3ce;border-radius:10px;padding:10px 12px;font-weight:600;color:#2a6f9e;cursor:pointer}
+.photo img{width:48px;height:48px;object-fit:cover;border-radius:8px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #eef2f5;font-size:14px}
+.sw{width:46px;height:28px;border-radius:14px;border:0;background:#d3dbe3;position:relative;flex:none}
+.sw.on{background:var(--ok)}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+.sw.on::after{left:21px}
+</style>
+  <section class="panel" data-p="app">
+    <h2>Customer on a smartphone</h2>
+    <p class="who">Lesedi, 74 000 003, BTC. Same jobs, richer screens.</p>
+    <div class="sp"><div class="scr" id="app"></div></div>
+  </section>
+
+<style>
+.be{border-top:1px solid var(--line);padding-top:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:6px 0 16px}
+.kpi{background:var(--card);border-radius:12px;padding:10px 14px}
+.kpi b{display:block;font-size:30px;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mute)}
+.cols{display:grid;gap:20px}
+@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}}
+.be h3{font-size:16px;margin:0 0 8px}
+.log{list-style:none;margin:0;padding:0;max-height:520px;overflow-y:auto;border:1px solid var(--line);border-radius:12px}
+.log li{padding:8px 12px;border-bottom:1px solid var(--line);font-size:13.5px;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
+.log li:last-child{border-bottom:0}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;align-self:start;white-space:nowrap}
+.t-ussd-in,.t-ussd-out{background:#dbe9f5;color:#1d4f75}.t-sms-out{background:#ffe3d2;color:#8a3608}.t-sms-in{background:#e3f4ea;color:#155c33}.t-job{background:#ece6f7;color:#4a2f80}
+.log .to{color:var(--mute);font-size:12px}
+.log .tx{white-space:pre-wrap;grid-column:2}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600}
+td button{border:0;border-radius:8px;padding:6px 10px;min-height:36px;font-weight:700;background:var(--ink);color:var(--bg);font-size:13px}
+.st{font-weight:700;font-size:12px;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.s-offered{background:#fff1d6;color:#8a5300}.s-accepted{background:#dbe9f5;color:#1d4f75}.s-done{background:#ece6f7;color:#4a2f80}.s-rated{background:#e3f4ea;color:#155c33}.s-unmatched{background:#fde2e1;color:#9b211d}
+.as{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.as select,.as input{font-size:16px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px;min-height:44px}
+.as input{flex:1 1 140px}
+.as button{border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;padding:0 16px;min-height:44px}
+.empty{color:var(--mute);font-size:14px;padding:10px 0}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+</style>
+  <section class="panel wide be" data-p="back">
+    <h2>Backend: one engine, every channel</h2>
+    <p class="who">What the server sees. Every USSD screen, SMS and app call goes through the same matching and job rules.</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="cols">
+      <div>
+        <h3>Live event log</h3>
+        <ul class="log" id="log"></ul>
+      </div>
+      <div>
+        <h3>Reply by SMS as any provider</h3>
+        <form class="as" id="as">
+          <select id="asp" aria-label="Provider"></select>
+          <input id="ast" placeholder="YES 4822" aria-label="SMS text">
+          <button>Send</button>
+        </form>
+        <h3>Jobs</h3>
+        <div id="jobs"></div>
+        <h3 style="margin-top:18px">Providers</h3>
+        <div id="provs"></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>/*
+ * FixIt Connect — core engine
+ * One engine for every channel: USSD, SMS, app/web API.
+ * Pure JavaScript, no dependencies. Runs in Node (server.js) and in the browser (prototype).
+ *
+ * USSD follows the Africa's Talking callback convention:
+ *   input  { sessionId, phoneNumber, text }   text = all replies so far joined by "*"
+ *   output "CON <screen>" (keep session open) or "END <screen>" (close session)
+ * Most aggregators use the same model, so swapping provider means changing only server.js.
+ */
+(function (root) {
+  'use strict';
+
+  const TRADES = ['Plumber', 'Electrician', 'Handyman', 'Carpenter', 'Painter', 'Gardener'];
+  const AREAS = ['Gaborone', 'Tlokweng', 'Mogoditshane', 'Francistown', 'Maun', 'Palapye'];
+  const NEIGHBOURS = {
+    Gaborone: ['Tlokweng', 'Mogoditshane'],
+    Tlokweng: ['Gaborone'],
+    Mogoditshane: ['Gaborone'],
+    Francistown: [],
+    Maun: [],
+    Palapye: []
+  };
+  const URGENCY = ['Now', 'Today', 'This week'];
+  const SHORTCODE = '*123#'; // placeholder until BOCRA assigns your code
+
+  function seed() {
+    const p = (id, name, phone, trade, areas, rating, count, fee) => ({
+      id, name, phone, trade, areas, rating, ratingCount: count, fee,
+      verified: true, available: true, idMasked: '*****' + String(1000 + (Number(id.slice(1)) * 7333) % 9000), joinedAt: 0
+    });
+    return {
+      nextJobId: 4821,
+      users: {},          // phone -> { phone, name, consentAt, marketingOptOut }
+      sessions: {},       // USSD sessionId -> { skip }
+      providers: [
+        p('p1', 'Kabo Molefe', '+26772000002', 'Plumber', ['Tlokweng', 'Gaborone'], 4.8, 36, 150),
+        p('p2', 'Tumelo Kgosi', '+26772000010', 'Plumber', ['Gaborone', 'Mogoditshane'], 4.6, 21, 120),
+        p('p3', 'Boitumelo Sebele', '+26772000011', 'Electrician', ['Gaborone', 'Tlokweng'], 4.9, 52, 200),
+        p('p4', 'Onalenna Pule', '+26772000012', 'Electrician', ['Francistown'], 4.7, 18, 180),
+        p('p5', 'Kagiso Ntsima', '+26772000013', 'Handyman', ['Gaborone', 'Tlokweng', 'Mogoditshane'], 4.5, 40, 100),
+        p('p6', 'Mpho Ditshwanelo', '+26772000014', 'Carpenter', ['Gaborone'], 4.4, 12, 150),
+        p('p7', 'Lorato Seretse', '+26772000015', 'Painter', ['Tlokweng', 'Gaborone'], 4.7, 27, 130),
+        p('p8', 'Thabo Mosweu', '+26772000016', 'Gardener', ['Mogoditshane', 'Gaborone'], 4.3, 9, 80),
+        p('p9', 'Gorata Kebonang', '+26772000017', 'Plumber', ['Maun'], 4.8, 15, 140)
+      ],
+      jobs: []
+    };
+  }
+
+  function createEngine(opts) {
+    opts = opts || {};
+    const state = opts.state || seed();
+    const now = opts.now || (() => Date.now());
+    const log = opts.log || (() => {});
+    const onChange = opts.onChange || (() => {});
+    const smsOut = opts.sendSms || (() => {});
+
+    // ---------- helpers ----------
+    const norm = (ph) => {
+      let s = String(ph || '').replace(/[^\d+]/g, '');
+      if (/^\d{8}$/.test(s)) s = '+267' + s;          // local 8-digit Botswana number
+      if (/^267\d{8}$/.test(s)) s = '+' + s;
+      return s;
+    };
+    const local = (ph) => String(ph).replace(/^\+267/, '').replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3');
+    const short = (name) => { const [f, l] = name.split(' '); return l ? `${f} ${l[0]}` : f; };
+    const first = (name) => name.split(' ')[0];
+    const findProvider = (id) => state.providers.find((x) => x.id === id);
+    const providerByPhone = (ph) => state.providers.find((x) => x.phone === ph);
+    const findJob = (id) => state.jobs.find((j) => String(j.id) === String(id));
+    const label = (s) => ({ offered: 'Waiting for provider', accepted: 'Accepted', done: 'Done - please rate', rated: 'Completed', unmatched: 'No provider yet', cancelled: 'Cancelled' }[s] || s);
+
+    function sms(to, message) {
+      log({ type: 'sms-out', to, message });
+      smsOut(to, message);
+    }
+    function touch(job, status) {
+      job.status = status;
+      job.history.push({ status, at: now() });
+    }
+    function ensureUser(phone, name) {
+      if (!state.users[phone]) state.users[phone] = { phone, name: name || null, consentAt: null, marketingOptOut: false };
+      if (name && !state.users[phone].name) state.users[phone].name = name;
+      return state.users[phone];
+    }
+
+    // ---------- matching ----------
+    function match(trade, area, exclude) {
+      exclude = exclude || [];
+      const near = [area].concat(NEIGHBOURS[area] || []);
+      return state.providers
+        .filter((p) => p.verified && p.available && p.trade === trade && !exclude.includes(p.id) && p.areas.some((a) => near.includes(a)))
+        .map((p) => ({ p, inArea: p.areas.includes(area) ? 1 : 0 }))
+        .sort((a, b) => b.inArea - a.inArea || b.p.rating - a.p.rating)
+        .map((x) => x.p);
+    }
+
+    // ---------- job lifecycle ----------
+    function createJob({ phone, name, trade, area, urgency, note, providerId, channel }) {
+      phone = norm(phone);
+      const user = ensureUser(phone, name);
+      const job = {
+        id: state.nextJobId++, customerPhone: phone, customerName: user.name || null, channel: channel || 'USSD',
+        trade, area, urgency: urgency || 'Now', note: note || '', status: 'new', offeredTo: null, providerId: null,
+        declined: [], rating: null, createdAt: now(), history: []
+      };
+      state.jobs.push(job);
+      log({ type: 'job', message: `Job #${job.id} created via ${job.channel}: ${trade}, ${area}, ${job.urgency}` });
+      const target = providerId ? findProvider(providerId) : match(trade, area)[0];
+      if (target) offer(job, target);
+      else {
+        touch(job, 'unmatched');
+        sms(phone, `FixIt #${job.id}: no ${trade.toLowerCase()} is free near ${area} right now. We will SMS you as soon as one is available.`);
+      }
+      onChange();
+      return job;
+    }
+
+    function offer(job, provider) {
+      job.offeredTo = provider.id;
+      touch(job, 'offered');
+      sms(provider.phone, `FixIt job #${job.id}: ${job.trade}, ${job.area}, ${job.urgency.toUpperCase()}.${job.note ? ' "' + job.note.slice(0, 40) + '"' : ''} Reply YES ${job.id} to accept or NO ${job.id} to pass.`);
+      if (job.status === 'offered' && job.history.length === 1) {
+        sms(job.customerPhone, `FixIt #${job.id}: request sent to ${short(provider.name)}${provider.verified ? ' (verified)' : ''}. We will SMS you when they accept.`);
+      }
+    }
+
+    function accept(jobId, provider) {
+      const job = findJob(jobId);
+      if (!job || job.status !== 'offered' || job.offeredTo !== provider.id) return { ok: false, msg: `Job #${jobId} is no longer available.` };
+      job.providerId = provider.id;
+      job.offeredTo = null;
+      touch(job, 'accepted');
+      sms(job.customerPhone, `FixIt #${job.id}: ${short(provider.name)} (verified, ${provider.rating.toFixed(1)} stars) accepted your ${job.trade.toLowerCase()} job. Call ${local(provider.phone)}. Call-out fee P${provider.fee}.`);
+      sms(provider.phone, `FixIt #${job.id} confirmed. Customer: ${local(job.customerPhone)}, ${job.area}. Reply DONE ${job.id} when finished.`);
+      onChange();
+      return { ok: true, msg: `Accepted #${job.id}. Customer: ${local(job.customerPhone)}. Details sent by SMS.` };
+    }
+
+    function decline(jobId, provider) {
+      const job = findJob(jobId);
+      if (!job || job.status !== 'offered' || job.offeredTo !== provider.id) return { ok: false, msg: `Job #${jobId} is no longer available.` };
+      job.declined.push(provider.id);
+      log({ type: 'job', message: `${short(provider.name)} passed on #${job.id}` });
+      passOn(job);
+      onChange();
+      return { ok: true, msg: `You passed on #${job.id}.` };
+    }
+
+    // No answer in time, or provider declined: offer to the next best match.
+    function passOn(job) {
+      const next = match(job.trade, job.area, job.declined.concat(job.offeredTo ? [job.offeredTo] : []))[0];
+      if (job.offeredTo && !job.declined.includes(job.offeredTo)) job.declined.push(job.offeredTo);
+      if (next) {
+        offer(job, next);
+        sms(job.customerPhone, `FixIt #${job.id}: trying ${short(next.name)} instead. We will SMS you when they accept.`);
+      } else {
+        job.offeredTo = null;
+        touch(job, 'unmatched');
+        sms(job.customerPhone, `FixIt #${job.id}: no ${job.trade.toLowerCase()} is free near ${job.area} right now. We will SMS you when one is available.`);
+      }
+    }
+
+    function markDone(jobId, provider) {
+      const job = findJob(jobId);
+      if (!job || job.status !== 'accepted' || job.providerId !== provider.id) return { ok: false, msg: `Job #${jobId} is not active.` };
+      touch(job, 'done');
+      sms(job.customerPhone, `FixIt #${job.id}: ${short(provider.name)} marked the job done. Rate 1-5 by replying RATE ${job.id} 5 (or any 1-5), or dial ${SHORTCODE} option 3.`);
+      onChange();
+      return { ok: true, msg: `Job #${job.id} marked done. The customer has been asked to rate.` };
+    }
+
+    function rate(jobId, phone, stars) {
+      const job = findJob(jobId);
+      stars = Number(stars);
+      if (!job || job.customerPhone !== norm(phone) || job.status !== 'done') return { ok: false, msg: `Job #${jobId} cannot be rated.` };
+      if (!(stars >= 1 && stars <= 5)) return { ok: false, msg: 'Rating must be 1 to 5.' };
+      const p = findProvider(job.providerId);
+      p.rating = Math.round(((p.rating * p.ratingCount + stars) / (p.ratingCount + 1)) * 100) / 100;
+      p.ratingCount += 1;
+      job.rating = stars;
+      touch(job, 'rated');
+      sms(p.phone, `FixIt: you got ${stars} star${stars > 1 ? 's' : ''} for job #${job.id}. Your rating is now ${p.rating.toFixed(1)}.`);
+      onChange();
+      return { ok: true, msg: `Thank you. You gave ${short(p.name)} ${stars} star${stars > 1 ? 's' : ''}.` };
+    }
+
+    function registerProvider({ phone, name, trade, area, idNumber }) {
+      phone = norm(phone);
+      const prov = {
+        id: 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4),
+        name, phone, trade, areas: [area], rating: 0, ratingCount: 0, fee: null,
+        verified: false, available: true, idMasked: '*****' + String(idNumber).slice(-4), joinedAt: now()
+      };
+      // Privacy: the full ID number is never stored by this demo. In production, encrypt it at rest
+      // and restrict it to the verification team (see blueprint, Compliance section).
+      state.providers.push(prov);
+      log({ type: 'job', message: `New provider application: ${name}, ${trade}, ${area}` });
+      sms(phone, `FixIt: thanks ${first(name)}, we received your application. We will check your ID and SMS you once you are verified.`);
+      onChange();
+      return prov;
+    }
+
+    function verifyProvider(id) {
+      const p = findProvider(id);
+      if (!p || p.verified) return false;
+      p.verified = true;
+      if (!p.fee) p.fee = 120;
+      sms(p.phone, `FixIt: you are verified! You will now get job alerts by SMS. Dial ${SHORTCODE} to manage jobs or go offline.`);
+      // Anyone waiting for this trade nearby gets offered.
+      state.jobs.filter((j) => j.status === 'unmatched' && j.trade === p.trade).forEach((j) => {
+        if (match(j.trade, j.area).some((x) => x.id === p.id)) {
+          offer(j, p);
+          sms(j.customerPhone, `FixIt #${j.id}: good news, ${short(p.name)} can now take your ${j.trade.toLowerCase()} job. We will SMS you when they accept.`);
+        }
+      });
+      onChange();
+      return true;
+    }
+
+    function exportData(phone) {
+      phone = norm(phone);
+      return {
+        exportedAt: new Date(now()).toISOString(),
+        user: state.users[phone] || null,
+        providerProfile: providerByPhone(phone) || null,
+        jobs: state.jobs.filter((j) => j.customerPhone === phone)
+      };
+    }
+
+    function deleteAccount(phone) {
+      phone = norm(phone);
+      state.jobs.forEach((j) => {
+        if (j.customerPhone === phone) { j.customerPhone = 'deleted'; j.customerName = null; j.note = ''; }
+      });
+      delete state.users[phone];
+      const p = providerByPhone(phone);
+      if (p) state.providers = state.providers.filter((x) => x !== p);
+      log({ type: 'job', message: `Account ${local(phone)} deleted; job history anonymised` });
+      sms(phone, 'FixIt: your account and personal data have been deleted. Thank you for using FixIt.');
+      onChange();
+    }
+
+    // ---------- USSD ----------
+    const CON = (s) => 'CON ' + s;
+    const END = (s) => 'END ' + s;
+    const INVALID = CON('Invalid choice.\n00. Main menu');
+    const list = (arr) => arr.map((x, i) => `${i + 1}. ${x}`).join('\n');
+    const pick = (arr, v) => { const i = Number(v) - 1; return Number.isInteger(i) && i >= 0 && i < arr.length ? arr[i] : undefined; };
+
+    function handleUssd({ sessionId, phoneNumber, text }) {
+      const phone = norm(phoneNumber);
+      text = text || '';
+      log({ type: 'ussd-in', from: phone, message: text === '' ? `dialled ${SHORTCODE}` : `reply "${text.split('*').pop()}"` });
+      const res = ussd(sessionId || 'local', phone, text);
+      log({ type: 'ussd-out', to: phone, message: res });
+      onChange();
+      return res;
+    }
+
+    function ussd(sid, phone, text) {
+      let parts = text === '' ? [] : text.split('*');
+      const sess = state.sessions[sid] || (state.sessions[sid] = { skip: 0, at: now() });
+      parts = parts.slice(sess.skip);
+      const home = parts.lastIndexOf('00');
+      if (home >= 0) parts = parts.slice(home + 1);
+
+      const user = state.users[phone];
+      if (!user || !user.consentAt) {
+        const consent = 'Welcome to FixIt Connect\nFind trusted handymen near you.\nBy continuing you accept our terms & privacy notice: fixit.co.bw/p\n1. Accept\n2. Exit';
+        if (parts.length === 0) return CON(consent);
+        if (parts[0] === '2') return END(`No problem. Dial ${SHORTCODE} any time.`);
+        if (parts[0] !== '1') return CON('Please choose 1 or 2.\n' + consent.split('\n').slice(-2).join('\n'));
+        ensureUser(phone).consentAt = now();
+        log({ type: 'job', message: `Consent recorded for ${local(phone)}` });
+        sess.skip += 1;
+        parts = parts.slice(1);
+      }
+      const prov = providerByPhone(phone);
+      return prov ? providerMenu(prov, parts) : customerMenu(phone, parts);
+    }
+
+    function customerMenu(phone, p) {
+      if (p.length === 0) return CON('FixIt Connect\n1. Request a service\n2. My jobs\n3. Rate a job\n4. Become a provider\n5. My privacy');
+      const rest = p.slice(1);
+      switch (p[0]) {
+        case '1': return ussdRequest(phone, rest);
+        case '2': return ussdMyJobs(phone);
+        case '3': return ussdRate(phone, rest);
+        case '4': return ussdRegister(phone, rest);
+        case '5': return ussdPrivacy(phone, rest);
+        default: return INVALID;
+      }
+    }
+
+    function ussdRequest(phone, q) {
+      if (q.length === 0) return CON('Choose a service:\n' + list(TRADES));
+      const trade = pick(TRADES, q[0]); if (!trade) return INVALID;
+      if (q.length === 1) return CON(`${trade}. Choose your area:\n` + list(AREAS));
+      const area = pick(AREAS, q[1]); if (!area) return INVALID;
+      if (q.length === 2) return CON('When do you need help?\n' + list(URGENCY));
+      const urgency = pick(URGENCY, q[2]); if (!urgency) return INVALID;
+      const m = match(trade, area).slice(0, 3);
+      if (q.length === 3) {
+        if (m.length === 0) {
+          const job = createJob({ phone, trade, area, urgency, channel: 'USSD' });
+          return END(`Sorry, no ${trade.toLowerCase()} is free near ${area} now. Request #${job.id} saved; we will SMS you when one is free.`);
+        }
+        return CON(`${trade}s near ${area}:\n` + m.map((x, i) => `${i + 1}. ${short(x.name)}${x.verified ? ' (V)' : ''} ${x.rating.toFixed(1)}* P${x.fee}`).join('\n') + '\n0. Best match for me');
+      }
+      const chosen = q[3] === '0' ? m[0] : pick(m, q[3]);
+      if (!chosen) return INVALID;
+      const job = createJob({ phone, trade, area, urgency, providerId: chosen.id, channel: 'USSD' });
+      return END(`Request #${job.id} sent to ${short(chosen.name)}. You will get an SMS when they accept. If they don't answer in 10 min we try the next one.`);
+    }
+
+    function ussdMyJobs(phone) {
+      const js = state.jobs.filter((j) => j.customerPhone === phone).slice(-3).reverse();
+      if (!js.length) return END('You have no jobs yet. Dial again and choose 1 to request a service.');
+      return END(js.map((j) => {
+        const p = findProvider(j.providerId || j.offeredTo);
+        return `#${j.id} ${j.trade}: ${label(j.status)}${p && j.status !== 'offered' ? ' - ' + short(p.name) + ' ' + local(p.phone) : ''}`;
+      }).join('\n'));
+    }
+
+    function ussdRate(phone, q) {
+      const js = state.jobs.filter((j) => j.customerPhone === phone && j.status === 'done');
+      if (!js.length) return END('No jobs waiting for a rating.');
+      if (q.length === 0) return CON('Which job?\n' + js.slice(0, 5).map((j, i) => `${i + 1}. #${j.id} ${j.trade} - ${short(findProvider(j.providerId).name)}`).join('\n'));
+      const job = pick(js, q[0]); if (!job) return INVALID;
+      if (q.length === 1) return CON(`Rate ${short(findProvider(job.providerId).name)} for #${job.id}\n1 = poor ... 5 = excellent`);
+      return END(rate(job.id, phone, q[1]).msg);
+    }
+
+    function ussdRegister(phone, q) {
+      if (q.length === 0) return CON('Become a FixIt provider\nEnter your full name:');
+      const name = q[0].trim();
+      if (name.length < 3 || /\d/.test(name)) return CON('Please enter a valid name:');
+      if (q.length === 1) return CON(`Hi ${first(name)}. Your trade:\n` + list(TRADES));
+      const trade = pick(TRADES, q[1]); if (!trade) return INVALID;
+      if (q.length === 2) return CON('Main area you work in:\n' + list(AREAS));
+      const area = pick(AREAS, q[2]); if (!area) return INVALID;
+      if (q.length === 3) return CON('Enter your Omang (ID) number.\nUsed only to verify you; stored encrypted.');
+      if (!/^\d{9}$/.test(q[3])) return CON('Omang must be 9 digits. Enter again:');
+      registerProvider({ phone, name, trade, area, idNumber: q[3] });
+      return END(`Thanks ${first(name)}! We will verify your ID within 48 hours and SMS you. Then dial ${SHORTCODE} to get jobs.`);
+    }
+
+    function ussdPrivacy(phone, q) {
+      if (q.length === 0) return CON('My privacy\n1. How we use my data\n2. Delete my account');
+      if (q[0] === '1') return END('We use your number, area and job history only to match you with providers and keep you safe. We never sell data. Full notice: fixit.co.bw/p');
+      if (q[0] !== '2') return INVALID;
+      if (q.length === 1) return CON('Delete your account? Your job history will be anonymised.\n1. Yes, delete\n2. Cancel');
+      if (q[1] === '1') { deleteAccount(phone); return END('Your account has been deleted.'); }
+      return END('Nothing was deleted.');
+    }
+
+    function providerMenu(prov, p) {
+      if (!prov.verified) return END(`Hi ${first(prov.name)}, your application is being reviewed. We will SMS you once you are verified.`);
+      const offers = state.jobs.filter((j) => j.status === 'offered' && j.offeredTo === prov.id);
+      const active = state.jobs.filter((j) => j.status === 'accepted' && j.providerId === prov.id);
+      if (p.length === 0) return CON(`FixIt Pro: ${first(prov.name)}\nStatus: ${prov.available ? 'Available' : 'Offline'}\n1. Job requests (${offers.length})\n2. Active jobs (${active.length})\n3. Go ${prov.available ? 'offline' : 'online'}\n4. My rating`);
+      const q = p.slice(1);
+      switch (p[0]) {
+        case '1': {
+          if (!offers.length) return END('No new job requests. You will get an SMS when one comes in.');
+          if (q.length === 0) return CON('Job requests:\n' + offers.slice(0, 5).map((j, i) => `${i + 1}. #${j.id} ${j.area}, ${j.urgency}`).join('\n'));
+          const job = pick(offers, q[0]); if (!job) return INVALID;
+          if (q.length === 1) return CON(`#${job.id} ${job.trade}\n${job.area}, ${job.urgency}${job.note ? '\n"' + job.note.slice(0, 50) + '"' : ''}\n1. Accept\n2. Pass`);
+          if (q[1] === '1') return END(accept(job.id, prov).msg);
+          if (q[1] === '2') return END(decline(job.id, prov).msg);
+          return INVALID;
+        }
+        case '2': {
+          if (!active.length) return END('No active jobs.');
+          if (q.length === 0) return CON('Active jobs:\n' + active.slice(0, 5).map((j, i) => `${i + 1}. #${j.id} ${j.area} ${local(j.customerPhone)}`).join('\n'));
+          const job = pick(active, q[0]); if (!job) return INVALID;
+          if (q.length === 1) return CON(`#${job.id} ${job.trade}, ${job.area}\nCustomer: ${local(job.customerPhone)}\n1. Mark as done`);
+          if (q[1] === '1') return END(markDone(job.id, prov).msg);
+          return INVALID;
+        }
+        case '3':
+          prov.available = !prov.available;
+          return END(prov.available ? 'You are online and will receive job alerts.' : 'You are offline. No alerts until you go online again.');
+        case '4':
+          return END(prov.ratingCount ? `Your rating: ${prov.rating.toFixed(1)} from ${prov.ratingCount} jobs. Keep it up!` : 'No ratings yet.');
+        default:
+          return INVALID;
+      }
+    }
+
+    // ---------- SMS in ----------
+    function handleSms({ from, text }) {
+      const phone = norm(from);
+      const t = String(text || '').trim().toUpperCase().replace(/\s+/g, ' ');
+      log({ type: 'sms-in', from: phone, message: text });
+      const prov = providerByPhone(phone);
+      let m;
+      let reply = null;
+      if ((m = t.match(/^(YES|Y|EE)\s*#?(\d+)$/)) && prov) reply = accept(m[2], prov).msg;
+      else if ((m = t.match(/^(NO|N|NNYAA)\s*#?(\d+)$/)) && prov) reply = decline(m[2], prov).msg;
+      else if ((m = t.match(/^DONE\s*#?(\d+)$/)) && prov) reply = markDone(m[1], prov).msg;
+      else if ((m = t.match(/^RATE\s*#?(\d+)\s+([1-5])$/))) reply = rate(m[1], phone, m[2]).msg;
+      else if ((m = t.match(/^([1-5])$/))) {
+        const job = state.jobs.filter((j) => j.customerPhone === phone && j.status === 'done').pop();
+        reply = job ? rate(job.id, phone, m[1]).msg : 'No job waiting for a rating.';
+      } else if (t === 'STOP') {
+        ensureUser(phone).marketingOptOut = true;
+        reply = 'You will no longer get promotional SMS. Job updates will still be sent.';
+      } else {
+        reply = prov ? `Reply YES <job no.> to accept, NO <job no.> to pass, DONE <job no.> when finished, or dial ${SHORTCODE}.` : `To request a plumber, electrician or handyman dial ${SHORTCODE}. It's free to register.`;
+      }
+      sms(phone, 'FixIt: ' + reply);
+      onChange();
+      return reply;
+    }
+
+    return {
+      state, TRADES, AREAS, URGENCY, SHORTCODE,
+      handleUssd, handleSms,
+      api: {
+        match, createJob, rate, exportData, deleteAccount, verifyProvider,
+        jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
+        consent: (phone, name) => { const u = ensureUser(norm(phone), name); u.consentAt = u.consentAt || now(); onChange(); return u; },
+        timeout: (jobId) => { const j = findJob(jobId); if (j && j.status === 'offered') { log({ type: 'job', message: `#${j.id}: no answer in 10 min` }); passOn(j); onChange(); } },
+        findProvider, findJob, label, short, local, norm
+      }
+    };
+  }
+
+  const exported = { createEngine, seed, TRADES, AREAS, URGENCY };
+  if (typeof module !== 'undefined' && module.exports) module.exports = exported;
+  else root.FixItCore = exported;
+})(typeof window !== 'undefined' ? window : this);
+</script>
+<script>
+{
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clock = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const mask = (ph) => ph === 'deleted' ? 'deleted' : String(ph).replace(/^\+267(\d{2})\d{3}(\d{3})$/, '$1 *** $2');
+const LETTERS = { 2: 'ABC', 3: 'DEF', 4: 'GHI', 5: 'JKL', 6: 'MNO', 7: 'PQRS', 8: 'TUV', 9: 'WXYZ', 0: '+' };
+
+let engine, events = [], inbox = {}, devices = {}, pending = false, lastOffer = '';
+
+function deliver(to, text) {
+  (inbox[to] ||= []).unshift({ text, at: Date.now(), read: false });
+  const d = devices[to];
+  if (d) d.notify(text);
+}
+function refresh() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => { pending = false; renderBackend(); app.sync(); p1.drawChips(); p2.drawChips(); dots(); });
+}
+
+/* ---------------- basic phone ---------------- */
+class Phone {
+  constructor(host, number, net, tab, red) {
+    this.number = number; this.net = net; this.tab = tab;
+    host.innerHTML = `<div class="fp${red ? ' red' : ''}" tabindex="0" aria-label="Basic phone ${esc(number)}">
+      <div class="ear"></div><div class="lcd"></div>
+      <div class="keys">
+        <button class="nav" data-k="lsk" aria-label="Left soft key">&#9664;&#9644;</button><button class="nav" data-k="up" aria-label="Up">&#9650;</button><button class="nav" data-k="rsk" aria-label="Right soft key">&#9644;&#9654;</button>
+        <button class="call" data-k="call" aria-label="Call or send"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1z"/></svg></button><button class="nav" data-k="down" aria-label="Down">&#9660;</button><button class="end" data-k="end" aria-label="End"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 9c-1.6 0-3.2.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.6 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1A1 1 0 0 1 0 12.4c0-.3.1-.5.3-.7A16.9 16.9 0 0 1 12 7c4.5 0 8.7 1.7 11.7 4.7.2.2.3.4.3.7s-.1.5-.3.7l-2.5 2.5c-.2.2-.4.3-.7.3s-.5-.1-.7-.3a11 11 0 0 0-2.6-1.8c-.3-.2-.6-.5-.6-.9V9.7C15.2 9.3 13.6 9 12 9z"/></svg></button>
+        ${['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map((k) => `<button data-k="${k}">${k}<small>${LETTERS[k] || '&nbsp;'}</small></button>`).join('')}
+      </div></div>
+      <form class="compose"><input placeholder="Type an SMS to FixIt" aria-label="SMS from ${esc(number)}"><button>Send</button></form>
+      <div class="chips"></div>
+      <p class="cap">Tap the keys, or type on your keyboard after clicking the phone.</p>`;
+    this.el = host.querySelector('.fp');
+    this.lcd = host.querySelector('.lcd');
+    this.chips = host.querySelector('.chips');
+    const form = host.querySelector('form');
+    this.smsIn = form.querySelector('input');
+    host.querySelector('.keys').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.key(b.dataset.k); });
+    form.addEventListener('submit', (e) => { e.preventDefault(); this.sendSms(this.smsIn.value); });
+    this.chips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.sendSms(b.dataset.t); });
+    this.el.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') { e.preventDefault(); this.key('lsk'); } else if (e.key === 'Escape') this.key('end'); return; }
+      const map = { Enter: 'call', Backspace: 'rsk', Escape: 'end', ArrowUp: 'up', ArrowDown: 'down' };
+      const k = /^[0-9*#]$/.test(e.key) ? e.key : map[e.key];
+      if (k) { e.preventDefault(); this.key(k); }
+    });
+    devices[number] = this;
+    this.reset();
+  }
+  reset() { this.mode = 'home'; this.buf = ''; this.input = ''; this.path = []; this.text = ''; this.sel = 0; this.open = null; this.banner = null; this.draw(); this.drawChips(); }
+  get msgs() { return inbox[this.number] || []; }
+  key(k) {
+    const digit = /^[0-9*#]$/.test(k);
+    const m = this.mode;
+    if (m === 'loading') return;
+    if (m === 'home') {
+      if (digit) { this.mode = 'dial'; this.buf = k; }
+      else if (k === 'lsk') { this.mode = 'inbox'; this.sel = 0; }
+    } else if (m === 'dial') {
+      if (digit) this.buf += k;
+      else if (k === 'rsk') { this.buf = this.buf.slice(0, -1); if (!this.buf) this.mode = 'home'; }
+      else if (k === 'end') this.mode = 'home';
+      else if (k === 'call' || k === 'ok') {
+        if (this.buf === engine.SHORTCODE) return this.startUssd();
+        this.mode = 'end'; this.text = this.buf.startsWith('*') ? 'Unknown service code.\nThis demo answers *123#' : 'Calls are not part\nof this demo.\nDial *123#';
+      }
+    } else if (m === 'ussd') {
+      if (digit) this.input += k;
+      else if (k === 'rsk') { if (this.input) this.input = this.input.slice(0, -1); else this.mode = 'home'; }
+      else if (k === 'end') this.mode = 'home';
+      else if (k === 'lsk' || k === 'call' || k === 'ok') return this.submit();
+    } else if (m === 'end') {
+      if (['lsk', 'ok', 'call', 'end', 'rsk'].includes(k)) this.mode = 'home';
+    } else if (m === 'inbox') {
+      const n = this.msgs.length;
+      if (k === 'up') this.sel = Math.max(0, this.sel - 1);
+      else if (k === 'down') this.sel = Math.min(n - 1, this.sel + 1);
+      else if ((k === 'lsk' || k === 'call') && n) { this.open = this.msgs[this.sel]; this.open.read = true; this.mode = 'read'; }
+      else if (k === 'rsk' || k === 'end') this.mode = 'home';
+    } else if (m === 'read') {
+      if (k === 'rsk') this.mode = 'inbox';
+      else if (k === 'end') this.mode = 'home';
+      else if (k === 'lsk') { this.smsIn.focus(); }
+    }
+    this.draw(); dots();
+  }
+  startUssd() {
+    this.sid = 'S' + Math.random().toString(36).slice(2, 8); this.path = []; this.input = '';
+    this.mode = 'loading'; this.draw();
+    setTimeout(() => this.show(engine.handleUssd({ sessionId: this.sid, phoneNumber: this.number, text: '' })), 450);
+  }
+  submit() {
+    const v = this.input.trim();
+    if (!v) return;
+    this.path.push(v.replace(/\*/g, ''));
+    this.mode = 'loading'; this.draw();
+    setTimeout(() => this.show(engine.handleUssd({ sessionId: this.sid, phoneNumber: this.number, text: this.path.join('*') })), 350);
+  }
+  show(res) {
+    this.text = res.slice(4); this.input = '';
+    this.mode = res.startsWith('CON') ? 'ussd' : 'end';
+    this.draw();
+    const i = this.lcd.querySelector('.uin'); if (i && document.activeElement && this.el.contains(document.activeElement)) i.focus();
+  }
+  sendSms(t) {
+    t = String(t || '').trim(); if (!t) return;
+    this.smsIn.value = '';
+    engine.handleSms({ from: this.number, text: t });
+  }
+  notify(text) {
+    this.el.classList.remove('shake'); void this.el.offsetWidth; this.el.classList.add('shake');
+    if (this.mode === 'home' || this.mode === 'dial') { this.banner = 'New message\nfrom FixIt\nPress ◀ to read'; clearTimeout(this.bt); this.bt = setTimeout(() => { this.banner = null; this.draw(); }, 4000); }
+    this.draw(); this.drawChips();
+  }
+  drawChips() {
+    const seen = new Set(), out = [];
+    this.msgs.slice(0, 3).forEach((m) => {
+      const st = (id) => engine.api.findJob(id)?.status;
+      for (const x of m.text.matchAll(/\b(YES|NO|DONE) (\d{4,})/g)) if (st(x[2]) === (x[1] === 'DONE' ? 'accepted' : 'offered')) out.push(x[1] + ' ' + x[2]);
+      for (const x of m.text.matchAll(/RATE (\d{4,}) 5/g)) if (st(x[1]) === 'done') out.push('RATE ' + x[1] + ' 5', 'RATE ' + x[1] + ' 3');
+    });
+    this.chips.innerHTML = out.filter((t) => !seen.has(t) && seen.add(t)).slice(0, 4).map((t) => `<button type="button" data-t="${esc(t)}">Reply "${esc(t)}"</button>`).join('');
+  }
+  draw() {
+    const unread = this.msgs.filter((m) => !m.read).length;
+    let body = '', sk = ['', '', ''];
+    switch (this.mode) {
+      case 'home': body = `<div class="big">${clock()}</div><div class="hint">Dial *123#\nfor FixIt</div>`; sk = [unread ? `Msgs(${unread})` : 'Msgs', '', '']; break;
+      case 'dial': body = `<div class="big">${esc(this.buf)}</div>`; sk = ['', 'Call', 'Clear']; break;
+      case 'loading': body = '<div class="hint" style="margin-top:60px">USSD code\nrunning...</div>'; break;
+      case 'ussd': body = `${esc(this.text)}<input class="uin" value="${esc(this.input)}" aria-label="USSD reply" autocomplete="off">`; sk = ['Send', '', this.input ? 'Clear' : 'Exit']; break;
+      case 'end': body = esc(this.text); sk = ['', 'OK', '']; break;
+      case 'inbox': body = this.msgs.length ? this.msgs.map((m, i) => `<div class="msg${i === this.sel ? ' sel' : ''}${m.read ? '' : ' unread'}">FixIt: ${esc(m.text.replace(/^FixIt:?\s*/, '').slice(0, 22))}...</div>`).join('') : '<div class="hint">No messages</div>'; sk = ['Open', '', 'Back']; break;
+      case 'read': body = esc(this.open.text); sk = ['Reply', '', 'Back']; break;
+    }
+    this.lcd.innerHTML = `<div class="sb"><span>${esc(this.net)} &#9646;&#9646;&#9646;</span><span>${unread ? '&#9993;' + unread + ' ' : ''}${clock()}</span></div><div class="body">${body}</div>${this.banner ? `<div class="banner">${esc(this.banner).replace(/\n/g, '<br>')}</div>` : ''}<div class="sk">${sk.map((s) => `<span>${esc(s)}</span>`).join('')}</div>`;
+    const i = this.lcd.querySelector('.uin');
+    if (i) { i.addEventListener('input', () => { this.input = i.value; }); const b = this.lcd.querySelector('.body'); b.scrollTop = b.scrollHeight; }
+    if (this.mode === 'inbox') { const s = this.lcd.querySelector('.sel'); if (s) s.scrollIntoView({ block: 'nearest' }); }
+  }
+}
+
+/* ---------------- smartphone app ---------------- */
+const ICON = {
+  Plumber: '<path d="M14 3a5 5 0 0 0-4.6 6.9L3 16.3V21h4.7l6.4-6.4A5 5 0 0 0 21 10h-4l-1-3 2-3a5 5 0 0 0-4-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  Electrician: '<path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  Handyman: '<path d="M4 20 14 10M12 4l8 8-3 3-8-8zM4 20l2 0 0-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
+  Carpenter: '<path d="M3 17 17 3l4 4L7 21H3zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  Painter: '<path d="M4 4h13v5H4zM17 6.5h3V12h-8v3M12 15v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  Gardener: '<path d="M12 21V11M12 11C12 6 8 4 4 4c0 5 3 7 8 7zM12 13c0-4 3-6 8-6 0 4-3 6-8 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'
+};
+const NAVI = {
+  home: '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  jobs: '<path d="M4 6h16v14H4zM9 6V4h6v2M4 12h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  account: '<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/>'
+};
+const svg = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const STEPS = [['offered', 'Request sent'], ['accepted', 'Provider accepted'], ['done', 'Job done'], ['rated', 'Rated']];
+
+const app = {
+  host: document.getElementById('app'),
+  number: '+26774000003',
+  reset() {
+    this.number = '+26774000003';
+    this.s = { screen: 'login', name: 'Lesedi', phone: '74 000 003', code: '', sent: null, consent: false, trade: null, area: 'Gaborone', urgency: 'Today', note: '', photo: null, job: null, modal: null, toast: null };
+    devices[this.number] = this;
+    this.render();
+  },
+  set(p) { Object.assign(this.s, p); this.render(); },
+  notify(text) {
+    if (/login code/.test(text)) return;
+    clearTimeout(this.tt);
+    this.s.toast = text;
+    this.render();
+    this.tt = setTimeout(() => { this.s.toast = null; this.render(); }, 4500);
+  },
+  sync() { if (['job', 'jobs', 'home'].includes(this.s.screen)) this.render(); },
+  go(screen, extra) { this.set(Object.assign({ screen }, extra || {})); this.host.querySelector('.ab')?.scrollTo(0, 0); },
+  render() {
+    const s = this.s, A = engine.api;
+    let main = '', nav = true;
+    const myJobs = s.screen === 'login' || s.screen === 'otp' ? [] : A.jobsFor(this.number).slice().reverse();
+    if (s.screen === 'login') {
+      nav = false;
+      main = `<div class="brand"><i>F</i>FixIt Connect</div>
+        <h3 style="margin-top:22px">Trusted plumbers, electricians and handymen near you</h3>
+        <label for="a-name">Your name</label><input id="a-name" value="${esc(s.name)}" autocomplete="off">
+        <label for="a-ph">Mobile number</label><input id="a-ph" value="${esc(s.phone)}" inputmode="tel">
+        <button class="cta" data-a="send">Send me a code by SMS</button>
+        <p class="meta" style="margin-top:12px">No smartphone? Dial *123# from any phone.</p>`;
+    } else if (s.screen === 'otp') {
+      nav = false;
+      main = `<button class="back" data-a="tologin">&larr; Back</button>
+        <h3>Enter the code we sent by SMS</h3>
+        <p class="meta">Demo code: <b>${esc(s.sent)}</b></p>
+        <label for="a-code">6-digit code</label><input id="a-code" inputmode="numeric" maxlength="6" value="${esc(s.code)}" autocomplete="one-time-code">
+        <label class="chk"><input type="checkbox" id="a-consent" ${s.consent ? 'checked' : ''}><span>I agree to the Terms and Privacy notice. FixIt uses my number, area and job details only to match me with providers, and I can download or delete my data at any time.</span></label>
+        <button class="cta" data-a="verify" ${s.consent && s.code === s.sent ? '' : 'disabled'}>Continue</button>`;
+    } else if (s.screen === 'home') {
+      const live = myJobs.filter((j) => ['offered', 'accepted', 'done', 'unmatched'].includes(j.status));
+      main = `<p class="meta" style="margin:8px 0 0">Dumela, ${esc(s.name)}</p><h3>What needs fixing?</h3>
+        <div class="grid">${engine.TRADES.map((t) => `<button class="tile" data-a="trade" data-v="${t}">${svg(ICON[t])}${t}</button>`).join('')}</div>
+        ${live.length ? '<h3 style="font-size:17px;margin-top:18px">Your active jobs</h3>' + live.map(jobCard).join('') : '<div class="card">Every provider is ID-checked. You only see their phone number once they accept your job.</div>'}`;
+    } else if (s.screen === 'request') {
+      main = `<button class="back" data-a="home">&larr; Back</button><h3>${esc(s.trade)}</h3>
+        <label for="a-area">Area</label><select id="a-area">${engine.AREAS.map((a) => `<option ${a === s.area ? 'selected' : ''}>${a}</option>`).join('')}</select>
+        <label>When</label><div class="seg">${engine.URGENCY.map((u) => `<button data-a="urg" data-v="${u}" class="${u === s.urgency ? 'on' : ''}">${u}</button>`).join('')}</div>
+        <label for="a-note">Describe the problem</label><textarea id="a-note" maxlength="280" placeholder="e.g. Geyser leaking in the bathroom">${esc(s.note)}</textarea>
+        <label>Photos (optional)</label><div class="photo"><label>Add photo<input type="file" accept="image/*" id="a-photo" hidden></label>${s.photo ? `<img src="${s.photo}" alt="Problem photo">` : ''}</div>
+        <button class="cta" data-a="find">Find ${esc(s.trade.toLowerCase())}s</button>`;
+    } else if (s.screen === 'results') {
+      const m = A.match(s.trade, s.area);
+      main = `<button class="back" data-a="request">&larr; Back</button><h3>${m.length} ${esc(s.trade.toLowerCase())}${m.length === 1 ? '' : 's'} near ${esc(s.area)}</h3>
+        ${m.length ? `<button class="cta alt" data-a="book" data-v="">Send to best match</button>` + m.map((p) => `<div class="pc"><div class="av">${esc(p.name.split(' ').map((w) => w[0]).join(''))}</div><div><b>${esc(A.short(p.name))}</b><span class="ver">Verified</span></div>
+          <div class="meta">&#9733; ${p.rating.toFixed(1)} (${p.ratingCount} jobs) &middot; Call-out P${p.fee} &middot; ${esc(p.areas.join(', '))}</div>
+          <button class="cta" data-a="book" data-v="${esc(p.id)}">Book ${esc(p.name.split(' ')[0])}</button></div>`).join('')
+        : `<div class="card">No ${esc(s.trade.toLowerCase())} is available near ${esc(s.area)} right now. Post your request and we will SMS you when one is free.</div><button class="cta" data-a="book" data-v="">Post request</button>`}`;
+    } else if (s.screen === 'job') {
+      const j = A.findJob(s.job);
+      if (!j) { s.screen = 'home'; return this.render(); }
+      const p = A.findProvider(j.providerId || j.offeredTo);
+      const idx = STEPS.findIndex((x) => x[0] === j.status);
+      main = `<button class="back" data-a="jobs">&larr; My jobs</button><h3>${esc(j.trade)} &middot; #${j.id}</h3>
+        <p class="meta">${esc(j.area)} &middot; ${esc(j.urgency)}${j.note ? ' &middot; ' + esc(j.note) : ''}</p>
+        ${j.status === 'unmatched' ? '<div class="card">No provider is free yet. We will SMS you as soon as one is available.</div>' : `<ul class="steps">${STEPS.map((x, i) => `<li class="${i < idx || j.status === 'rated' ? 'done' : i === idx ? 'now' : ''}">${x[1]}</li>`).join('')}</ul>`}
+        ${p ? `<div class="pc"><div class="av">${esc(p.name.split(' ').map((w) => w[0]).join(''))}</div><div><b>${esc(A.short(p.name))}</b><span class="ver">Verified</span></div><div class="meta">&#9733; ${p.rating.toFixed(1)} &middot; Call-out P${p.fee}</div>
+          ${j.status === 'offered' ? '<div class="meta" style="grid-column:1/-1;margin-top:6px">Waiting for them to accept. If there is no answer in 10 minutes we ask the next provider.</div>' : ''}
+          ${j.status === 'accepted' ? '<button class="cta alt" data-a="call">Call through FixIt</button>' : ''}</div>` : ''}
+        ${j.status === 'done' ? `<div class="card"><b>How did ${esc(A.short(p.name))} do?</b><div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-a="rate" data-v="${n}" aria-label="${n} stars">${'&#9733;'.repeat(1)}${n}</button>`).join('')}</div></div>` : ''}
+        ${j.status === 'rated' ? `<div class="card">You rated this job ${j.rating} out of 5. Thank you.</div>` : ''}
+        ${j.status === 'offered' ? '<p class="meta" style="margin-top:12px">Demo: answer as the provider from Kabo\'s phone or the Backend panel.</p>' : ''}`;
+    } else if (s.screen === 'jobs') {
+      main = `<h3>My jobs</h3>${myJobs.length ? myJobs.map(jobCard).join('') : '<div class="card">No jobs yet. Pick a service on the Home tab.</div>'}`;
+    } else if (s.screen === 'account') {
+      const u = engine.state.users[this.number] || {};
+      main = `<h3>Account</h3>
+        <div class="row"><span>Name</span><b>${esc(s.name)}</b></div>
+        <div class="row"><span>Mobile</span><b>${esc(s.phone)}</b></div>
+        <div class="row"><span>Language</span><select aria-label="Language" style="width:auto"><option>English</option><option>Setswana</option></select></div>
+        <div class="row"><span>Promotional SMS</span><button class="sw ${u.marketingOptOut ? '' : 'on'}" data-a="mkt" aria-label="Promotional SMS" aria-pressed="${!u.marketingOptOut}"></button></div>
+        <h3 style="font-size:17px;margin-top:18px">Your data</h3>
+        <p class="meta">You can see everything FixIt holds about you, or delete it, at any time.</p>
+        <button class="cta line" data-a="export">Download my data</button>
+        <button class="cta danger" data-a="del">Delete my account</button>
+        <button class="cta line" data-a="logout">Log out</button>`;
+    }
+    const modal = s.modal === 'export' ? `<div class="modal"><div class="sheet"><h3 style="margin:0 0 8px">Your data</h3><p class="meta">This is everything linked to your number.</p><pre>${esc(JSON.stringify(A.exportData(this.number), null, 2))}</pre><button class="cta" data-a="copy">Copy</button><button class="cta line" data-a="close">Close</button></div></div>`
+      : s.modal === 'del' ? `<div class="modal"><div class="sheet"><h3 style="margin:0 0 8px">Delete your account?</h3><p class="meta">Your name and number are removed. Past jobs are kept without your details so providers keep their ratings.</p><button class="cta" style="background:#c9302c" data-a="delyes">Delete for good</button><button class="cta line" data-a="close">Cancel</button></div></div>`
+      : s.modal === 'call' ? `<div class="modal"><div class="sheet"><h3 style="margin:0 0 8px">Calling through FixIt</h3><p class="meta">In the real app this connects you on a masked number, so neither side sees the other's personal number until needed. Not part of this demo.</p><button class="cta line" data-a="close">Close</button></div></div>` : '';
+    const scroll = this.host.querySelector('.ab')?.scrollTop || 0;
+    this.host.innerHTML = `<div class="notch"><span>${clock()}</span><span>BTC 4G</span></div>
+      ${s.toast ? `<div class="toast" role="status"><b>SMS from FixIt</b><br>${esc(s.toast.replace(/^FixIt:?\s*/, ''))}</div>` : ''}
+      <div class="ab">${main}</div>
+      ${nav ? `<div class="nav3">${['home', 'jobs', 'account'].map((n) => `<button data-a="${n}" class="${s.screen === n || (n === 'home' && ['request', 'results'].includes(s.screen)) || (n === 'jobs' && s.screen === 'job') ? 'on' : ''}">${svg(NAVI[n])}${n[0].toUpperCase() + n.slice(1)}</button>`).join('')}</div>` : ''}${modal}`;
+    const ab = this.host.querySelector('.ab'); if (ab) ab.scrollTop = scroll;
+    function jobCard(j) {
+      const p = A.findProvider(j.providerId || j.offeredTo);
+      return `<button class="card" data-a="open" data-v="${j.id}" style="display:block;width:100%;text-align:left;border:0"><b>${esc(j.trade)} &middot; #${j.id}</b> <span class="st s-${j.status}">${esc(A.label(j.status))}</span><br><span class="meta">${esc(j.area)}${p ? ' &middot; ' + esc(A.short(p.name)) : ''} &middot; via ${esc(j.channel)}</span></button>`;
+    }
+  },
+  act(a, v) {
+    const s = this.s, A = engine.api;
+    const val = (id) => this.host.querySelector('#' + id)?.value ?? '';
+    switch (a) {
+      case 'send': {
+        const ph = A.norm(val('a-ph'));
+        if (!/^\+267\d{8}$/.test(ph)) return this.notify('Please enter an 8-digit Botswana mobile number.');
+        this.number = ph; devices[ph] = this;
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        deliver(ph, `FixIt login code: ${code}. Never share it.`);
+        return this.go('otp', { name: val('a-name').trim() || 'Friend', phone: val('a-ph'), sent: code, code: '' });
+      }
+      case 'tologin': return this.go('login');
+      case 'verify': A.consent(this.number, s.name); return this.go('home');
+      case 'home': case 'jobs': case 'account': return this.go(a);
+      case 'trade': return this.go('request', { trade: v, note: '', photo: null });
+      case 'urg': s.note = val('a-note'); s.area = val('a-area'); return this.set({ urgency: v });
+      case 'request': return this.go('request');
+      case 'find': return this.go('results', { note: val('a-note'), area: val('a-area') });
+      case 'book': {
+        const j = A.createJob({ phone: this.number, name: s.name, trade: s.trade, area: s.area, urgency: s.urgency, note: s.note, providerId: v || null, channel: 'App' });
+        return this.go('job', { job: j.id });
+      }
+      case 'open': return this.go('job', { job: Number(v) });
+      case 'rate': A.rate(s.job, this.number, Number(v)); return this.render();
+      case 'call': return this.set({ modal: 'call' });
+      case 'mkt': { const u = engine.state.users[this.number]; if (u) u.marketingOptOut = !u.marketingOptOut; return this.render(); }
+      case 'export': return this.set({ modal: 'export' });
+      case 'copy': try { navigator.clipboard.writeText(JSON.stringify(A.exportData(this.number), null, 2)).catch(() => {}); } catch (e) {} return;
+      case 'del': return this.set({ modal: 'del' });
+      case 'delyes': A.deleteAccount(this.number); return this.reset();
+      case 'logout': return this.reset();
+      case 'close': return this.set({ modal: null });
+    }
+  }
+};
+app.host.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-a]');
+  if (b && !b.disabled) { e.preventDefault(); app.act(b.dataset.a, b.dataset.v); }
+});
+app.host.addEventListener('input', (e) => {
+  const s = app.s;
+  if (e.target.id === 'a-code') { s.code = e.target.value.trim(); const btn = app.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
+  if (e.target.id === 'a-note') s.note = e.target.value;
+});
+app.host.addEventListener('change', (e) => {
+  const s = app.s;
+  if (e.target.id === 'a-consent') { s.consent = e.target.checked; const btn = app.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
+  if (e.target.id === 'a-area') s.area = e.target.value;
+  if (e.target.id === 'a-photo' && e.target.files[0]) { s.note = app.host.querySelector('#a-note').value; app.set({ photo: URL.createObjectURL(e.target.files[0]) }); }
+});
+
+/* ---------------- backend panel ---------------- */
+function renderBackend() {
+  const st = engine.state, A = engine.api;
+  const jobs = st.jobs.slice().reverse();
+  const k = [
+    [st.jobs.length, 'jobs'],
+    [st.jobs.filter((j) => j.channel === 'USSD').length, 'booked by USSD'],
+    [st.jobs.filter((j) => j.channel === 'App').length, 'booked in the app'],
+    [events.filter((e) => e.type === 'sms-out').length, 'SMS sent'],
+    [st.providers.filter((p) => !p.verified).length, 'providers awaiting checks']
+  ];
+  document.getElementById('kpis').innerHTML = k.map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
+  const TAG = { 'ussd-in': 'USSD in', 'ussd-out': 'USSD out', 'sms-in': 'SMS in', 'sms-out': 'SMS out', job: 'Engine' };
+  document.getElementById('log').innerHTML = events.length ? events.slice(0, 80).map((e) => `<li><span class="tag t-${e.type}">${TAG[e.type]}</span><span class="to">${esc(e.from ? 'from ' + A.local(e.from) : e.to ? 'to ' + A.local(e.to) : '')}</span><span class="tx">${esc(e.message)}</span></li>`).join('') : '<li><span></span><span class="empty">Nothing yet. Dial *123# on the customer phone.</span></li>';
+  document.getElementById('jobs').innerHTML = jobs.length ? `<table class="stack"><thead><tr><th>Job</th><th>Via</th><th>Request</th><th>Customer</th><th>Provider</th><th>Status</th><th></th></tr></thead><tbody>${jobs.map((j) => {
+    const p = A.findProvider(j.providerId || j.offeredTo);
+    return `<tr><td>#${j.id}</td><td>${esc(j.channel)}</td><td>${esc(j.trade)}, ${esc(j.area)}, ${esc(j.urgency)}</td><td>${esc(mask(j.customerPhone))}</td><td>${p ? esc(A.short(p.name)) : ''}</td><td><span class="st s-${j.status}">${esc(A.label(j.status))}</span></td><td>${j.status === 'offered' ? `<button data-to="${j.id}">No answer</button>` : ''}</td></tr>`;
+  }).join('')}</tbody></table>` : '<p class="empty">No jobs yet.</p>';
+  document.getElementById('provs').innerHTML = `<table class="stack"><thead><tr><th>Name</th><th>Trade</th><th>Areas</th><th>Rating</th><th>ID</th><th>Status</th></tr></thead><tbody>${st.providers.slice().reverse().map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.trade)}</td><td>${esc(p.areas.join(', '))}</td><td>${p.ratingCount ? p.rating.toFixed(1) + ' (' + p.ratingCount + ')' : 'new'}</td><td>${esc(p.idMasked)}</td><td>${p.verified ? (p.available ? 'Verified, online' : 'Verified, offline') : `<button data-ver="${esc(p.id)}">Verify</button>`}</td></tr>`).join('')}</tbody></table>`;
+  const sel = document.getElementById('asp'), cur = sel.value;
+  sel.innerHTML = st.providers.filter((p) => p.verified).map((p) => `<option value="${esc(p.phone)}">${esc(A.short(p.name))} (${esc(p.trade)})</option>`).join('');
+  if (cur) sel.value = cur;
+  const offered = st.jobs.filter((j) => j.status === 'offered').pop();
+  if (offered) {
+    const pp = A.findProvider(offered.offeredTo), key = offered.id + pp.id;
+    document.getElementById('ast').placeholder = 'YES ' + offered.id;
+    if (key !== lastOffer) { lastOffer = key; sel.value = pp.phone; }
+  }
+}
+document.getElementById('jobs').addEventListener('click', (e) => { const b = e.target.closest('[data-to]'); if (b) engine.api.timeout(b.dataset.to); });
+document.getElementById('provs').addEventListener('click', (e) => { const b = e.target.closest('[data-ver]'); if (b) engine.api.verifyProvider(b.dataset.ver); });
+document.getElementById('as').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = document.getElementById('ast');
+  const text = t.value.trim() || t.placeholder;
+  engine.handleSms({ from: document.getElementById('asp').value, text });
+  t.value = '';
+});
+
+/* ---------------- tabs ---------------- */
+const tabs = [...document.querySelectorAll('.tabs button')];
+function show(v) {
+  tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v)));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.p === v));
+  dots();
+}
+tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
+function dots() {
+  const unread = (ph) => (inbox[ph] || []).some((m) => !m.read);
+  const on = tabs.find((b) => b.getAttribute('aria-selected') === 'true')?.dataset.v;
+  const want = { cust: unread('+26771000001'), prov: unread('+26772000002'), app: false };
+  tabs.forEach((b) => { const d = b.querySelector('.dot'); if (d) d.hidden = !(want[b.dataset.v] && b.dataset.v !== on); });
+}
+
+/* ---------------- boot ---------------- */
+let p1, p2;
+function boot() {
+  events = []; inbox = {}; devices = {};
+  engine = FixItCore.createEngine({
+    log: (e) => events.unshift(Object.assign({ at: Date.now() }, e)),
+    sendSms: deliver,
+    onChange: refresh
+  });
+  p1 = new Phone(document.getElementById('ph1'), '+26771000001', 'Mascom', 'cust', false);
+  p2 = new Phone(document.getElementById('ph2'), '+26772000002', 'Orange', 'prov', true);
+  app.reset();
+  renderBackend(); dots();
+}
+document.getElementById('reset').addEventListener('click', boot);
+if (innerWidth > 700) document.getElementById('tour').open = true;
+setInterval(() => { [p1, p2].forEach((p) => p && (p.mode === 'home' || p.mode === 'end') && p.draw()); }, 30000);
+boot();
+}
+</script>
+</body>
+</html>

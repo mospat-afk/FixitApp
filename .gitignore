@@ -1,0 +1,15 @@
+backend/data.json
+app/build/
+app/.dart_tool/
+app/.flutter-plugins*
+app/pubspec.lock.bak
+app/android/
+app/ios/
+app/web/
+app/linux/
+app/macos/
+app/windows/
+app/.metadata
+app/*.iml
+app/.idea/
+node_modules/

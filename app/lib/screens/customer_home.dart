@@ -1,0 +1,368 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:provider/provider.dart';
+
+import '../models.dart';
+import '../state/app_state.dart';
+import '../ui/map_view.dart';
+import '../ui/theme.dart';
+import '../ui/widgets.dart';
+import 'account.dart';
+import 'job_screen.dart';
+import 'profile_screen.dart';
+
+class CustomerShell extends StatefulWidget {
+  const CustomerShell({super.key});
+  @override
+  State<CustomerShell> createState() => _CustomerShellState();
+}
+
+class _CustomerShellState extends State<CustomerShell> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: IndexedStack(index: _tab, children: const [HomeTab(), JobsTab(), AccountTab()]),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _tab,
+        onDestinationSelected: (i) => setState(() => _tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.work_outline), selectedIcon: Icon(Icons.work), label: 'Jobs'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Account'),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- home
+
+class HomeTab extends StatefulWidget {
+  const HomeTab({super.key});
+  @override
+  State<HomeTab> createState() => _HomeTabState();
+}
+
+class _HomeTabState extends State<HomeTab> {
+  List<NearbyDot> _dots = [];
+  String _loadedFor = '';
+
+  Future<void> _load(String key) async {
+    _loadedFor = key;
+    try {
+      final dots = await context.read<AppState>().nearby();
+      if (mounted) setState(() => _dots = dots.where((d) => d.km <= 8).toList());
+    } catch (_) {
+      // the map still works without the dots
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final key = '${s.myLocation.latitude.toStringAsFixed(3)},${s.myLocation.longitude.toStringAsFixed(3)}';
+    if (key != _loadedFor) WidgetsBinding.instance.addPostFrameCallback((_) => _load(key));
+    final live = s.activeJobs;
+    final circles = <CircleMarker>[];
+    final catOf = {for (final sv in s.services) sv.name: sv.category};
+    for (final d in _dots) {
+      circles.addAll(fuzzyProvider(d.point, Brand.forCategory(catOf[d.trade])));
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        await s.refreshJobs();
+        await _load(key);
+      },
+      child: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+        Text('Dumela, ${s.me?.firstName ?? 'there'}', style: const TextStyle(color: Brand.mute, fontSize: 15)),
+        const SizedBox(height: 2),
+        Row(children: [
+          Icon(s.usingGps ? Icons.my_location : Icons.push_pin, size: 16, color: Brand.blue),
+          const SizedBox(width: 6),
+          Expanded(child: Text(s.usingGps ? 'Using your live location' : 'Using the pin you set', style: const TextStyle(fontWeight: FontWeight.w700))),
+          if (!s.usingGps)
+            TextButton(
+              onPressed: () => attempt(context, () async {
+                await s.useGpsAgain();
+              }),
+              child: const Text('Use GPS'),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        FixMap(
+          height: 210,
+          frame: [s.myLocation],
+          frameKey: key,
+          circles: circles,
+          markers: [meMarker(s.myLocation)],
+          onTap: (p) => attempt(context, () => s.setPin(p)),
+          caption: '${_dots.length} pros online within 8 km · shown to ±500 m',
+        ),
+        const SizedBox(height: 6),
+        const Muted('Tap the map to move your pin.', size: 12.5),
+        for (final j in live) ...[const SizedBox(height: 10), ActiveJobCard(job: j)],
+        const SizedBox(height: 18),
+        const Text('What do you need?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        for (final cat in s.categories) ...[
+          SectionTitle(cat, top: 14),
+          GridView.count(
+            crossAxisCount: 3,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 1.05,
+            children: [for (final sv in s.services.where((x) => x.category == cat)) ServiceTile(service: sv)],
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
+class ServiceTile extends StatelessWidget {
+  const ServiceTile({super.key, required this.service});
+  final Service service;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Brand.forCategory(service.category);
+    return Material(
+      color: c.withValues(alpha: 0.08),
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => RequestScreen(service: service))),
+        child: Padding(
+          padding: const EdgeInsets.all(6),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(iconFor(service.name), color: c, size: 28),
+            const SizedBox(height: 6),
+            Text(service.name, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, height: 1.15)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class ActiveJobCard extends StatelessWidget {
+  const ActiveJobCard({super.key, required this.job});
+  final Job job;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = job.provider;
+    return Outlined(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => JobScreen(jobId: job.id))),
+      child: Row(children: [
+        Icon(iconFor(job.trade), color: Brand.orange),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Flexible(child: Text(job.trade, style: const TextStyle(fontWeight: FontWeight.w800))),
+              const SizedBox(width: 8),
+              StatusChip(job),
+            ]),
+            const SizedBox(height: 2),
+            Muted([
+              if (p != null) p.name,
+              job.area,
+              if (job.status == 'onway' && job.track?.etaMin != null) '${job.track!.etaMin} min away',
+            ].join(' · '), size: 13),
+          ]),
+        ),
+        const Icon(Icons.chevron_right),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- request
+
+class RequestScreen extends StatefulWidget {
+  const RequestScreen({super.key, required this.service});
+  final Service service;
+  @override
+  State<RequestScreen> createState() => _RequestScreenState();
+}
+
+class _RequestScreenState extends State<RequestScreen> {
+  final _landmark = TextEditingController();
+  final _note = TextEditingController();
+  String _urgency = 'Now';
+
+  static const _hints = {
+    'Home repairs': 'e.g. Geyser leaking in the bathroom',
+    'Cleaning and garden': 'e.g. 3-bedroom house, deep clean',
+    'Appliances and cars': 'e.g. Fridge not cooling since yesterday',
+    'Beauty and grooming': 'e.g. Braids for 2 people, at home',
+  };
+
+  @override
+  void dispose() {
+    _landmark.dispose();
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppState>();
+    final sv = widget.service;
+    final beauty = sv.category == 'Beauty and grooming';
+    return Scaffold(
+      appBar: AppBar(title: Text(sv.name)),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+        FixMap(
+          height: 160,
+          frame: [s.myLocation],
+          frameKey: '${s.myLocation.latitude},${s.myLocation.longitude}',
+          markers: [pinMarker(s.myLocation)],
+          onTap: (p) => attempt(context, () => s.setPin(p)),
+          caption: 'Your pin · tap the map to adjust',
+        ),
+        const SizedBox(height: 16),
+        TextField(controller: _landmark, maxLength: 120, decoration: const InputDecoration(labelText: 'Landmark for the provider', hintText: 'e.g. Plot 1234, blue gate')),
+        const SizedBox(height: 6),
+        const Text('When', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'Now', label: Text('Now')),
+            ButtonSegment(value: 'Today', label: Text('Today')),
+            ButtonSegment(value: 'This week', label: Text('This week')),
+          ],
+          selected: {_urgency},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() => _urgency = v.first),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _note,
+          maxLength: 280,
+          minLines: 3,
+          maxLines: 5,
+          decoration: InputDecoration(labelText: beauty ? 'What would you like?' : 'Describe the job', hintText: _hints[sv.category]),
+        ),
+        const Muted('Your exact pin and landmark go only to the provider who accepts.', size: 13),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => ResultsScreen(service: sv, landmark: _landmark.text.trim(), urgency: _urgency, note: _note.text.trim()),
+          )),
+          child: Text('Find nearest ${sv.plural}'),
+        ),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- results
+
+class ResultsScreen extends StatefulWidget {
+  const ResultsScreen({super.key, required this.service, required this.landmark, required this.urgency, required this.note});
+  final Service service;
+  final String landmark, urgency, note;
+  @override
+  State<ResultsScreen> createState() => _ResultsScreenState();
+}
+
+class _ResultsScreenState extends State<ResultsScreen> {
+  String _sort = 'near';
+  late Future<List<MatchItem>> _future;
+  bool _booking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = context.read<AppState>().match(widget.service.name, _sort);
+  }
+
+  void _resort(String sort) {
+    setState(() {
+      _sort = sort;
+      _future = context.read<AppState>().match(widget.service.name, sort);
+    });
+  }
+
+  Future<void> _book(String? providerId) async {
+    if (_booking) return;
+    setState(() => _booking = true);
+    final s = context.read<AppState>();
+    Job? job;
+    await attempt(context, () async {
+      job = await s.book(trade: widget.service.name, providerId: providerId, landmark: widget.landmark, urgency: widget.urgency, note: widget.note);
+    });
+    if (!mounted) return;
+    setState(() => _booking = false);
+    if (job != null) {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => JobScreen(jobId: job!.id)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sv = widget.service;
+    final color = Brand.forCategory(sv.category);
+    final title = sv.plural[0].toUpperCase() + sv.plural.substring(1);
+    return Scaffold(
+      appBar: AppBar(title: Text('$title near you')),
+      body: FutureBuilder<List<MatchItem>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
+          if (snap.hasError) {
+            return Center(child: Padding(padding: const EdgeInsets.all(24), child: Muted('${snap.error}', align: TextAlign.center)));
+          }
+          final list = snap.data ?? [];
+          if (list.isEmpty) {
+            return ListView(padding: const EdgeInsets.all(16), children: [
+              Panel(child: Text('Every ${sv.noun} within 15 km is busy or offline right now. Post your request and we will notify you when one comes online.')),
+              const SizedBox(height: 14),
+              FilledButton(onPressed: _booking ? null : () => _book(null), child: const Text('Post request')),
+            ]);
+          }
+          return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'near', label: Text('Nearest')),
+                ButtonSegment(value: 'top', label: Text('Top rated')),
+                ButtonSegment(value: 'price', label: Text('Lowest price')),
+              ],
+              selected: {_sort},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => _resort(v.first),
+            ),
+            const SizedBox(height: 12),
+            for (final item in list) ...[
+              ProviderCard(
+                item: item,
+                color: color,
+                onProfile: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => ProfileScreen(providerId: item.id, onBook: () => _book(item.id)),
+                )),
+                onBook: _booking ? () {} : () => _book(item.id),
+              ),
+              const SizedBox(height: 10),
+            ],
+            const SizedBox(height: 4),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Brand.navy),
+              onPressed: _booking ? null : () => _book(null),
+              child: Text('Just send the nearest (${list.map((e) => e.eta).reduce((a, b) => a < b ? a : b)} min away)'),
+            ),
+          ]);
+        },
+      ),
+    );
+  }
+}

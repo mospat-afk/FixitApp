@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: End-to-end API test
+        working-directory: backend
+        run: |
+          DATA_FILE=/tmp/data.json node server.js &
+          sleep 1
+          node smoke-test.mjs http://localhost:3000
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Generate platform folders
+        working-directory: app
+        run: |
+          flutter create --org bw.fixit --project-name fixit_connect --platforms android,ios,web .
+          dart run tool/patch_platforms.dart
+          flutter pub get
+      - name: Analyze
+        working-directory: app
+        run: flutter analyze --no-fatal-infos
+      - name: Test
+        working-directory: app
+        run: flutter test
+      - name: Build Android APK
+        working-directory: app
+        # Set the repository variable API_BASE (Settings > Secrets and variables > Actions > Variables)
+        # to your deployed backend, for example https://fixit-connect.onrender.com
+        run: flutter build apk --release --dart-define=API_BASE=${{ vars.API_BASE || 'http://10.0.2.2:3000' }}
+      - name: Build web
+        working-directory: app
+        run: flutter build web --release --no-web-resources-cdn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixit-connect-android
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fixit-connect-web
+          path: app/build/web
+      - name: Publish APK to the "latest" release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Latest build
+          prerelease: true
+          body: Android APK built from the latest commit on main. Install it on a phone with "Install unknown apps" allowed.
+          files: app/build/app/outputs/flutter-apk/app-release.apk
+
+permissions:
+  contents: write

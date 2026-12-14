@@ -1,0 +1,13 @@
+# One-click deploy on Render: the button in README.md reads this file.
+services:
+  - type: web
+    name: fixit-connect
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ADMIN_TOKEN
+        generateValue: true
+      # Public demo without an SMS gateway: show login codes on screen. Remove once SMS is connected.
+      - key: SHOW_CODES
+        value: "1"

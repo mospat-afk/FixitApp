@@ -1,0 +1,455 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+
+import '../api/api.dart';
+import '../config.dart';
+import '../models.dart';
+import '../services/location_service.dart';
+
+class PushMessage {
+  PushMessage(this.title, this.body, this.jobId);
+  final String title;
+  final String body;
+  final int? jobId;
+}
+
+enum _Tracking { off, customer, providerOnline, providerTrip }
+
+/// Everything the screens need: who is logged in, live jobs, location, and every action.
+class AppState extends ChangeNotifier {
+  AppState({Api? api, LocationService? location})
+      : api = api ?? Api(),
+        location = location ?? LocationService() {
+    events = EventStream(this.api);
+  }
+
+  final Api api;
+  final LocationService location;
+  late final EventStream events;
+  final _storage = const FlutterSecureStorage();
+
+  bool ready = false;
+  String? startupError;
+  Me? me;
+  List<Service> services = [];
+  List<String> categories = [];
+  List<Job> activeJobs = [];
+  List<Job> history = [];
+
+  /// The customer's pin, or the provider's last known position.
+  LatLng myLocation = AppConfig.defaultCenter;
+  bool usingGps = false;
+  bool hasLocation = false;
+
+  /// True right after a customer's first login, until they choose GPS or a hand-set pin.
+  bool needsLocationChoice = false;
+
+  final _pushes = StreamController<PushMessage>.broadcast();
+  Stream<PushMessage> get pushes => _pushes.stream;
+
+  StreamSubscription<ServerEvent>? _eventsSub;
+  StreamSubscription<Position>? _posSub;
+  _Tracking _tracking = _Tracking.off;
+  DateTime _lastSent = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _foreground = true;
+
+  bool get loggedIn => api.token != null && me != null;
+  bool get isProvider => me?.isProvider ?? false;
+
+  Service? service(String name) {
+    for (final s in services) {
+      if (s.name == name) return s;
+    }
+    return null;
+  }
+
+  Job? jobById(int id) {
+    for (final j in activeJobs) {
+      if (j.id == id) return j;
+    }
+    for (final j in history) {
+      if (j.id == id) return j;
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- startup and login
+
+  Future<void> init() async {
+    try {
+      api.token = await _storage.read(key: 'token');
+    } catch (_) {
+      api.token = null;
+    }
+    if (api.token != null) {
+      try {
+        await _afterLogin(fresh: false);
+      } on ApiException catch (e) {
+        if (e.status == 401) {
+          await _clearSession();
+        } else {
+          startupError = e.message;
+        }
+      }
+    }
+    ready = true;
+    notifyListeners();
+  }
+
+  Future<void> retryStartup() async {
+    startupError = null;
+    ready = false;
+    notifyListeners();
+    await init();
+  }
+
+  /// Returns the code in development builds of the backend; null in production (sent by SMS).
+  Future<String?> requestCode(String phone) async {
+    final r = await api.post('/api/otp', {'phone': phone});
+    return r is Map ? r['devCode'] as String? : null;
+  }
+
+  Future<void> verifyCode({required String phone, required String code, required String name}) async {
+    final r = await api.post('/api/otp/verify', {'phone': phone, 'code': code, 'name': name, 'locationConsent': 'manual'});
+    api.token = (r as Map)['token'] as String;
+    await _storage.write(key: 'token', value: api.token);
+    await _afterLogin(fresh: true);
+    notifyListeners();
+  }
+
+  Future<void> _afterLogin({required bool fresh}) async {
+    me = Me.fromJson(await api.get('/api/me') as Map<String, dynamic>);
+    final s = await api.get('/api/services') as Map<String, dynamic>;
+    categories = (s['categories'] as List).whereType<String>().toList();
+    services = (s['services'] as List).whereType<Map<String, dynamic>>().map(Service.fromJson).toList();
+    _eventsSub ??= events.events.listen(_onEvent);
+    events.start();
+    await refreshJobs();
+    needsLocationChoice = fresh && !isProvider;
+    if (isProvider) {
+      final loc = me!.provider!.location;
+      if (loc != null) {
+        myLocation = loc;
+        hasLocation = true;
+      }
+    } else if (me!.locationConsent == 'while-using' && await location.status() == LocationAccess.granted) {
+      usingGps = true;
+      await _locateOnce();
+    }
+    _syncTracking();
+  }
+
+  Future<void> logout() async {
+    await _clearSession();
+    notifyListeners();
+  }
+
+  Future<void> _clearSession() async {
+    events.stop();
+    await _setTracking(_Tracking.off);
+    api.token = null;
+    me = null;
+    activeJobs = [];
+    history = [];
+    usingGps = false;
+    hasLocation = false;
+    needsLocationChoice = false;
+    try {
+      await _storage.delete(key: 'token');
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------- live updates
+
+  void _onEvent(ServerEvent e) {
+    final d = e.data;
+    if (e.name == 'snapshot' && d is Map<String, dynamic>) {
+      if (d['me'] is Map<String, dynamic>) me = Me.fromJson(d['me'] as Map<String, dynamic>);
+      if (d['jobs'] is List) {
+        activeJobs = (d['jobs'] as List).whereType<Map<String, dynamic>>().map(Job.fromJson).toList();
+        _mergeIntoHistory(activeJobs);
+      }
+      _syncTracking();
+      notifyListeners();
+    } else if (e.name == 'push' && d is Map) {
+      final data = d['data'];
+      _pushes.add(PushMessage(
+        d['title'] as String? ?? 'FixIt',
+        d['body'] as String? ?? '',
+        data is Map && data['jobId'] is num ? (data['jobId'] as num).toInt() : null,
+      ));
+    }
+  }
+
+  void _mergeIntoHistory(List<Job> jobs) {
+    for (final j in jobs) {
+      final i = history.indexWhere((h) => h.id == j.id);
+      if (i >= 0) {
+        history[i] = j;
+      } else {
+        history.insert(0, j);
+      }
+    }
+  }
+
+  void _putJob(Job j) {
+    final i = activeJobs.indexWhere((a) => a.id == j.id);
+    if (j.isActive) {
+      if (i >= 0) {
+        activeJobs[i] = j;
+      } else {
+        activeJobs.insert(0, j);
+      }
+    } else if (i >= 0) {
+      activeJobs.removeAt(i);
+    }
+    _mergeIntoHistory([j]);
+    _syncTracking();
+    notifyListeners();
+  }
+
+  Future<void> refreshJobs() async {
+    final list = await api.get('/api/jobs');
+    history = (list as List).whereType<Map<String, dynamic>>().map(Job.fromJson).toList();
+    activeJobs = history.where((j) => j.isActive).toList();
+    notifyListeners();
+  }
+
+  /// Called by the app shell when the app goes to the background or comes back.
+  void setForeground(bool fg) {
+    if (fg == _foreground) return;
+    _foreground = fg;
+    if (!loggedIn) return;
+    if (fg) {
+      events.start();
+      refreshJobs().catchError((_) {});
+    } else {
+      events.stop();
+    }
+    _syncTracking();
+  }
+
+  // ---------------------------------------------------------------- location
+
+  /// The customer's answer to the location explanation screen.
+  Future<LocationAccess?> chooseLocation({required bool useGps}) async {
+    LocationAccess? result;
+    if (useGps) {
+      result = await location.request();
+      usingGps = result == LocationAccess.granted;
+    } else {
+      usingGps = false;
+    }
+    needsLocationChoice = false;
+    await api.put('/api/me/consent', {'locationConsent': usingGps ? 'while-using' : 'manual'});
+    if (usingGps) await _locateOnce();
+    _syncTracking();
+    notifyListeners();
+    return result;
+  }
+
+  Future<LocationAccess> useGpsAgain() async {
+    final r = await location.request();
+    if (r == LocationAccess.granted) {
+      usingGps = true;
+      await api.put('/api/me/consent', {'locationConsent': 'while-using'});
+      await _locateOnce();
+      _syncTracking();
+      notifyListeners();
+    }
+    return r;
+  }
+
+  /// The customer tapped the map: their pin is set by hand from now on.
+  Future<void> setPin(LatLng p) async {
+    usingGps = false;
+    myLocation = p;
+    hasLocation = true;
+    _syncTracking();
+    notifyListeners();
+    await _sendLocation(p, force: true);
+  }
+
+  Future<void> _locateOnce() async {
+    final pos = await location.current();
+    if (pos != null) {
+      myLocation = LatLng(pos.latitude, pos.longitude);
+      hasLocation = true;
+      await _sendLocation(myLocation, force: true);
+    }
+  }
+
+  Future<void> _sendLocation(LatLng p, {bool force = false}) async {
+    final now = DateTime.now();
+    if (!force && now.difference(_lastSent) < const Duration(seconds: 3)) return;
+    _lastSent = now;
+    try {
+      await api.put('/api/me/location', {'lat': p.latitude, 'lng': p.longitude});
+    } catch (_) {
+      // next update will try again
+    }
+  }
+
+  _Tracking get _wanted {
+    if (!loggedIn) return _Tracking.off;
+    if (isProvider) {
+      final p = me!.provider!;
+      final onTrip = activeJobs.any((j) => j.status == 'onway' && j.track?.customer != null);
+      if (onTrip) return _Tracking.providerTrip; // keeps going in the background, with a notification
+      if (p.online && p.verified && _foreground) return _Tracking.providerOnline;
+      return _Tracking.off;
+    }
+    return usingGps && _foreground ? _Tracking.customer : _Tracking.off;
+  }
+
+  void _syncTracking() {
+    final w = _wanted;
+    if (w != _tracking) _setTracking(w);
+  }
+
+  Future<void> _setTracking(_Tracking mode) async {
+    _tracking = mode;
+    await _posSub?.cancel();
+    _posSub = null;
+    if (mode == _Tracking.off) return;
+    if (await location.status() != LocationAccess.granted) {
+      _tracking = _Tracking.off; // try again on the next sync, once permission is given
+      return;
+    }
+    _posSub = location.watch(trip: mode == _Tracking.providerTrip).listen((pos) {
+      myLocation = LatLng(pos.latitude, pos.longitude);
+      hasLocation = true;
+      final every = mode == _Tracking.customer ? AppConfig.customerLocationEvery : Duration.zero;
+      if (DateTime.now().difference(_lastSent) >= every) _sendLocation(myLocation);
+      notifyListeners();
+    }, onError: (Object _) {});
+  }
+
+  // ---------------------------------------------------------------- customer actions
+
+  Future<List<NearbyDot>> nearby({String? trade}) async {
+    final list = await api.get('/api/nearby', {'lat': myLocation.latitude, 'lng': myLocation.longitude, 'trade': trade});
+    return (list as List).whereType<Map<String, dynamic>>().map(NearbyDot.fromJson).toList();
+  }
+
+  Future<List<MatchItem>> match(String trade, String sort) async {
+    final list = await api.get('/api/match', {'trade': trade, 'lat': myLocation.latitude, 'lng': myLocation.longitude, 'sort': sort});
+    return (list as List).whereType<Map<String, dynamic>>().map(MatchItem.fromJson).toList();
+  }
+
+  Future<Profile> profile(String providerId) async {
+    final j = await api.get('/api/providers/$providerId/profile', {'lat': myLocation.latitude, 'lng': myLocation.longitude});
+    return Profile.fromJson(j as Map<String, dynamic>);
+  }
+
+  Future<Job> book({required String trade, String? providerId, String landmark = '', String urgency = 'Now', String note = ''}) async {
+    final j = await api.post('/api/jobs', {
+      'trade': trade,
+      'lat': myLocation.latitude,
+      'lng': myLocation.longitude,
+      'landmark': landmark,
+      'urgency': urgency,
+      'note': note,
+      'providerId': providerId,
+    });
+    final job = Job.fromJson(j as Map<String, dynamic>);
+    _putJob(job);
+    return job;
+  }
+
+  Future<void> cancel(int jobId) async => _putJob(Job.fromJson(await api.post('/api/jobs/$jobId/cancel') as Map<String, dynamic>));
+
+  Future<void> rate(int jobId, int stars, String text) async =>
+      _putJob(Job.fromJson(await api.post('/api/jobs/$jobId/rate', {'stars': stars, 'text': text}) as Map<String, dynamic>));
+
+  // ---------------------------------------------------------------- provider actions
+
+  Future<void> registerAsProvider({required String name, required String trade, required String idNumber, int? fee, String bio = ''}) async {
+    final m = await api.post('/api/provider/register', {
+      'name': name,
+      'trade': trade,
+      'idNumber': idNumber,
+      'fee': fee,
+      'bio': bio,
+      'lat': myLocation.latitude,
+      'lng': myLocation.longitude,
+    });
+    me = Me.fromJson(m as Map<String, dynamic>);
+    activeJobs = [];
+    history = [];
+    await _setTracking(_Tracking.off);
+    notifyListeners();
+  }
+
+  Future<void> updateProfile({String? bio, int? fee, int? years, List<String>? languages}) async {
+    final m = await api.put('/api/provider/profile', {
+      if (bio != null) 'bio': bio,
+      if (fee != null) 'fee': fee,
+      if (years != null) 'years': years,
+      if (languages != null) 'languages': languages,
+    });
+    me = Me.fromJson(m as Map<String, dynamic>);
+    notifyListeners();
+  }
+
+  /// Going online asks for location first: jobs are matched by distance.
+  Future<LocationAccess?> setOnline(bool online) async {
+    if (online) {
+      final access = await location.request();
+      if (access != LocationAccess.granted) return access;
+      final pos = await location.current();
+      if (pos != null) {
+        myLocation = LatLng(pos.latitude, pos.longitude);
+        hasLocation = true;
+      }
+    }
+    final m = await api.post('/api/provider/online', {'online': online});
+    me = Me.fromJson(m as Map<String, dynamic>);
+    if (online) await _sendLocation(myLocation, force: true);
+    _syncTracking();
+    notifyListeners();
+    return null;
+  }
+
+  Future<void> accept(int jobId) => _providerAction(jobId, 'accept');
+  Future<void> decline(int jobId) => _providerAction(jobId, 'decline');
+  Future<void> arrived(int jobId) => _providerAction(jobId, 'arrived');
+  Future<void> done(int jobId) => _providerAction(jobId, 'done');
+
+  Future<void> _providerAction(int jobId, String action) async {
+    final j = await api.post('/api/jobs/$jobId/$action');
+    if (j is Map<String, dynamic> && j['id'] != null) {
+      final job = Job.fromJson(j);
+      if (action == 'decline') {
+        activeJobs.removeWhere((a) => a.id == jobId);
+        _syncTracking();
+        notifyListeners();
+      } else {
+        _putJob(job);
+      }
+    }
+    if (action == 'accept') await _sendLocation(myLocation, force: true);
+  }
+
+  // ---------------------------------------------------------------- privacy
+
+  Future<Map<String, dynamic>> exportData() async => await api.get('/api/me/export') as Map<String, dynamic>;
+
+  Future<void> deleteAccount() async {
+    await api.delete('/api/me');
+    await logout();
+  }
+
+  @override
+  void dispose() {
+    events.stop();
+    _posSub?.cancel();
+    _eventsSub?.cancel();
+    _pushes.close();
+    super.dispose();
+  }
+}

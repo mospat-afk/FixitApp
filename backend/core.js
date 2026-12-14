@@ -1,0 +1,433 @@
+/*
+ * FixIt Connect v2 — core engine (smartphone-only, live location)
+ * Pure JavaScript, no dependencies. Used by server.js (Node) and by the browser prototype.
+ *
+ * Location rules built into the engine (privacy by design):
+ *  - Customers browsing see providers only at ~500 m precision and only while those providers are online.
+ *  - A customer sees a provider's exact live position only after that provider accepts the job, until it is done.
+ *  - A provider sees the customer's exact pin only after accepting.
+ *  - The trip trail is kept only while the job is active and deleted once the job is rated or cancelled.
+ */
+(function (root) {
+  'use strict';
+
+  // Each service: name shown on tiles, noun used in sentences, category, and how its price is shown.
+  const SERVICES = [
+    ['Plumber', 'plumber', 'Home repairs'], ['Electrician', 'electrician', 'Home repairs'], ['Handyman', 'handyman', 'Home repairs'],
+    ['Carpenter', 'carpenter', 'Home repairs'], ['Painter', 'painter', 'Home repairs'], ['Tiler', 'tiler', 'Home repairs'], ['Locksmith', 'locksmith', 'Home repairs'],
+    ['Cleaner / maid', 'cleaner', 'Cleaning and garden'], ['Carpet cleaner', 'carpet cleaner', 'Cleaning and garden'], ['Gardener', 'gardener', 'Cleaning and garden'], ['Pest control', 'pest control technician', 'Cleaning and garden'],
+    ['Fridge repair', 'fridge technician', 'Appliances and cars'], ['Appliance repair', 'appliance technician', 'Appliances and cars'], ['Mobile mechanic', 'mechanic', 'Appliances and cars'],
+    ['Hairdresser', 'hairdresser', 'Beauty and grooming'], ['Barber', 'barber', 'Beauty and grooming'], ['Makeup artist', 'makeup artist', 'Beauty and grooming'], ['Nail technician', 'nail technician', 'Beauty and grooming']
+  ].map(([name, noun, cat]) => ({ name, noun, cat, price: cat === 'Beauty and grooming' ? 'from' : 'call-out' }));
+  const CATEGORIES = [...new Set(SERVICES.map((x) => x.cat))];
+  const TRADES = SERVICES.map((x) => x.name);
+  const noun = (t) => (SERVICES.find((x) => x.name === t) || { noun: String(t).toLowerCase() }).noun;
+  const URGENCY = ['Now', 'Today', 'This week'];
+  const PLACES = [
+    ['Gaborone CBD', -24.655, 25.910], ['Tlokweng', -24.672, 25.975], ['Mogoditshane', -24.627, 25.862],
+    ['Phakalane', -24.566, 25.965], ['Broadhurst', -24.632, 25.932], ['Gaborone West', -24.668, 25.885],
+    ['Block 8', -24.612, 25.938], ['Village', -24.662, 25.935], ['Gaborone Dam', -24.705, 25.925]
+  ];
+  const SEARCH_RADIUS_KM = 15;
+  const OFFER_SECONDS = 30;
+  const ARRIVE_KM = 0.08;
+  const CITY_KMH = 28;
+
+  // ---------- sample profiles and reviews (demo data) ----------
+  const REVIEWS = {
+    'Home repairs': [[5, 'Arrived on time and fixed it in under an hour.'], [5, 'Explained the problem and the price before starting. Clean work.'], [4, 'A bit late, but I could see him coming on the map. Good job.'], [5, 'Came back the next day to check everything was fine.'], [5, 'Polite and tidy. Will book again.']],
+    'Cleaning and garden': [[5, 'House was spotless, even the windows.'], [5, 'Very thorough and trustworthy. Brought her own supplies.'], [4, 'Good job, just missed a corner of the kitchen.'], [5, 'On time and friendly. Booked again for next month.'], [5, 'Worth every pula.']],
+    'Appliances and cars': [[5, 'Working again the same day.'], [5, 'Found the fault quickly and had the part with him.'], [4, 'Fixed it, but needed a second visit for a part.'], [5, 'Honest advice about repairing versus replacing.'], [5, 'Fair price and clear explanation.']],
+    'Beauty and grooming': [[5, 'Beautiful, neat work and so convenient at home.'], [5, 'Perfect look for my sister\'s wedding.'], [4, 'Lovely result, ran about 15 minutes late.'], [5, 'Best I have had, and I did not leave the house.'], [5, 'Professional, clean tools, great chat.']]
+  };
+  const BIOS = {
+    'Home repairs': 'Brings own tools and spare parts for common jobs. Gives a price before starting.',
+    'Cleaning and garden': 'Brings own supplies on request. Regular weekly or monthly visits available.',
+    'Appliances and cars': 'Diagnoses on site and carries common spare parts. Explains repair versus replace honestly.',
+    'Beauty and grooming': 'Comes to your home with clean, sanitised tools. Bookings for events and groups welcome.'
+  };
+  const REVIEWERS = ['Tshepo M', 'Boitumelo K', 'Neo S', 'Kelebogile D', 'Mpho T', 'Goitse R', 'Onkemetse P', 'Lorato B'];
+  const LICENSED = ['Electrician', 'Plumber', 'Pest control'];
+  function spread(r, n) { // rating breakdown [5,4,3,2,1] close to average r
+    const A = [0.40, 0.32, 0.18, 0.06, 0.04], B = [0.92, 0.06, 0.01, 0.005, 0.005];
+    const t = Math.max(0, Math.min(1, (r - 3.98) / 0.905));
+    const c = A.map((a, i) => Math.round((a + (B[i] - a) * t) * n));
+    c[0] += n - c.reduce((x, y) => x + y, 0);
+    return c;
+  }
+  function decorate(p, i) {
+    const svc = SERVICES.find((x) => x.name === p.trade);
+    p.dist = spread(p.rating, p.ratingCount);
+    p.rating = Math.round((p.dist.reduce((a, c, k) => a + c * (5 - k), 0) / p.ratingCount) * 100) / 100;
+    p.years = 2 + ((i * 7) % 12);
+    p.languages = i % 3 ? ['English', 'Setswana'] : ['Setswana', 'English', 'Kalanga'];
+    p.bio = BIOS[svc.cat];
+    p.checks = ['ID checked', 'Phone verified'].concat(LICENSED.includes(p.trade) ? ['Licence checked'] : [], 'Met in person');
+    p.reviews = [0, 1, 2, 3].map((k) => { const [stars, text] = REVIEWS[svc.cat][(i + k) % 5]; return { stars, text, by: REVIEWERS[(i * 3 + k) % 8], daysAgo: 2 + k * 9 + (i % 5) }; });
+    return p;
+  }
+
+  function seed() {
+    const p = (id, name, phone, trade, lat, lng, rating, count, fee) => ({
+      id, name, phone, trade, rating, ratingCount: count, fee, verified: true,
+      online: true, lat, lng, locAt: 0, idMasked: '*****' + String(1000 + (Number(id.slice(1)) * 7333) % 9000)
+    });
+    const st = {
+      nextJobId: 4821,
+      users: {},
+      providers: [
+        p('p1', 'Kabo Molefe', '+26772000002', 'Plumber', -24.669, 25.971, 4.8, 36, 150),
+        p('p2', 'Tumelo Kgosi', '+26772000010', 'Plumber', -24.630, 25.870, 4.6, 21, 120),
+        p('p3', 'Boitumelo Sebele', '+26772000011', 'Electrician', -24.650, 25.925, 4.9, 52, 200),
+        p('p4', 'Onalenna Pule', '+26772000012', 'Electrician', -24.600, 25.950, 4.7, 18, 180),
+        p('p5', 'Kagiso Ntsima', '+26772000013', 'Handyman', -24.660, 25.902, 4.5, 40, 100),
+        p('p6', 'Mpho Ditshwanelo', '+26772000014', 'Carpenter', -24.620, 25.915, 4.4, 12, 150),
+        p('p7', 'Lorato Seretse', '+26772000015', 'Painter', -24.676, 25.955, 4.7, 27, 130),
+        p('p8', 'Thabo Mosweu', '+26772000016', 'Gardener', -24.636, 25.880, 4.3, 9, 80),
+        p('p9', 'Gorata Kebonang', '+26772000017', 'Plumber', -24.574, 25.960, 4.8, 15, 140),
+        p('p10', 'Neo Moagi', '+26772000018', 'Handyman', -24.690, 25.893, 4.6, 22, 110),
+        p('p11', 'Kefilwe Tau', '+26772000019', 'Electrician', -24.667, 25.986, 4.5, 11, 170),
+        p('p12', 'Oratile Ramotswa', '+26772000020', 'Tiler', -24.655, 25.920, 4.6, 14, 160),
+        p('p13', 'Kitso Modise', '+26772000021', 'Locksmith', -24.630, 25.945, 4.7, 19, 150),
+        p('p14', 'Mmapula Segokgo', '+26772000022', 'Cleaner / maid', -24.648, 25.950, 4.8, 44, 120),
+        p('p15', 'Dineo Kgari', '+26772000023', 'Cleaner / maid', -24.622, 25.900, 4.6, 30, 100),
+        p('p16', 'Tebogo Masire', '+26772000024', 'Carpet cleaner', -24.660, 25.930, 4.5, 17, 250),
+        p('p17', 'Lame Phiri', '+26772000025', 'Pest control', -24.610, 25.925, 4.4, 10, 300),
+        p('p18', 'Mothusi Dintwa', '+26772000026', 'Fridge repair', -24.652, 25.945, 4.7, 23, 200),
+        p('p19', 'Kagelelo Moremi', '+26772000027', 'Fridge repair', -24.675, 25.900, 4.5, 12, 180),
+        p('p20', 'Bonolo Seane', '+26772000028', 'Appliance repair', -24.628, 25.960, 4.6, 16, 180),
+        p('p21', 'Thato Rakgare', '+26772000029', 'Mobile mechanic', -24.665, 25.915, 4.6, 25, 250),
+        p('p22', 'Naledi Tshane', '+26772000030', 'Hairdresser', -24.636, 25.926, 4.9, 61, 150),
+        p('p23', 'Masego Pheto', '+26772000031', 'Hairdresser', -24.670, 25.960, 4.7, 33, 180),
+        p('p24', 'Kabelo Mmusi', '+26772000032', 'Barber', -24.646, 25.940, 4.8, 57, 60),
+        p('p25', 'Ofentse Gabaake', '+26772000033', 'Barber', -24.600, 25.950, 4.5, 20, 50),
+        p('p26', 'Refilwe Bogosi', '+26772000034', 'Makeup artist', -24.620, 25.935, 4.9, 38, 350),
+        p('p27', 'Amogelang Keabetswe', '+26772000035', 'Makeup artist', -24.660, 25.890, 4.6, 15, 300),
+        p('p28', 'Goitseone Leburu', '+26772000036', 'Nail technician', -24.642, 25.915, 4.7, 29, 150)
+      ],
+      jobs: []
+    };
+    st.providers.forEach(decorate);
+    return st;
+  }
+
+  // ---------- geo helpers ----------
+  const rad = (d) => (d * Math.PI) / 180;
+  function km(a, b) {
+    const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.asin(Math.sqrt(h));
+  }
+  const etaMin = (d) => Math.max(1, Math.round((d * 1.3) / CITY_KMH * 60)); // 1.3 = road detour factor
+  const coarse = (v) => Math.round(v / 0.005) * 0.005;                     // ~500 m grid
+  const placeName = (pt) => PLACES.map(([n, lat, lng]) => [n, km(pt, { lat, lng })]).sort((a, b) => a[1] - b[1])[0][0];
+
+  function createEngine(opts) {
+    opts = opts || {};
+    const state = opts.state || seed();
+    const now = opts.now || (() => Date.now());
+    const log = opts.log || (() => {});
+    const onChange = opts.onChange || (() => {});
+    const pushOut = opts.push || (() => {});
+
+    const norm = (ph) => {
+      let s = String(ph || '').replace(/[^\d+]/g, '');
+      if (/^\d{8}$/.test(s)) s = '+267' + s;
+      if (/^267\d{8}$/.test(s)) s = '+' + s;
+      return s;
+    };
+    const short = (name) => { const [f, l] = name.split(' '); return l ? `${f} ${l[0]}` : f; };
+    const findProvider = (id) => state.providers.find((x) => x.id === id);
+    const findJob = (id) => state.jobs.find((j) => String(j.id) === String(id));
+    const label = (s) => ({ offered: 'Finding your provider', onway: 'On the way', arrived: 'Arrived', done: 'Done - please rate', rated: 'Completed', unmatched: 'No provider free yet', cancelled: 'Cancelled' }[s] || s);
+    const ACTIVE = ['offered', 'onway', 'arrived', 'done'];
+
+    function push(to, title, body, data) {
+      log({ type: 'push', to, message: `${title}: ${body}` });
+      pushOut(to, { title, body, data: data || {} });
+    }
+    function touch(job, status) { job.status = status; job.history.push({ status, at: now() }); }
+    function ensureUser(phone, name) {
+      if (!state.users[phone]) state.users[phone] = { phone, name: name || null, consentAt: null, locationConsent: null, lat: null, lng: null };
+      if (name) state.users[phone].name = name;
+      return state.users[phone];
+    }
+
+    // ---------- consent ----------
+    function consent(phone, name, locationChoice) {
+      const u = ensureUser(norm(phone), name);
+      u.consentAt = u.consentAt || now();
+      u.locationConsent = locationChoice || u.locationConsent || 'none'; // 'while-using' | 'manual' | 'none'
+      log({ type: 'engine', message: `Consent recorded for ${short(u.name || 'user')}: terms + location "${u.locationConsent}"` });
+      onChange();
+      return u;
+    }
+
+    // ---------- live location ----------
+    // Called by the phone every few seconds while the app is open (customers) or while online / on a trip (providers).
+    function updateLocation(who, lat, lng) {
+      const prov = findProvider(who) || state.providers.find((p) => p.phone === norm(who));
+      if (prov) {
+        prov.lat = lat; prov.lng = lng; prov.locAt = now();
+        const job = state.jobs.find((j) => j.providerId === prov.id && j.status === 'onway');
+        if (job) {
+          job.trail.push([lat, lng]);
+          if (job.trail.length > 400) job.trail.shift();
+          const d = km(prov, job.loc);
+          job.etaMin = etaMin(d);
+          job.distKm = d;
+          if (d <= ARRIVE_KM) arrive(job.id, prov.id, true);
+        }
+      } else {
+        const u = ensureUser(norm(who));
+        u.lat = lat; u.lng = lng;
+      }
+      onChange();
+    }
+
+    function setOnline(providerId, online) {
+      const p = findProvider(providerId);
+      if (!p) return;
+      p.online = online;
+      log({ type: 'engine', message: `${short(p.name)} is ${online ? 'online (sharing location)' : 'offline (location sharing stopped)'}` });
+      onChange();
+    }
+
+    // What a customer may see before booking: online, verified providers, rounded to ~500 m.
+    function nearby(lat, lng, trade) {
+      return state.providers
+        .filter((p) => p.verified && p.online && (!trade || p.trade === trade) && !busy(p.id))
+        .map((p) => ({ id: p.id, trade: p.trade, lat: coarse(p.lat), lng: coarse(p.lng), km: Math.round(km({ lat, lng }, p) * 10) / 10 }))
+        .filter((p) => p.km <= SEARCH_RADIUS_KM);
+    }
+    const busy = (pid) => state.jobs.some((j) => j.providerId === pid && ['onway', 'arrived'].includes(j.status));
+
+    function match(trade, lat, lng, exclude) {
+      exclude = exclude || [];
+      return state.providers
+        .filter((p) => p.verified && p.online && p.trade === trade && !exclude.includes(p.id) && !busy(p.id))
+        .map((p) => { const d = km({ lat, lng }, p); return { p, km: Math.round(d * 10) / 10, eta: etaMin(d) }; })
+        .filter((x) => x.km <= SEARCH_RADIUS_KM)
+        .sort((a, b) => a.km - b.km || b.p.rating - a.p.rating);
+    }
+
+    // ---------- jobs ----------
+    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId }) {
+      phone = norm(phone);
+      const u = ensureUser(phone, name);
+      const job = {
+        id: state.nextJobId++, customerPhone: phone, customerName: u.name, trade, urgency: urgency || 'Now', note: note || '',
+        loc: { lat, lng }, landmark: landmark || '', area: placeName({ lat, lng }),
+        status: 'new', offeredTo: null, offerExpires: null, providerId: null, declined: [], rating: null,
+        distKm: null, etaMin: null, trail: [], createdAt: now(), history: []
+      };
+      state.jobs.push(job);
+      log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}` });
+      const first = providerId ? findProvider(providerId) : (match(trade, lat, lng)[0] || {}).p;
+      if (first) offer(job, first); else noneFree(job);
+      onChange();
+      return job;
+    }
+
+    function offer(job, prov) {
+      const d = km(prov, job.loc);
+      job.offeredTo = prov.id;
+      job.offerExpires = now() + OFFER_SECONDS * 1000;
+      job.distKm = d; job.etaMin = etaMin(d);
+      touch(job, 'offered');
+      // Provider sees distance and area only, not the exact pin, until they accept.
+      push(prov.phone, 'New job request', `${job.trade}, ${job.area}, ${d.toFixed(1)} km away. ${OFFER_SECONDS}s to accept.`, { jobId: job.id });
+      push(job.customerPhone, 'Request sent', `Asking ${short(prov.name)} (${d.toFixed(1)} km away).`, { jobId: job.id });
+    }
+
+    function noneFree(job) {
+      job.offeredTo = null; job.offerExpires = null;
+      touch(job, 'unmatched');
+      push(job.customerPhone, 'No one free yet', `No ${noun(job.trade)} is free within ${SEARCH_RADIUS_KM} km. We'll notify you when one comes online.`, { jobId: job.id });
+    }
+
+    function accept(jobId, providerId) {
+      const job = findJob(jobId), prov = findProvider(providerId);
+      if (!job || !prov || job.status !== 'offered' || job.offeredTo !== prov.id) return { ok: false, msg: 'This request is no longer available.' };
+      job.providerId = prov.id; job.offeredTo = null; job.offerExpires = null;
+      job.trail = [[prov.lat, prov.lng]];
+      touch(job, 'onway');
+      push(job.customerPhone, `${short(prov.name)} is on the way`, `About ${job.etaMin} min away. Track them live in the app.`, { jobId: job.id });
+      onChange();
+      return { ok: true, msg: 'Accepted. Navigate to the customer.' };
+    }
+
+    function decline(jobId, providerId, reason) {
+      const job = findJob(jobId);
+      if (!job || job.status !== 'offered' || job.offeredTo !== providerId) return { ok: false };
+      job.declined.push(providerId);
+      log({ type: 'engine', message: `#${job.id}: ${short(findProvider(providerId).name)} ${reason || 'declined'}` });
+      const next = (match(job.trade, job.loc.lat, job.loc.lng, job.declined)[0] || {}).p;
+      if (next) offer(job, next); else noneFree(job);
+      onChange();
+      return { ok: true };
+    }
+
+    // Call on a timer: offers older than OFFER_SECONDS move to the next nearest provider.
+    function expireOffers() {
+      state.jobs.filter((j) => j.status === 'offered' && j.offerExpires && j.offerExpires <= now())
+        .forEach((j) => decline(j.id, j.offeredTo, 'did not answer in time'));
+    }
+
+    function arrive(jobId, providerId, auto) {
+      const job = findJob(jobId);
+      if (!job || job.providerId !== providerId || job.status !== 'onway') return { ok: false };
+      touch(job, 'arrived');
+      job.etaMin = 0; job.distKm = 0;
+      push(job.customerPhone, `${short(findProvider(providerId).name)} has arrived`, auto ? 'Detected by GPS at your pin.' : 'They marked themselves as arrived.', { jobId: job.id });
+      onChange();
+      return { ok: true };
+    }
+
+    function markDone(jobId, providerId) {
+      const job = findJob(jobId);
+      if (!job || job.providerId !== providerId || !['arrived', 'onway'].includes(job.status)) return { ok: false };
+      touch(job, 'done');
+      push(job.customerPhone, 'Job done', `How did ${short(findProvider(providerId).name)} do? Rate them in the app.`, { jobId: job.id });
+      onChange();
+      return { ok: true };
+    }
+
+    function rate(jobId, phone, stars, text) {
+      const job = findJob(jobId); stars = Number(stars);
+      if (!job || job.customerPhone !== norm(phone) || job.status !== 'done' || !(stars >= 1 && stars <= 5)) return { ok: false };
+      const p = findProvider(job.providerId);
+      p.rating = Math.round(((p.rating * p.ratingCount + stars) / (p.ratingCount + 1)) * 100) / 100;
+      p.ratingCount += 1;
+      if (p.dist) p.dist[5 - stars] += 1;
+      if (p.reviews) p.reviews.unshift({ stars, text: String(text || '').trim().slice(0, 300), by: short(job.customerName || 'Customer'), daysAgo: 0, jobId: job.id });
+      job.rating = stars;
+      job.trail = []; // trip trail deleted once the job is closed
+      touch(job, 'rated');
+      push(p.phone, 'New rating', `${stars} star${stars > 1 ? 's' : ''} for job #${job.id}. You're now at ${p.rating.toFixed(1)}.`, { jobId: job.id });
+      onChange();
+      return { ok: true };
+    }
+
+    function cancel(jobId, phone) {
+      const job = findJob(jobId);
+      if (!job || job.customerPhone !== norm(phone) || !['offered', 'onway', 'unmatched'].includes(job.status)) return { ok: false };
+      const pid = job.providerId || job.offeredTo;
+      job.offeredTo = null; job.trail = [];
+      touch(job, 'cancelled');
+      if (pid) push(findProvider(pid).phone, 'Job cancelled', `The customer cancelled #${job.id}.`, { jobId: job.id });
+      onChange();
+      return { ok: true };
+    }
+
+    // Live tracking, filtered by who is asking.
+    function track(jobId, asker) {
+      const job = findJob(jobId);
+      if (!job) return null;
+      const live = ['onway', 'arrived'].includes(job.status);
+      const prov = findProvider(job.providerId);
+      if (norm(asker) === job.customerPhone) {
+        return live && prov ? { provider: { lat: prov.lat, lng: prov.lng }, trail: job.trail, etaMin: job.etaMin, distKm: job.distKm } : null;
+      }
+      const askerProv = findProvider(asker) || state.providers.find((p) => p.phone === norm(asker));
+      if (askerProv && askerProv.id === job.providerId && ACTIVE.includes(job.status)) return { customer: job.loc, landmark: job.landmark };
+      if (askerProv && askerProv.id === job.offeredTo) return { area: job.area, distKm: job.distKm };
+      return null;
+    }
+
+    // Public profile a customer may see before booking: no phone number, no exact position.
+    function profile(providerId, lat, lng) {
+      const p = findProvider(providerId);
+      if (!p || !p.verified) return null;
+      const d = lat != null ? km({ lat, lng }, p) : null;
+      const svc = SERVICES.find((x) => x.name === p.trade) || {};
+      return {
+        id: p.id, name: short(p.name), trade: p.trade, category: svc.cat, price: svc.price, fee: p.fee,
+        rating: p.rating, ratingCount: p.ratingCount, dist: p.dist || null, years: p.years, languages: p.languages || [],
+        bio: p.bio || '', checks: p.checks || ['ID checked'], areas: [placeName(p)], online: p.online, busy: busy(p.id),
+        jobsDone: p.ratingCount + state.jobs.filter((j) => j.providerId === p.id && j.status === 'done').length,
+        km: d == null ? null : Math.round(d * 10) / 10, eta: d == null ? null : etaMin(d),
+        reviews: (p.reviews || []).filter((r) => r.text).slice(0, 10)
+      };
+    }
+
+    // A provider signs up in the app; they get no jobs until the team verifies them in person.
+    function registerProvider({ phone, name, trade, lat, lng, idNumber, fee, bio }) {
+      phone = norm(phone);
+      if (state.providers.some((x) => x.phone === phone)) return { ok: false, msg: 'This number is already registered as a provider.' };
+      if (!TRADES.includes(trade)) return { ok: false, msg: 'Unknown service.' };
+      if (!/^\d{9}$/.test(String(idNumber || ''))) return { ok: false, msg: 'Omang number must be 9 digits.' };
+      const p = {
+        id: 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4), name: String(name).trim().slice(0, 60), phone, trade,
+        rating: 0, ratingCount: 0, fee: Number(fee) > 0 ? Math.round(Number(fee)) : null, verified: false, online: false,
+        lat: Number(lat) || -24.655, lng: Number(lng) || 25.910, locAt: now(),
+        idMasked: '*****' + String(idNumber).slice(-4), // full ID never stored here: keep it encrypted, for the verification team only
+        dist: [0, 0, 0, 0, 0], years: 0, languages: ['English', 'Setswana'], bio: String(bio || '').slice(0, 300), checks: ['Phone verified'], reviews: []
+      };
+      state.providers.push(p);
+      log({ type: 'engine', message: `Provider application: ${short(p.name)}, ${trade}` });
+      push(phone, 'Application received', 'We will contact you to check your ID in person. You can get jobs once verified.');
+      onChange();
+      return { ok: true, provider: p };
+    }
+
+    function updateProviderProfile(providerId, { bio, fee, years, languages }) {
+      const p = findProvider(providerId);
+      if (!p) return { ok: false };
+      if (bio != null) p.bio = String(bio).slice(0, 300);
+      if (fee != null && Number(fee) > 0) p.fee = Math.round(Number(fee));
+      if (years != null && Number(years) >= 0) p.years = Math.min(60, Math.round(Number(years)));
+      if (Array.isArray(languages)) p.languages = languages.map(String).slice(0, 6);
+      onChange();
+      return { ok: true };
+    }
+
+    function verifyProvider(id) {
+      const p = findProvider(id);
+      if (!p || p.verified) return false;
+      p.verified = true;
+      p.checks = Array.from(new Set((p.checks || []).concat(['ID checked', 'Met in person'])));
+      push(p.phone, "You're verified", 'Go online to start receiving nearby jobs.');
+      onChange();
+      return true;
+    }
+
+    function exportData(phone) {
+      phone = norm(phone);
+      return {
+        exportedAt: new Date(now()).toISOString(),
+        user: state.users[phone] || null,
+        jobs: state.jobs.filter((j) => j.customerPhone === phone).map((j) => Object.assign({}, j, { provider: j.providerId ? short(findProvider(j.providerId).name) : null }))
+      };
+    }
+
+    function deleteAccount(phone) {
+      phone = norm(phone);
+      state.jobs.forEach((j) => {
+        if (j.customerPhone === phone) {
+          if (['offered', 'onway', 'unmatched'].includes(j.status)) touch(j, 'cancelled');
+          j.customerPhone = 'deleted'; j.customerName = null; j.note = ''; j.landmark = '';
+          j.loc = { lat: coarse(j.loc.lat), lng: coarse(j.loc.lng) }; j.trail = [];
+        }
+      });
+      delete state.users[phone];
+      log({ type: 'engine', message: 'Account deleted; job pins blurred to 500 m, trails removed' });
+      onChange();
+    }
+
+    return {
+      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS,
+      api: {
+        consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, createJob, accept, decline, expireOffers,
+        arrive, markDone, rate, cancel, track, verifyProvider, exportData, deleteAccount,
+        jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
+        jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
+        findProvider, findJob, label, short, norm, km, etaMin, placeName, noun
+      }
+    };
+  }
+
+  const exported = { createEngine, seed, TRADES, SERVICES, CATEGORIES, URGENCY, km };
+  if (typeof module !== 'undefined' && module.exports) module.exports = exported;
+  else root.FixItCore = exported;
+})(typeof window !== 'undefined' ? window : this);
