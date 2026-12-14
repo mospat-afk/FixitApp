@@ -317,4 +317,4 @@ http.createServer(async (req, res) => {
     console.error(err);
     send(res, 500, { error: 'Something went wrong. Please try again.' });
   }
-}).listen(PORT, () => console.log(`FixIt Connect backend on http://0.0.0.0:${PORT}${SHOW_CODES ? '  (login codes shown in API responses: development mode)' : ''}`));
+}).listen(PORT, () => console.log(`FixIt Connect backend on http://0.0.0.0:${PORT}${SHOW_CODES ? (process.env.NODE_ENV === 'production' ? '  (SHOW_CODES=1: login codes shown on screen until SMS is connected)' : '  (development mode: login codes shown in API responses)') : ''}`));

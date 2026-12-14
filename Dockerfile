@@ -4,9 +4,10 @@ FROM ghcr.io/cirruslabs/flutter:stable AS web
 WORKDIR /src/app
 COPY app/ ./
 RUN flutter config --enable-web && flutter create --org bw.fixit --project-name fixit_connect --platforms web . \
- && flutter pub get && flutter build web --release
+ && flutter pub get && flutter build web --release --no-web-resources-cdn
 
-FROM node:22-alpine
+# Official Node image through AWS's mirror of Docker Hub, which avoids Docker Hub's anonymous pull limits.
+FROM public.ecr.aws/docker/library/node:22-alpine
 ENV NODE_ENV=production PORT=3000 WEB_DIR=../app/build/web DATA_FILE=/data/data.json
 WORKDIR /srv/backend
 COPY backend/ ./

@@ -4,6 +4,8 @@ services:
     name: fixit-connect
     runtime: docker
     plan: free
+    # Closest Render region to Botswana. Data stored outside Botswana: check the Transfer of Personal Data Order (see the brief).
+    region: frankfurt
     healthCheckPath: /health
     envVars:
       - key: ADMIN_TOKEN
