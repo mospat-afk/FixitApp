@@ -99,8 +99,22 @@ class AppState extends ChangeNotifier {
         }
       }
     }
+    if (api.token == null && AppConfig.demoAs != null) await _demoLogin(AppConfig.demoAs!);
     ready = true;
     notifyListeners();
+  }
+
+  /// Demo build only: signs in a sample customer or Kabo the plumber, using the code the demo server returns.
+  Future<void> _demoLogin(String who) async {
+    const people = {'customer': ('74000003', 'Neo Kgosi'), 'kabo': ('72000002', '')};
+    final person = people[who];
+    if (person == null) return;
+    try {
+      final code = await requestCode(person.$1);
+      if (code != null) await verifyCode(phone: person.$1, code: code, name: person.$2);
+    } catch (_) {
+      // falls back to the normal login screen
+    }
   }
 
   Future<void> retryStartup() async {

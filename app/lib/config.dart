@@ -15,6 +15,10 @@ class AppConfig {
 
   /// Map tiles. OpenStreetMap's own servers are fine for development only:
   /// use a tile provider (MapTiler, Stadia, Mapbox, Thunderforest) with a key before launch.
+  /// Investor demo build only (--dart-define=DEMO=true): `?as=customer` or `?as=kabo` signs in a sample account.
+  static const demo = bool.fromEnvironment('DEMO');
+  static String? get demoAs => demo ? Uri.base.queryParameters['as'] : null;
+
   static const tileUrl = String.fromEnvironment('TILE_URL', defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
 
   /// Regulated trades: a licence number is required at sign-up and checked in person (same list as the server).

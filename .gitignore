@@ -13,3 +13,4 @@ app/.metadata
 app/*.iml
 app/.idea/
 node_modules/
+demo/dist/

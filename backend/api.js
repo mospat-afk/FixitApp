@@ -1,0 +1,270 @@
+/*
+ * FixIt Connect HTTP API as a plain function, shared by the Node server (server.js) and the
+ * in-browser demo (demo/), so both run exactly the same rules.
+ *
+ *   const api = createApi({ state, adminToken, showCodes, randomCode, randomToken, log, onSave, publicUrl })
+ *   api.handle({ method, path, query, headers, body }) -> { status, json } | { status, page: 'share' | 'admin' } | { stream: phone }
+ *   api.subscribe(phone, (event, data) => ...) -> unsubscribe     live events for one person
+ *   api.snapshot(phone)                                           the first event of a stream
+ *   api.engine                                                    the matching engine (core.js)
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./core'));
+  else root.FixItApi = factory(root.FixItCore);
+})(typeof self !== 'undefined' ? self : this, function (core) {
+  'use strict';
+  const { createEngine, SERVICES, CATEGORIES } = core;
+
+  function createApi(opts) {
+    const state = opts.state;
+    const ADMIN_TOKEN = String(opts.adminToken || 'change-me');
+    const SHOW_CODES = !!opts.showCodes;
+    const randomCode = opts.randomCode;
+    const randomToken = opts.randomToken;
+    const log = opts.log || (() => {});
+    const onSave = opts.onSave || (() => {});
+    const now = opts.now || Date.now;
+    const safeEqual = opts.safeEqual || ((a, b) => a === b);
+
+    // ---------- views: what each person may see ----------
+    const providerByPhone = (phone) => state.providers.find((p) => p.phone === phone);
+    const svc = (trade) => SERVICES.find((s) => s.name === trade) || {};
+    const first = (name) => String(name || 'Customer').split(' ')[0];
+    const ACTIVE = ['offered', 'onway', 'arrived', 'done'];
+
+    function meView(phone) {
+      const u = state.users[phone] || {};
+      const p = providerByPhone(phone);
+      return {
+        phone, name: p ? p.name : u.name || null, role: p ? 'provider' : 'customer', locationConsent: u.locationConsent || null,
+        provider: p ? {
+          id: p.id, name: p.name, trade: p.trade, verified: p.verified, online: p.online, rating: p.rating, ratingCount: p.ratingCount,
+          fee: p.fee, price: svc(p.trade).price, bio: p.bio, years: p.years, languages: p.languages, checks: p.checks, lat: p.lat, lng: p.lng,
+          licenceNo: p.licenceNo || null, application: engine.api.applicationStatus(p)
+        } : null
+      };
+    }
+
+    function jobView(j, phone) {
+      const A = engine.api;
+      const me = providerByPhone(phone);
+      const base = {
+        id: j.id, trade: j.trade, status: j.status, label: A.label(j.status), area: j.area, urgency: j.urgency, note: j.note,
+        distKm: j.distKm, etaMin: j.etaMin, offerExpires: j.offerExpires, rating: j.rating, createdAt: j.createdAt,
+        customerRating: j.customerRating == null ? null : j.customerRating
+      };
+      if (me) { // provider's view
+        const accepted = j.providerId === me.id && ACTIVE.includes(j.status) && j.status !== 'offered';
+        return Object.assign(base, {
+          customerName: first(j.customerName),
+          // Exact pin, landmark and number only after acceptance. Replace the number with masked calling before launch.
+          loc: accepted ? j.loc : null, landmark: accepted ? j.landmark : null, customerPhone: accepted ? j.customerPhone : null,
+          hasPhoto: accepted && !!j.photo,
+          track: A.track(j.id, me.id)
+        });
+      }
+      const pid = j.providerId || j.offeredTo;
+      const p = pid ? A.findProvider(pid) : null;
+      const accepted = j.providerId && ['onway', 'arrived'].includes(j.status);
+      return Object.assign(base, {
+        loc: j.loc, landmark: j.landmark, hasPhoto: !!j.photo, shared: !!j.shareToken,
+        provider: p ? { id: p.id, name: A.short(p.name), trade: p.trade, rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(p.trade).price, phone: accepted ? p.phone : null } : null,
+        track: A.track(j.id, phone)
+      });
+    }
+    function jobsFor(phone) {
+      const p = providerByPhone(phone);
+      const list = p ? engine.api.jobsForProvider(p.id).filter((j) => j.providerId === p.id || j.status === 'offered') : engine.api.jobsFor(phone);
+      return list.slice().reverse().map((j) => jobView(j, phone));
+    }
+
+    // ---------- live events ----------
+    const listeners = new Map(); // phone -> Set(fn)
+    function emit(phone, event, data) { for (const fn of listeners.get(phone) || []) fn(event, data); }
+    const snapshot = (phone) => ({ me: meView(phone), jobs: jobsFor(phone).filter((j) => ACTIVE.includes(j.status) || j.status === 'unmatched') });
+    let queued = false;
+    function broadcast() {
+      onSave(state);
+      if (queued) return;
+      queued = true;
+      setTimeout(() => { queued = false; for (const phone of listeners.keys()) emit(phone, 'snapshot', snapshot(phone)); }, 250);
+    }
+    function push(to, msg) {
+      emit(to, 'push', msg);
+      log({ type: 'push', to, message: `${msg.title}: ${msg.body}` });
+      // Production: also send through Firebase Cloud Messaging so it reaches phones with the app closed.
+    }
+    function subscribe(phone, fn) {
+      if (!listeners.has(phone)) listeners.set(phone, new Set());
+      listeners.get(phone).add(fn);
+      return () => { const s = listeners.get(phone); if (s) { s.delete(fn); if (!s.size) listeners.delete(phone); } };
+    }
+
+    const engine = createEngine({ state, push, log, onChange: broadcast });
+
+    // ---------- login by one-time code ----------
+    const otps = new Map(), tokens = new Map();
+    function issueOtp(phone) {
+      const code = randomCode();
+      otps.set(phone, { code, exp: now() + 5 * 60e3, tries: 0 });
+      log({ type: 'login', to: phone, message: `Login code ${code}` }); // production: send through your SMS gateway
+      return code;
+    }
+    function verifyOtp(phone, code) {
+      const o = otps.get(phone);
+      if (!o || o.exp < now() || ++o.tries > 5 || o.code !== String(code)) return null;
+      otps.delete(phone);
+      const token = randomToken(24);
+      tokens.set(token, { phone, exp: now() + 30 * 864e5 });
+      return token;
+    }
+    function who(headers, query) {
+      const t = String(headers.authorization || '').replace(/^Bearer /, '') || query.token;
+      const s = tokens.get(t);
+      return s && s.exp > now() ? s.phone : null;
+    }
+    const adminOk = (headers) => safeEqual(String(headers['x-admin-token'] || ''), ADMIN_TOKEN);
+
+    const ok = (status, json) => ({ status, json });
+    const coord = (lat, lng) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+
+    function handle(req) {
+      const method = req.method, path = req.path, headers = req.headers || {}, query = req.query || {}, body = req.body || {};
+      const A = engine.api, q = (k) => (query[k] == null ? null : query[k]);
+      let m;
+      if (method === 'POST' && path === '/api/otp') {
+        const phone = A.norm(body.phone);
+        if (!/^\+267\d{8}$/.test(phone)) return ok(400, { error: 'Enter an 8-digit Botswana mobile number.' });
+        const code = issueOtp(phone);
+        return ok(200, SHOW_CODES ? { ok: true, devCode: code } : { ok: true });
+      }
+      if (method === 'POST' && path === '/api/otp/verify') {
+        const phone = A.norm(body.phone);
+        const token = verifyOtp(phone, body.code);
+        if (!token) return ok(401, { error: 'Wrong or expired code.' });
+        if (!providerByPhone(phone)) A.consent(phone, String(body.name || '').trim().slice(0, 60) || null, body.locationConsent === 'while-using' ? 'while-using' : 'manual');
+        return ok(200, { token, me: meView(phone) });
+      }
+      if ((m = path.match(/^\/t\/([\w-]{10,64})$/)) && method === 'GET') return { status: 200, page: 'share' };
+      if ((m = path.match(/^\/api\/shared\/([\w-]{10,64})$/)) && method === 'GET') {
+        const t = A.sharedTrip(m[1]);
+        return t ? ok(200, t) : ok(404, { error: 'This link has expired.' });
+      }
+      if (path === '/admin' || path === '/admin/') return { status: 200, page: 'admin' };
+      if (path.startsWith('/admin/')) {
+        if (!adminOk(headers)) return ok(403, { error: 'forbidden' });
+        const post = method === 'POST';
+        if (path === '/admin/providers') return ok(200, state.providers.map(({ id, name, phone, trade, verified, online, idMasked }) => ({ id, name, phone, trade, verified, online, idMasked })));
+        if (path === '/admin/applications') return ok(200, state.providers
+          .filter((p) => p.status === 'pending' || p.status === 'rejected')
+          .sort((a, b) => (b.appliedAt || 0) - (a.appliedAt || 0))
+          .map((p) => Object.assign({
+            id: p.id, name: p.name, phone: p.phone, trade: p.trade, idMasked: p.idMasked, licenceNo: p.licenceNo, years: p.years, languages: p.languages,
+            fee: p.fee, bio: p.bio, lat: p.lat, lng: p.lng, area: A.placeName(p), licensed: engine.LICENSED.includes(p.trade),
+            docs: Object.keys(p.docs || {}).filter((k) => p.docs[k])
+          }, A.applicationStatus(p))));
+        if ((m = path.match(/^\/admin\/applications\/([\w-]+)\/docs\/(idPhoto|selfie|licencePhoto)$/))) {
+          const p = A.findProvider(m[1]);
+          return p && p.docs && p.docs[m[2]] ? ok(200, { photo: p.docs[m[2]] }) : ok(404, { error: 'No photo.' });
+        }
+        if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/verify$/))) return ok(200, { ok: A.verifyProvider(m[1]) });
+        if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/advance$/))) return ok(200, { ok: A.advanceApplication(m[1]) });
+        if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/reject$/))) return ok(200, { ok: A.rejectProvider(m[1], body.reason) });
+        if (path === '/admin/reviews') return ok(200, {
+          providers: state.providers.filter((p) => p.underReview).map(({ id, name, phone, trade, rating, lowRatings }) => ({ id, name, phone, trade, rating, lowRatings })),
+          customers: Object.values(state.users).filter((u) => u.underReview).map(({ phone, name, lowRatings }) => ({ phone, name, lowRatings }))
+        });
+        if (path === '/admin/state') return ok(200, state);
+        return ok(404, { error: 'not found' });
+      }
+      if (path === '/health') return ok(200, { ok: true, service: 'FixIt Connect' });
+      if (!path.startsWith('/api/')) return null; // static files: the caller serves them
+
+      const phone = who(headers, query);
+      if (!phone) return ok(401, { error: 'Please log in again.' });
+      const prov = providerByPhone(phone);
+
+      if (method === 'GET' && path === '/api/stream') return { stream: phone };
+      if (method === 'GET' && path === '/api/me') return ok(200, meView(phone));
+      if (method === 'GET' && path === '/api/services') return ok(200, { categories: CATEGORIES, services: SERVICES });
+      if (method === 'PUT' && path === '/api/me/consent') { A.consent(phone, null, body.locationConsent === 'while-using' ? 'while-using' : 'manual'); return ok(200, meView(phone)); }
+      if (method === 'PUT' && path === '/api/me/location') {
+        const lat = Number(body.lat), lng = Number(body.lng);
+        if (!coord(lat, lng)) return ok(400, { error: 'bad coordinates' });
+        if (prov && !prov.online && !A.jobsForProvider(prov.id).some((j) => j.providerId === prov.id && ['onway', 'arrived'].includes(j.status))) return ok(200, { stored: false });
+        A.updateLocation(prov ? prov.id : phone, lat, lng);
+        return ok(200, { stored: true });
+      }
+      if (method === 'GET' && path === '/api/me/export') return ok(200, A.exportData(phone));
+      if (method === 'DELETE' && path === '/api/me') { A.deleteAccount(phone); for (const [t, s] of tokens) if (s.phone === phone) tokens.delete(t); return ok(200, { ok: true }); }
+
+      if (method === 'GET' && path === '/api/nearby') return ok(200, A.nearby(Number(q('lat')), Number(q('lng')), q('trade') || null));
+      if (method === 'GET' && path === '/api/match') {
+        const list = A.match(q('trade'), Number(q('lat')), Number(q('lng')));
+        if (q('sort') === 'top') list.sort((a, b) => b.p.rating - a.p.rating || a.km - b.km);
+        if (q('sort') === 'price') list.sort((a, b) => a.p.fee - b.p.fee || a.km - b.km);
+        return ok(200, list.slice(0, 10).map(({ p, km, eta }) => ({
+          id: p.id, name: A.short(p.name), trade: p.trade, rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(p.trade).price,
+          verified: p.verified, km, eta, latestReview: (p.reviews || []).find((r) => r.text) || null
+        })));
+      }
+      if (method === 'GET' && (m = path.match(/^\/api\/providers\/([\w-]+)\/profile$/))) {
+        const lat = q('lat') == null ? null : Number(q('lat')), lng = q('lng') == null ? null : Number(q('lng'));
+        const pr = A.profile(m[1], lat, lng);
+        return pr ? ok(200, pr) : ok(404, { error: 'not found' });
+      }
+      if (method === 'POST' && path === '/api/jobs') {
+        const lat = Number(body.lat), lng = Number(body.lng);
+        if (prov) return ok(403, { error: 'Provider accounts cannot book jobs.' });
+        if (!engine.TRADES.includes(body.trade) || !coord(lat, lng)) return ok(400, { error: 'Choose a service and set your location.' });
+        const j = A.createJob({ phone, trade: body.trade, lat, lng, landmark: String(body.landmark || '').slice(0, 120), urgency: body.urgency, note: String(body.note || '').slice(0, 280), providerId: body.providerId || null, photo: body.photo || null });
+        return ok(201, jobView(j, phone));
+      }
+      if (method === 'GET' && path === '/api/jobs') return ok(200, jobsFor(phone));
+
+      if (method === 'POST' && path === '/api/provider/register') {
+        if (prov && prov.status !== 'rejected') return ok(400, { error: 'Already registered as a provider.' });
+        const r = A.registerProvider({
+          phone, name: body.name, trade: body.trade, lat: body.lat, lng: body.lng, idNumber: body.idNumber, licenceNo: body.licenceNo, fee: body.fee, bio: body.bio,
+          years: body.years, languages: body.languages, idPhoto: body.idPhoto, selfie: body.selfie, licencePhoto: body.licencePhoto
+        });
+        return r.ok ? ok(201, meView(phone)) : ok(400, { error: r.msg });
+      }
+      if (method === 'PUT' && path === '/api/provider/profile' && prov) { A.updateProviderProfile(prov.id, body); return ok(200, meView(phone)); }
+      if (method === 'POST' && path === '/api/provider/online' && prov) {
+        if (!prov.verified) return ok(403, { error: 'You can go online once you are verified.' });
+        A.setOnline(prov.id, !!body.online); return ok(200, meView(phone));
+      }
+      if ((m = path.match(/^\/api\/jobs\/(\d+)\/photo$/)) && method === 'GET') {
+        const j = A.findJob(m[1]);
+        const mine = j && (j.customerPhone === phone || (prov && j.providerId === prov.id && ['onway', 'arrived', 'done', 'rated'].includes(j.status)));
+        return mine && j.photo ? ok(200, { photo: j.photo }) : ok(404, { error: 'No photo.' });
+      }
+      if ((m = path.match(/^\/api\/jobs\/(\d+)\/share$/)) && method === 'POST') {
+        const r = A.shareTrip(m[1], phone, randomToken(12));
+        if (!r.ok) return ok(409, { error: r.msg });
+        const base = opts.publicUrl || req.origin || '';
+        return ok(200, { url: `${String(base).replace(/\/$/, '')}/t/${r.token}` });
+      }
+      if ((m = path.match(/^\/api\/jobs\/(\d+)\/(cancel|rate|rate-customer|accept|decline|arrived|done)$/)) && method === 'POST') {
+        const id = m[1], action = m[2];
+        let r;
+        if (action === 'cancel') r = A.cancel(id, phone);
+        else if (action === 'rate') r = A.rate(id, phone, body.stars, body.text);
+        else if (!prov) return ok(403, { error: 'Providers only.' });
+        else if (action === 'accept') r = A.accept(id, prov.id);
+        else if (action === 'decline') r = A.decline(id, prov.id);
+        else if (action === 'rate-customer') r = A.rateCustomer(id, prov.id, body.stars);
+        else if (action === 'arrived') r = A.arrive(id, prov.id, false);
+        else r = A.markDone(id, prov.id);
+        const j = A.findJob(id);
+        return r && r.ok ? ok(200, j ? jobView(j, phone) : { ok: true }) : ok(409, { error: (r && r.msg) || 'That action is no longer possible.' });
+      }
+      return ok(404, { error: 'not found' });
+    }
+
+    return { handle, subscribe, snapshot, engine, state, meView };
+  }
+
+  return { createApi };
+});
