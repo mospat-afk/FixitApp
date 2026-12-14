@@ -5,7 +5,7 @@ version: 1.0.0+1
 
 environment:
   sdk: '>=3.6.0 <4.0.0'
-  flutter: '>=3.27.0'
+  flutter: '>=3.35.0'
 
 dependencies:
   flutter:
@@ -17,6 +17,7 @@ dependencies:
   geolocator: ^13.0.1
   flutter_secure_storage: ^9.2.2
   url_launcher: ^6.3.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:

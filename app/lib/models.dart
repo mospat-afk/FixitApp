@@ -230,9 +230,14 @@ class Job {
         provider = j['provider'] is Map<String, dynamic> ? JobProvider.fromJson(j['provider'] as Map<String, dynamic>) : null,
         customerName = j['customerName'] as String?,
         customerPhone = j['customerPhone'] as String?,
-        track = j['track'] is Map<String, dynamic> ? Track.fromJson(j['track'] as Map<String, dynamic>) : null;
+        track = j['track'] is Map<String, dynamic> ? Track.fromJson(j['track'] as Map<String, dynamic>) : null,
+        hasPhoto = j['hasPhoto'] == true,
+        shared = j['shared'] == true,
+        customerRating = _i(j['customerRating']);
 
   final int id;
+  final bool hasPhoto, shared;
+  final int? customerRating;
   final String trade, status, label, area, urgency, note;
   final double? distKm;
   final int? etaMin, rating;

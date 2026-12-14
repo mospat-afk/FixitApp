@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import '../config.dart';
 import '../models.dart';
 import '../services/location_service.dart';
 import '../state/app_state.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'job_screen.dart';
+import 'provider.dart';
 
 // ---------------------------------------------------------------- jobs list
 
@@ -50,6 +52,7 @@ class JobsTab extends StatelessWidget {
               ),
             ]),
           ),
+          if (s.isProvider && (j.status == 'done' || j.status == 'rated') && j.customerRating == null) ...[const SizedBox(height: 6), RateCustomer(job: j)],
           const SizedBox(height: 8),
         ],
       ]),
@@ -193,6 +196,7 @@ class _BecomeProviderScreenState extends State<BecomeProviderScreen> {
   final _form = GlobalKey<FormState>();
   late final TextEditingController _name;
   final _id = TextEditingController();
+  final _licence = TextEditingController();
   final _fee = TextEditingController();
   final _bio = TextEditingController();
   String? _trade;
@@ -209,10 +213,13 @@ class _BecomeProviderScreenState extends State<BecomeProviderScreen> {
   void dispose() {
     _name.dispose();
     _id.dispose();
+    _licence.dispose();
     _fee.dispose();
     _bio.dispose();
     super.dispose();
   }
+
+  bool get _needsLicence => AppConfig.licensedTrades.contains(_trade);
 
   Future<void> _submit() async {
     if (!_form.currentState!.validate() || !_agree) return;
@@ -223,6 +230,7 @@ class _BecomeProviderScreenState extends State<BecomeProviderScreen> {
             name: _name.text.trim(),
             trade: _trade!,
             idNumber: _id.text.trim(),
+            licenceNo: _needsLicence ? _licence.text.trim() : '',
             fee: int.tryParse(_fee.text.trim()),
             bio: _bio.text.trim(),
           ),
@@ -250,7 +258,7 @@ class _BecomeProviderScreenState extends State<BecomeProviderScreen> {
           ),
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
-            value: _trade,
+            initialValue: _trade,
             decoration: const InputDecoration(labelText: 'Your service'),
             items: [for (final sv in s.services) DropdownMenuItem(value: sv.name, child: Text('${sv.name}  ·  ${sv.category}'))],
             onChanged: (v) => setState(() => _trade = v),
@@ -264,6 +272,15 @@ class _BecomeProviderScreenState extends State<BecomeProviderScreen> {
             decoration: const InputDecoration(labelText: 'Omang number', helperText: 'Used only to verify you. Stored encrypted.'),
             validator: (v) => (v ?? '').length != 9 ? 'Omang number has 9 digits' : null,
           ),
+          if (_needsLicence) ...[
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _licence,
+              textCapitalization: TextCapitalization.characters,
+              decoration: const InputDecoration(labelText: 'Trade licence number', helperText: 'Required for this trade. Bring the original when we meet you.'),
+              validator: (v) => (v ?? '').trim().length < 3 ? 'Enter your licence number' : null,
+            ),
+          ],
           const SizedBox(height: 14),
           TextFormField(
             controller: _fee,

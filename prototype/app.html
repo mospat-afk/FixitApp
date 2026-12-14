@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FixIt Connect prototype</title>
+<meta name="claude:search" content="Clickable prototype of a location-based home services app: a customer app, a provider app and a live operations map side by side, running on simulated GPS. Book the nearest plumber, watch the 30-second offer, then track the provider moving to your pin with ETA, like a ride-hailing app for tradespeople, cleaners and hairdressers.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1620);--ink:light-dark(#0f1b2a,#e8eef4);--mute:light-dark(#5b6876,#9aa9b8);--sky:light-dark(#6da9d2,#1c3b55);--line:light-dark(#dde4ea,#24323f);--card:light-dark(#f4f7fa,#13212d);--acc:#f26b21;--ok:#1f8a4c;--blue:#174ea6;--red:#c9302c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.hero{background:var(--sky);padding:22px 16px 18px}
+.wrap{max-width:1320px;margin:0 auto}
+.hero h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800}
+.hero p{margin:0;max-width:70ch;font-size:17px}
+.stripe{height:10px;background:linear-gradient(#fff 0 25%,#0f1b2a 25% 75%,#fff 75%)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700;background:var(--ink);color:var(--bg)}
+details.tour{margin-top:14px;background:light-dark(#ffffffcc,#0c1620cc);border-radius:12px;padding:10px 14px;max-width:900px}
+details.tour summary{font-weight:700;cursor:pointer;min-height:28px}
+details.tour ol{margin:8px 0 4px;padding-left:22px}
+details.tour li{margin:4px 0}
+.sample{font-size:13px;opacity:.8;margin-top:8px}
+
+.tabs{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:8px 12px}
+.tabs button{flex:none;border:0;background:none;padding:10px 14px;min-height:44px;border-radius:10px;font-weight:600;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
+.tabs .dot[hidden]{display:none}
+@media(min-width:1180px){.tabs{display:none}}
+.stage{max-width:1320px;margin:0 auto;padding:20px 16px 28px;display:grid;gap:24px}
+@media(min-width:1180px){.stage{grid-template-columns:330px 330px minmax(0,1fr)}.panel{display:block!important}}
+.panel{display:none}.panel.on{display:block}
+.panel>h2{font-size:20px;margin:0 0 2px;line-height:1.2}
+.panel>.who{color:var(--mute);font-size:14px;margin:0 0 14px}
+
+/* phones */
+.sp{width:310px;height:640px;margin:0 auto;border-radius:44px;background:#11161c;padding:12px;box-shadow:0 18px 40px -18px #000a}
+.scr{height:100%;border-radius:34px;overflow:hidden;background:#fff;color:#0f1b2a;display:flex;flex-direction:column;position:relative;font-size:15px}
+.notch{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:700;flex:none}
+.notch .gps{color:#1a73e8}
+.ab{flex:1;overflow-y:auto;padding:4px 14px 16px}
+.nav3{display:flex;border-top:1px solid #e4e9ee;background:#fff;flex:none}
+.nav3 button{flex:1;border:0;background:none;padding:8px 0 10px;font-size:12px;font-weight:600;color:#6b7785;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px}
+.nav3 button.on{color:#0f1b2a}
+.nav3 svg{width:22px;height:22px}
+.ab h3{font-size:22px;line-height:1.15;margin:6px 0 8px}
+.ab h4{font-size:15px;margin:14px 0 6px}
+.ab label.f{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:#3b4652}
+.ab input:not([type=checkbox]):not([type=file]),.ab select,.ab textarea{width:100%;font-size:16px;border:1px solid #d3dbe3;border-radius:10px;padding:10px;background:#fff;color:#0f1b2a}
+.ab textarea{min-height:64px;resize:vertical}
+.cta{width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;padding:12px;margin-top:12px;min-height:46px;font-size:15.5px}
+.cta:disabled{opacity:.45;cursor:not-allowed}
+.cta.alt{background:#0f1b2a}.cta.green{background:var(--ok)}
+.cta.line{background:#fff;color:#0f1b2a;box-shadow:inset 0 0 0 2px #0f1b2a}
+.cta.danger{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+.two{display:flex;gap:8px}.two>*{flex:1}
+.meta{font-size:13px;color:#5b6876}
+.back{border:0;background:none;font-weight:700;padding:8px 0;min-height:40px;color:#2a6f9e}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;margin-top:18px}
+.brand i{width:34px;height:34px;border-radius:10px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px}
+.chk input{width:20px;height:20px;flex:none;margin-top:2px}
+.card{background:#f4f7fa;border-radius:14px;padding:12px;margin-top:10px;font-size:14px}
+.seg{display:flex;background:#eef2f5;border-radius:10px;padding:3px}
+.seg button{flex:1;border:0;background:none;border-radius:8px;padding:7px 0;font-weight:600;font-size:13.5px;color:#0f1b2a;min-height:38px}
+.seg button.on{background:#fff;box-shadow:0 1px 3px #0002}
+.cat{font-size:13px;font-weight:700;color:#3b4652;margin:14px 0 6px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.tile{border:0;border-radius:14px;background:#eef4f9;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#0f1b2a;min-height:74px;line-height:1.15;text-align:center}
+.tile svg{width:24px;height:24px}
+.pc{border:1px solid #e1e7ed;border-radius:14px;padding:11px;margin-top:9px}
+.pc .top{display:flex;gap:10px;align-items:center}
+.av{width:40px;height:40px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:800;flex:none;font-size:14px}
+.ver{display:inline-block;font-size:11px;font-weight:700;color:#1f8a4c;background:#e3f4ea;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.quote{font-size:13px;color:#3b4652;font-style:italic;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chips span{font-size:11.5px;font-weight:700;color:#1f8a4c;background:#e3f4ea;border-radius:6px;padding:2px 7px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.stats div{background:#f4f7fa;border-radius:10px;padding:8px;text-align:center;font-size:12px;color:#5b6876}
+.stats b{display:block;font-size:18px;color:#0f1b2a}
+.bars div{display:grid;grid-template-columns:24px 1fr 26px;gap:6px;align-items:center;font-size:12px;margin:3px 0}
+.bars i{display:block;height:7px;border-radius:4px;background:#eef2f5;overflow:hidden}
+.bars i b{display:block;height:100%;background:#e0a100}
+.rev{border-top:1px solid #eef2f5;padding:8px 0;font-size:13px}
+.prog{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0}
+.prog i{height:5px;border-radius:3px;background:#e4e9ee}.prog i.on{background:var(--acc)}
+.big{font-size:26px;font-weight:800;line-height:1.1;margin:2px 0}
+.stars{display:flex;gap:5px;margin-top:8px}
+.stars button{flex:1;border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px #d3dbe3;font-size:15px;padding:6px 0;min-height:42px;color:#b07d00;font-weight:800}
+.stars button.on{background:#fff4d6;box-shadow:inset 0 0 0 2px #e0a100}
+.banner{display:flex;gap:8px;align-items:center;background:#e8f0fe;color:#174ea6;border-radius:12px;padding:9px 11px;font-size:13px;font-weight:600;margin-top:8px}
+.toast{position:absolute;left:10px;right:10px;top:30px;background:#0f1b2a;color:#fff;border-radius:14px;padding:10px 12px;font-size:13px;z-index:5;box-shadow:0 8px 20px #0004;animation:drop .25s}
+@keyframes drop{from{transform:translateY(-12px);opacity:0}}
+.modal{position:absolute;inset:0;background:#0f1b2a99;display:flex;align-items:flex-end;z-index:6}
+.modal.mid{align-items:center;padding:18px}
+.sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:16px;max-height:88%;overflow-y:auto}
+.modal.mid .sheet{border-radius:18px}
+.sheet pre{font-size:11px;background:#f4f7fa;padding:10px;border-radius:10px;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.os{font-size:14px}.os b{display:block;font-size:16px;margin-bottom:6px}
+.os button{display:block;width:100%;border:0;background:none;color:#1a73e8;font-weight:700;padding:12px 0;min-height:44px;border-top:1px solid #e4e9ee;text-align:center}
+.offer{position:absolute;left:0;right:0;bottom:48px;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -10px 30px #0003;padding:14px 14px 12px;z-index:4;animation:drop .25s}
+.timer{height:6px;border-radius:3px;background:#eef2f5;overflow:hidden;margin:8px 0}
+.timer i{display:block;height:100%;background:var(--acc)}
+.sw{width:48px;height:28px;border-radius:14px;border:0;background:#d3dbe3;position:relative;flex:none}
+.sw.on{background:var(--ok)}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+.sw.on::after{left:23px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #eef2f5;font-size:14px}
+.pill{font-size:11.5px;font-weight:700;border-radius:20px;padding:2px 9px;background:#eef2f5;color:#3b4652;white-space:nowrap}
+.pill.ok{background:#e3f4ea;color:#155c33}.pill.or{background:#ffe7d6;color:#8a3608}.pill.bl{background:#e8f0fe;color:#174ea6}
+.photo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.photo label{border:1.5px dashed #b7c3ce;border-radius:10px;padding:9px 12px;font-weight:600;font-size:14px;color:#2a6f9e;cursor:pointer}
+.photo img{width:54px;height:54px;object-fit:cover;border-radius:8px}
+.jobphoto{width:100%;height:150px;object-fit:cover;border-radius:12px;margin-top:8px}
+.jc{display:block;width:100%;text-align:left;border:1px solid #e1e7ed;background:#fff;border-radius:14px;padding:11px;margin-top:8px;font-size:14px}
+
+/* maps */
+.map{position:relative;border-radius:16px;overflow:hidden;background:#eef0e6;margin-top:6px}
+.map svg{display:block;width:100%;height:100%}
+.map .cap{position:absolute;left:8px;bottom:8px;background:#fffffff0;border-radius:8px;padding:3px 8px;font-size:11.5px;font-weight:600;color:#0f1b2a;max-width:calc(100% - 16px)}
+.map.tap{cursor:crosshair}
+
+/* operations */
+.ops .opsmap{height:520px;border-radius:16px;border:1px solid var(--line)}
+@media(max-width:700px){.ops .opsmap{height:400px}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:0 0 14px}
+.kpi{background:var(--card);border-radius:12px;padding:10px 14px}
+.kpi b{display:block;font-size:28px;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mute)}
+.key{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin:8px 0 0}
+.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.ops h3{font-size:16px;margin:20px 0 8px}
+.cols{display:grid;gap:20px}
+@media(min-width:1600px){.cols{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600}
+td button{border:0;border-radius:8px;padding:6px 10px;min-height:36px;font-weight:700;background:var(--ink);color:var(--bg);font-size:13px;margin:0 4px 4px 0}
+td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.st{font-weight:700;font-size:12px;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.s-offered{background:#fff1d6;color:#8a5300}.s-onway,.s-arrived{background:#dbe9f5;color:#1d4f75}.s-done{background:#ece6f7;color:#4a2f80}.s-rated{background:#e3f4ea;color:#155c33}.s-unmatched,.s-cancelled{background:#fde2e1;color:#9b211d}
+.log{list-style:none;margin:0;padding:0;max-height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:12px}
+.log li{padding:7px 12px;border-bottom:1px solid var(--line);font-size:13.5px;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
+.log li:last-child{border-bottom:0}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;align-self:start;white-space:nowrap}
+.t-push{background:#ffe3d2;color:#8a3608}.t-engine{background:#ece6f7;color:#4a2f80}.t-review{background:#fde2e1;color:#9b211d}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <h1>Book the nearest pro, watch them come</h1>
+    <p>The customer app, the provider app and the operations map side by side, on one engine: the same <code>core.js</code> the server runs. GPS is simulated and trips run about 30 times faster than real time.</p>
+    <details class="tour" id="tour">
+      <summary>Try it in 2 minutes</summary>
+      <ol>
+        <li><b>Customer:</b> log in, tick the terms, then choose <b>Use my location</b> (or refuse it and set your pin by hand on the map).</li>
+        <li>Pick <b>Plumber</b>, add a landmark and a photo if you like, then open <b>Kabo's</b> profile and book him.</li>
+        <li><b>Kabo's phone:</b> the request shows the area and distance, not the address. Accept within 30 seconds, or let it run out and watch the job move to the next nearest plumber on the operations map.</li>
+        <li>Watch Kabo drive to the pin on both phones and the map. Arrival is detected within 80 m. Try <b>Share my trip</b> on the customer's job screen.</li>
+        <li>Tap <b>Job done</b> as Kabo and rate each other. Then try Account: download your data, offer your services (verify yourself on the operations panel), or delete the account.</li>
+      </ol>
+    </details>
+    <div class="bar"><button class="btn" id="reset">Reset demo</button></div>
+    <div class="sample">Names, numbers, providers and reviews are sample data. Gaborone map is simplified.</div>
+  </div>
+</header>
+<div class="stripe" aria-hidden="true"></div>
+
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button role="tab" data-v="cust" aria-selected="true">Customer app<span class="dot" hidden></span></button>
+  <button role="tab" data-v="prov" aria-selected="false">Provider app<span class="dot" hidden></span></button>
+  <button role="tab" data-v="ops" aria-selected="false">Operations map</button>
+</nav>
+
+<main class="stage">
+  <section class="panel on" data-p="cust">
+    <h2>Customer app</h2>
+    <p class="who">Lesedi, 74 000 003. Android or iPhone, mobile data.</p>
+    <div class="sp"><div class="scr" id="cust"></div></div>
+  </section>
+  <section class="panel" data-p="prov">
+    <h2>Provider app</h2>
+    <p class="who">Kabo Molefe, plumber, 72 000 002. Verified.</p>
+    <div class="sp"><div class="scr" id="prov"></div></div>
+  </section>
+  <section class="panel ops" data-p="ops">
+    <h2>Operations map</h2>
+    <p class="who">What the FixIt team sees: exact positions of online providers, live jobs and trails.</p>
+    <div class="kpis" id="kpis"></div>
+    <div class="map opsmap" id="opsmap"></div>
+    <div class="key">
+      <span style="--c:#1f8a4c">Online, free</span><span style="--c:#f26b21">Deciding on a request</span><span style="--c:#174ea6">On a trip</span><span style="--c:#9aa5b1">Offline</span><span style="--c:#c9302c">Customer pin</span>
+    </div>
+    <div class="cols">
+      <div>
+        <h3>Jobs</h3><div id="jobs"></div>
+        <h3>Waiting for verification</h3><div id="pending"></div>
+        <h3>Under review</h3><div id="reviews"></div>
+      </div>
+      <div>
+        <h3>Live event log</h3>
+        <ul class="log" id="log"></ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>/*__CORE__*/</script>
+<script>
+{
+const C = FixItCore;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clock = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const initials = (n) => String(n || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const CAT_COLOR = { 'Home repairs': '#2a6f9e', 'Cleaning and garden': '#1f8a4c', 'Appliances and cars': '#c98a00', 'Beauty and grooming': '#c74b8a' };
+const CAT_ICON = {
+  'Home repairs': '<path d="M14 3a5 5 0 0 0-4.6 6.9L3 16.3V21h4.7l6.4-6.4A5 5 0 0 0 21 10h-4l-1-3 2-3a5 5 0 0 0-4-1z"/>',
+  'Cleaning and garden': '<path d="M12 21V11M12 11C12 6 8 4 4 4c0 5 3 7 8 7zM12 13c0-4 3-6 8-6 0 4-3 6-8 6z"/>',
+  'Appliances and cars': '<path d="M6 3h12v18H6zM6 10h12M9 6v1M9 13v3"/>',
+  'Beauty and grooming': '<path d="M6 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8.5 8.5 20 18M8.5 15.5 20 6"/>'
+};
+const icon = (cat, color) => `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAT_ICON[cat]}</svg>`;
+const NAVI = {
+  home: '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>', jobs: '<path d="M4 6h16v14H4zM9 6V4h6v2M4 12h16"/>',
+  account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', work: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>', profile: '<path d="M4 5h16v14H4zM8 10h3M8 14h8M15 9h2v2h-2z"/>'
+};
+const navSvg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${NAVI[n]}</svg>`;
+const svcOf = (t) => C.SERVICES.find((s) => s.name === t) || {};
+const priceLabel = (fee, price) => fee ? (price === 'from' ? `From P${fee}` : `Call-out P${fee}`) : 'Price on request';
+const SPEEDUP = 30, KMH = 28, TICK = 400;
+
+/* ---------------- map (simplified Gaborone, coordinates in km) ---------------- */
+const LAT0 = -24.55, LNG0 = 25.84, KX = 101.18, KY = 110.57, W = 16.2, H = 18.8;
+const X = (lng) => (lng - LNG0) * KX, Y = (lat) => (LAT0 - lat) * KY;
+const toLL = (x, y) => ({ lat: LAT0 - y / KY, lng: LNG0 + x / KX });
+const ROADS = [
+  [[-24.55, 25.975], [-24.566, 25.965], [-24.612, 25.938], [-24.655, 25.91], [-24.69, 25.903], [-24.72, 25.9]],
+  [[-24.57, 25.893], [-24.6, 25.876], [-24.63, 25.872], [-24.668, 25.882], [-24.7, 25.892], [-24.72, 25.895]],
+  [[-24.655, 25.91], [-24.662, 25.935], [-24.672, 25.975], [-24.68, 26.0]],
+  [[-24.655, 25.91], [-24.64, 25.885], [-24.627, 25.862], [-24.615, 25.84]],
+  [[-24.6, 25.95], [-24.632, 25.932], [-24.65, 25.95], [-24.672, 25.975]],
+  [[-24.6, 25.92], [-24.632, 25.932], [-24.66, 25.902], [-24.668, 25.885]],
+  [[-24.566, 25.965], [-24.585, 25.99], [-24.6, 26.0]],
+  [[-24.612, 25.938], [-24.62, 25.91], [-24.627, 25.862]]
+];
+const RAIL = [[-24.55, 25.935], [-24.612, 25.925], [-24.66, 25.915], [-24.72, 25.906]];
+const poly = (pts) => pts.map(([la, ln]) => `${X(ln).toFixed(3)},${Y(la).toFixed(3)}`).join(' ');
+const BASE = `<rect x="-5" y="-5" width="${W + 10}" height="${H + 10}" fill="#eef0e6"/>
+  <ellipse cx="${X(25.928)}" cy="${Y(-24.708)}" rx="2.6" ry="1.0" fill="#bcd7ea"/>
+  <ellipse cx="${X(25.95)}" cy="${Y(-24.6)}" rx="1.4" ry="0.9" fill="#dde8cf"/><ellipse cx="${X(25.88)}" cy="${Y(-24.69)}" rx="1.2" ry="1.1" fill="#dde8cf"/>
+  ${ROADS.map((r) => `<polyline points="${poly(r)}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('')}
+  ${ROADS.map((r) => `<polyline points="${poly(r)}" fill="none" stroke="#f4d58d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('')}
+  <polyline points="${poly(RAIL)}" fill="none" stroke="#9aa5b1" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>`;
+
+// Fit a view around points, keeping the element's aspect ratio.
+function view(points, aspect, minKm) {
+  const xs = points.map((p) => X(p.lng)), ys = points.map((p) => Y(p.lat));
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  let w = Math.max(x1 - x0, minKm) * 1.4, h = Math.max(y1 - y0, minKm) * 1.4;
+  if (w / h > aspect) h = w / aspect; else w = h * aspect;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return [cx - w / 2, cy - h / 2, w, h];
+}
+function mapSvg(vb, o) {
+  const s = vb[2] / 26; // marker size relative to the view
+  const labels = C.PLACES.map(([n, la, ln]) => `<text x="${X(ln)}" y="${Y(la)}" font-size="${s * 0.62}" text-anchor="middle" fill="#5b6876" font-weight="600" opacity=".85">${esc(n)}</text>`).join('');
+  const circles = (o.circles || []).map((c) => `<circle cx="${X(c.lng)}" cy="${Y(c.lat)}" r="${c.r}" fill="${c.color}" fill-opacity=".14" stroke="${c.color}" stroke-opacity=".5" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('');
+  const lines = (o.lines || []).filter((l) => l.pts.length > 1).map((l) => `<polyline points="${poly(l.pts)}" fill="none" stroke="${l.color}" stroke-width="${l.w || 3}" ${l.dash ? 'stroke-dasharray="6 5"' : ''} stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('');
+  const marks = (o.marks || []).map((m) => {
+    const x = X(m.lng), y = Y(m.lat);
+    if (m.kind === 'pin') return `<g transform="translate(${x},${y}) scale(${s / 10})"><path d="M0 0C-1 -4 -6 -7 -6 -12a6 6 0 0 1 12 0c0 5 -5 8 -6 12z" fill="#c9302c" stroke="#fff" stroke-width="1.2"/><circle cy="-12" r="2.2" fill="#fff"/></g>`;
+    if (m.kind === 'me') return `<circle cx="${x}" cy="${y}" r="${s * 0.9}" fill="#1a73e8" fill-opacity=".18"/><circle cx="${x}" cy="${y}" r="${s * 0.38}" fill="#1a73e8" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    if (m.kind === 'dot') return `<circle cx="${x}" cy="${y}" r="${s * 0.75}" fill="${m.color}" fill-opacity=".22"/><circle cx="${x}" cy="${y}" r="${s * 0.26}" fill="${m.color}"/>`;
+    // provider bubble with initials
+    return `<g><circle cx="${x}" cy="${y}" r="${s * 0.62}" fill="${m.color}" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/><text x="${x}" y="${y + s * 0.2}" font-size="${s * 0.52}" text-anchor="middle" fill="#fff" font-weight="800">${esc(m.label || '')}</text>${m.name ? `<text x="${x}" y="${y - s * 0.85}" font-size="${s * 0.5}" text-anchor="middle" fill="#0f1b2a" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke">${esc(m.name)}</text>` : ''}</g>`;
+  }).join('');
+  return `<svg viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(o.label || 'Map')}">${BASE}${labels}${circles}${lines}${marks}</svg>`;
+}
+const mapBox = (height, o, cls) => `<div class="map${o.tap ? ' tap' : ''}" style="height:${height}px" data-map="${o.tap || ''}" data-vb="${o.vb.join(',')}">${mapSvg(o.vb, o)}${o.cap ? `<div class="cap">${esc(o.cap)}</div>` : ''}</div>`;
+function mapPoint(e, el) {
+  const svg = el.querySelector('svg'); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return toLL(p.x, p.y);
+}
+
+/* ---------------- engine ---------------- */
+let engine, A, events = [], phones = {}, pending = false;
+const CUST = '+26774000003', KABO = 'p1';
+function onPush(to, msg) { const d = phones[to]; if (d) d.toast(msg); }
+function refresh() {
+  if (pending) return; pending = true;
+  requestAnimationFrame(() => { pending = false; cust.sync(); prov.sync(); renderOps(); dots(); });
+}
+
+// Simulated GPS: providers on a trip drive toward the pin, 30 times faster than real time.
+function drive() {
+  for (const j of engine.state.jobs) {
+    if (j.status !== 'onway') continue;
+    const p = A.findProvider(j.providerId);
+    const d = A.km(p, j.loc);
+    const step = (KMH * SPEEDUP) * (TICK / 3600000);
+    if (d <= step) { A.updateLocation(p.id, j.loc.lat, j.loc.lng); continue; }
+    const f = step / d, wob = Math.sin(Date.now() / 900 + j.id) * 0.18 * Math.min(1, d);
+    const dlat = j.loc.lat - p.lat, dlng = j.loc.lng - p.lng;
+    A.updateLocation(p.id, p.lat + dlat * f - dlng * f * wob, p.lng + dlng * f + dlat * f * wob);
+  }
+  A.expireOffers();
+}
+
+/* ---------------- customer app ---------------- */
+const cust = {
+  host: document.getElementById('cust'),
+  reset() {
+    this.s = { screen: 'login', name: 'Lesedi', phone: '74 000 003', code: '', sent: null, consent: false, gps: null, pin: null, modal: null, toast: null,
+      trade: null, landmark: '', urgency: 'Now', note: '', photo: null, sort: 'near', job: null, profile: null, stars: 0, review: '', reg: {} };
+    phones[CUST] = this; this.render();
+  },
+  set(p) { Object.assign(this.s, p); this.render(); },
+  go(screen, extra) { this.jump = true; this.set(Object.assign({ screen }, extra || {})); },
+  toast(m) { clearTimeout(this.tt); this.s.toast = m; this.render(); this.tt = setTimeout(() => { this.s.toast = null; this.render(); }, 4500); },
+  sync() {
+    const f = document.activeElement;
+    if (f && this.host.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return; // don't interrupt typing
+    if (['home', 'results', 'profile', 'job', 'jobs', 'account'].includes(this.s.screen) || this.s.modal === 'share') this.render();
+  },
+  get here() { return this.s.pin || { lat: -24.6545, lng: 25.9086 }; },
+  render() {
+    const keep = this.host.querySelector('.ab')?.scrollTop || 0;
+    const s = this.s, me = this.here;
+    let main = '', nav = true;
+    const mine = ['login', 'otp', 'loc'].includes(s.screen) ? [] : A.jobsFor(CUST).slice().reverse();
+    if (s.screen === 'login') {
+      nav = false;
+      main = `<div class="brand"><i>F</i>FixIt Connect</div><h3 style="margin-top:20px">Trusted pros near you, tracked to your door</h3>
+        <p class="meta">Plumbers, cleaners, fridge technicians, hairdressers and more, all verified.</p>
+        <label class="f" for="c-name">Your name</label><input id="c-name" value="${esc(s.name)}" autocomplete="off">
+        <label class="f" for="c-ph">Mobile number</label><input id="c-ph" value="${esc(s.phone)}" inputmode="tel">
+        <button class="cta" data-a="send">Send me a login code</button>`;
+    } else if (s.screen === 'otp') {
+      nav = false;
+      main = `<button class="back" data-a="tologin">&larr; Back</button><h3>Enter your code</h3>
+        <p class="meta">Demo code: <b>${esc(s.sent)}</b> (the app's only SMS is this login code)</p>
+        <label class="f" for="c-code">6-digit code</label><input id="c-code" inputmode="numeric" maxlength="6" value="${esc(s.code)}" autocomplete="one-time-code">
+        <label class="chk"><input type="checkbox" id="c-consent" ${s.consent ? 'checked' : ''}><span>I agree to the Terms and Privacy notice. FixIt uses my number, location and job details only to match me with providers and keep jobs safe.</span></label>
+        <button class="cta" data-a="verify" ${s.consent && s.code === s.sent ? '' : 'disabled'}>Continue</button>`;
+    } else if (s.screen === 'loc') {
+      nav = false;
+      main = `<h3 style="margin-top:24px">Find pros near you</h3>
+        <p>FixIt uses your location <b>only while the app is open</b>, to show providers near you and guide the one you book to your door. It is never used for ads or sold.</p>
+        <p class="meta">You can set your pin by hand instead, and change this any time in Account.</p>
+        <button class="cta" data-a="askgps">Use my location</button><button class="cta line" data-a="manual">Set my pin by hand</button>`;
+    } else if (s.screen === 'home') {
+      const dots = A.nearby(me.lat, me.lng);
+      const live = mine.filter((j) => ['offered', 'onway', 'arrived', 'done', 'unmatched'].includes(j.status));
+      main = `<p class="meta" style="margin:6px 0 0">Dumela, ${esc(s.name)} &middot; ${s.gps ? '<span style="color:#1a73e8;font-weight:700">Live location</span>' : 'Pin set by hand'}</p>
+        ${mapBox(170, { vb: view([me], 1.55, 4.5), tap: 'pin', marks: [...dots.map((d) => ({ kind: 'dot', lat: d.lat, lng: d.lng, color: CAT_COLOR[svcOf(d.trade).cat] })), { kind: s.gps ? 'me' : 'pin', ...me }], cap: `${dots.length} pros online nearby · shown to about 500 m`, label: 'Providers near you' })}
+        <p class="meta" style="margin:4px 0 0">Tap the map to move your pin.</p>
+        ${live.map(jobCard).join('')}
+        <h3 style="font-size:19px;margin-top:12px">What do you need?</h3>
+        ${C.CATEGORIES.map((cat) => `<div class="cat">${esc(cat)}</div><div class="grid">${C.SERVICES.filter((x) => x.cat === cat).map((x) => `<button class="tile" data-a="trade" data-v="${esc(x.name)}">${icon(cat, CAT_COLOR[cat])}${esc(x.name)}</button>`).join('')}</div>`).join('')}`;
+    } else if (s.screen === 'request') {
+      const sv = svcOf(s.trade);
+      main = `<button class="back" data-a="home">&larr; Back</button><h3>${esc(s.trade)}</h3>
+        ${mapBox(130, { vb: view([me], 2.1, 1.6), tap: 'pin', marks: [{ kind: 'pin', ...me }], cap: 'Your pin · tap to adjust' })}
+        <label class="f" for="c-lm">Landmark for the provider</label><input id="c-lm" maxlength="120" placeholder="e.g. Plot 1234, blue gate" value="${esc(s.landmark)}">
+        <label class="f">When</label><div class="seg">${C.URGENCY.map((u) => `<button data-a="urg" data-v="${u}" class="${u === s.urgency ? 'on' : ''}">${u}</button>`).join('')}</div>
+        <label class="f" for="c-note">${sv.cat === 'Beauty and grooming' ? 'What would you like?' : 'Describe the job'}</label><textarea id="c-note" maxlength="280" placeholder="e.g. Geyser leaking in the bathroom">${esc(s.note)}</textarea>
+        <label class="f">Photo (optional)</label><div class="photo"><label>${s.photo ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" id="c-photo" hidden></label>${s.photo ? `<img src="${s.photo}" alt="Photo of the problem"><button class="back" data-a="nophoto">Remove</button>` : ''}</div>
+        <p class="meta">Your exact pin, landmark and photo go only to the provider who accepts.</p>
+        <button class="cta" data-a="find">Find nearest ${esc(sv.noun)}s</button>`;
+    } else if (s.screen === 'results') {
+      let m = A.match(s.trade, me.lat, me.lng);
+      if (s.sort === 'top') m.sort((a, b) => b.p.rating - a.p.rating || a.km - b.km);
+      if (s.sort === 'price') m.sort((a, b) => a.p.fee - b.p.fee || a.km - b.km);
+      const sv = svcOf(s.trade);
+      main = `<button class="back" data-a="request">&larr; Back</button><h3>${esc(sv.noun[0].toUpperCase() + sv.noun.slice(1))}s near you</h3>
+        ${m.length ? `<div class="seg">${[['near', 'Nearest'], ['top', 'Top rated'], ['price', 'Lowest price']].map(([k, l]) => `<button data-a="sort" data-v="${k}" class="${s.sort === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+          ${m.slice(0, 8).map(({ p, km, eta }) => { const r = (p.reviews || []).find((x) => x.text); return `<div class="pc"><div class="top"><div class="av" style="background:${CAT_COLOR[sv.cat]}">${esc(initials(p.name))}</div><div style="flex:1"><b>${esc(A.short(p.name))}</b><span class="ver">Verified</span><div class="meta">&#9733; ${p.rating.toFixed(1)} (${p.ratingCount}) &middot; ${km} km &middot; ${eta} min &middot; ${esc(priceLabel(p.fee, sv.price))}</div></div></div>
+            ${r ? `<div class="quote">&ldquo;${esc(r.text)}&rdquo; &mdash; ${esc(r.by)}</div>` : ''}
+            <div class="two"><button class="cta line" data-a="profile" data-v="${esc(p.id)}">Profile &amp; reviews</button><button class="cta" data-a="book" data-v="${esc(p.id)}">Book ${esc(p.name.split(' ')[0])}</button></div></div>`; }).join('')}
+          <button class="cta alt" data-a="book" data-v="">Just send the nearest (${Math.min(...m.map((x) => x.eta))} min away)</button>`
+        : `<div class="card">Every ${esc(sv.noun)} within 15 km is busy or offline right now. Post your request and we will notify you when one comes online.</div><button class="cta" data-a="book" data-v="">Post request</button>`}`;
+    } else if (s.screen === 'profile') {
+      const p = A.profile(s.profile, me.lat, me.lng);
+      if (!p) { s.screen = 'results'; return this.render(); }
+      const tot = p.dist ? p.dist.reduce((a, b) => a + b, 0) || 1 : 1;
+      main = `<button class="back" data-a="results">&larr; Back</button>
+        <div class="top" style="display:flex;gap:10px;align-items:center"><div class="av" style="width:52px;height:52px;background:${CAT_COLOR[p.category]}">${esc(initials(p.name))}</div><div><h3 style="margin:0">${esc(p.name)}</h3><div class="meta">${esc(p.trade)} &middot; based in ${esc(p.areas[0])}</div></div></div>
+        <div class="chips">${p.checks.map((c) => `<span>&#10003; ${esc(c)}</span>`).join('')}</div>
+        <div class="stats"><div><b>${p.rating.toFixed(1)}&#9733;</b>${p.ratingCount} ratings</div><div><b>${p.jobsDone}</b>jobs done</div><div><b>${p.years} yrs</b>experience</div></div>
+        <div class="card">${p.online && !p.busy ? `Available now &middot; about ${p.eta} min away (${p.km} km)` : 'Not available right now'}</div>
+        <h4>About</h4><div style="font-size:14px">${esc(p.bio)}</div>
+        <div class="row"><span>Price</span><b>${esc(priceLabel(p.fee, p.price))}</b></div><div class="row"><span>Languages</span><b>${esc(p.languages.join(', '))}</b></div>
+        <h4>Ratings</h4><div class="bars">${(p.dist || [0, 0, 0, 0, 0]).map((n, i) => `<div><span>${5 - i}&#9733;</span><i><b style="width:${(n / tot * 100).toFixed(0)}%"></b></i><span>${n}</span></div>`).join('')}</div>
+        <h4>Reviews</h4>${p.reviews.map((r) => `<div class="rev"><b>${'&#9733;'.repeat(r.stars)}</b> ${esc(r.by)} &middot; ${r.daysAgo ? r.daysAgo + ' days ago' : 'today'}<br>${esc(r.text)}</div>`).join('') || '<p class="meta">No written reviews yet.</p>'}
+        <p class="meta">Only customers who completed a job can rate or review.</p>
+        <button class="cta" data-a="book" data-v="${esc(p.id)}" ${p.online && !p.busy ? '' : 'disabled'}>Book ${esc(p.name.split(' ')[0])}${p.eta ? ' &middot; ' + p.eta + ' min away' : ''}</button>`;
+    } else if (s.screen === 'job') {
+      const j = A.findJob(s.job);
+      if (!j) { s.screen = 'home'; return this.render(); }
+      main = `<button class="back" data-a="jobs">&larr; My jobs</button>` + jobView(j, s);
+    } else if (s.screen === 'jobs') {
+      main = `<h3>My jobs</h3>${mine.length ? mine.map(jobCard).join('') : '<div class="card">No jobs yet. Pick a service on the Home tab.</div>'}`;
+    } else if (s.screen === 'account') {
+      const pr = engine.state.providers.find((p) => p.phone === CUST);
+      main = `<h3>Account</h3>
+        <div class="row"><span>Name</span><b>${esc(s.name)}</b></div><div class="row"><span>Mobile</span><b>+267 ${esc(s.phone)}</b></div>
+        <div class="row"><span>Use live GPS<br><span class="meta">${s.gps ? 'Sent every 8 s while the app is open' : 'Off: you set your pin by hand'}</span></span><button class="sw ${s.gps ? 'on' : ''}" data-a="gpsswitch" aria-label="Use live GPS" aria-pressed="${!!s.gps}"></button></div>
+        <h4>Your data</h4><p class="meta">See everything FixIt holds about you, or delete it, at any time.</p>
+        <button class="cta line" data-a="export">Download my data</button>
+        ${pr ? `<div class="card">Provider application: <b>${pr.verified ? 'verified' : 'waiting for an in-person check'}</b>${pr.verified ? '. In the real app this phone now opens in provider mode.' : '. Verify it on the operations panel.'}</div>` : '<button class="cta line" data-a="offer">Offer your services</button>'}
+        <button class="cta danger" data-a="del">Delete my account</button><button class="cta line" data-a="logout">Log out</button>`;
+    } else if (s.screen === 'register') {
+      const r = s.reg, lic = C.LICENSED.includes(r.trade);
+      main = `<button class="back" data-a="account">&larr; Back</button><h3>Offer your services</h3><p class="meta">Get nearby jobs on your phone. We check every provider in person before their first job.</p>
+        <label class="f" for="r-name">Full name</label><input id="r-name" value="${esc(r.name ?? s.name)}">
+        <label class="f" for="r-trade">Your service</label><select id="r-trade">${C.SERVICES.map((x) => `<option ${x.name === r.trade ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+        <label class="f" for="r-id">Omang number</label><input id="r-id" inputmode="numeric" maxlength="9" placeholder="9 digits" value="${esc(r.id || '')}">
+        ${lic ? `<label class="f" for="r-lic">Trade licence number</label><input id="r-lic" value="${esc(r.lic || '')}" placeholder="Required for this trade">` : ''}
+        <label class="f" for="r-fee">Call-out fee or starting price (P)</label><input id="r-fee" inputmode="numeric" value="${esc(r.fee || '')}">
+        ${r.err ? `<div class="card" style="color:#9b211d">${esc(r.err)}</div>` : ''}
+        <button class="cta" data-a="register">Apply</button>`;
+    }
+    const tabOn = (n) => s.screen === n || (n === 'home' && ['request', 'results', 'profile'].includes(s.screen)) || (n === 'jobs' && s.screen === 'job') || (n === 'account' && s.screen === 'register');
+    this.host.innerHTML = `<div class="notch"><span>${clock()}</span><span>${s.gps ? '<span class="gps">&#9679; GPS</span> ' : ''}4G</span></div>
+      ${s.toast ? `<div class="toast" role="status"><b>${esc(s.toast.title)}</b><br>${esc(s.toast.body)}</div>` : ''}
+      <div class="ab">${main}</div>
+      ${nav ? `<div class="nav3">${['home', 'jobs', 'account'].map((n) => `<button data-a="${n}" class="${tabOn(n) ? 'on' : ''}">${navSvg(n)}${n[0].toUpperCase() + n.slice(1)}</button>`).join('')}</div>` : ''}${this.modal()}`;
+    const ab = this.host.querySelector('.ab'); if (ab) ab.scrollTop = this.jump ? 0 : keep;
+    this.jump = false;
+  },
+  modal() {
+    const s = this.s;
+    if (s.modal === 'os') return `<div class="modal mid"><div class="sheet os"><b>Allow FixIt Connect to access this device's location?</b>Simulated system prompt. FixIt asks for "while using the app" only.<button data-a="gpsyes">While using the app</button><button data-a="gpsonce">Only this time</button><button data-a="gpsno">Don't allow</button></div></div>`;
+    if (s.modal === 'export') return `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">Your data</h3><p class="meta">Everything linked to your number.</p><pre>${esc(JSON.stringify(A.exportData(CUST), (k, v) => (k === 'photo' && v ? '(photo)' : v), 2))}</pre><button class="cta" data-a="copy">Copy</button><button class="cta line" data-a="close">Close</button></div></div>`;
+    if (s.modal === 'del') return `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">Delete your account?</h3><p class="meta">Your name and number are removed. Past job pins are blurred to about 500 m and trails deleted, so providers keep their ratings.</p><button class="cta" style="background:#c9302c" data-a="delyes">Delete for good</button><button class="cta line" data-a="close">Cancel</button></div></div>`;
+    if (s.modal === 'call') return `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">Calling through FixIt</h3><p class="meta">In the live app this connects you on a masked number, so neither side sees the other's personal number. Not part of this demo.</p><button class="cta line" data-a="close">Close</button></div></div>`;
+    if (s.modal === 'share') {
+      const j = A.findJob(s.job), t = j && j.shareToken ? A.sharedTrip(j.shareToken) : null;
+      return `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">Share my trip</h3><p class="meta">Send this link to someone you trust. They see who is coming and where they are, until the job ends. The destination shows only to about 500 m.</p>
+        <div class="card" style="word-break:break-all"><b>fixit.co.bw/t/${esc(j && j.shareToken)}</b></div>
+        <h4>What they see now</h4>${t && !t.ended ? `<div class="card"><b>${t.position ? esc(t.provider.name) + (t.status === 'arrived' ? ' has arrived' : ' is on the way') : 'Finding a provider'}</b>${t.position && t.status === 'onway' ? `<br>${t.etaMin} min &middot; ${t.distKm.toFixed(1)} km away` : ''}<br><span class="meta">${esc(t.trade)}, near ${esc(t.area)}</span></div>` : '<div class="card">This trip has ended. The link no longer shows anything.</div>'}
+        <button class="cta" data-a="copy-share">Copy link</button><button class="cta line" data-a="close">Close</button></div></div>`;
+    }
+    return '';
+  },
+  act(a, v, el) {
+    const s = this.s, val = (id) => this.host.querySelector('#' + id)?.value ?? '';
+    switch (a) {
+      case 'send': {
+        const ph = A.norm(val('c-ph'));
+        if (!/^\+267\d{8}$/.test(ph)) return this.toast({ title: 'Check your number', body: 'Enter an 8-digit Botswana mobile number.' });
+        return this.go('otp', { name: val('c-name').trim() || 'Friend', phone: val('c-ph'), sent: String(Math.floor(100000 + Math.random() * 900000)), code: '' });
+      }
+      case 'tologin': return this.go('login');
+      case 'verify': A.consent(CUST, s.name, 'none'); return this.go('loc');
+      case 'askgps': return this.set({ modal: 'os' });
+      case 'gpsyes': case 'gpsonce': A.consent(CUST, null, 'while-using'); this.s.gps = true; this.s.pin = { lat: -24.6425, lng: 25.9395 }; A.updateLocation(CUST, this.s.pin.lat, this.s.pin.lng); return this.go('home', { modal: null });
+      case 'gpsno': A.consent(CUST, null, 'manual'); this.toast({ title: 'Location is off', body: 'No problem: tap the map to set your pin. Everything else works the same.' }); return this.go('home', { modal: null, gps: false, pin: { lat: -24.6545, lng: 25.9086 } });
+      case 'manual': A.consent(CUST, null, 'manual'); return this.go('home', { gps: false, pin: { lat: -24.6545, lng: 25.9086 } });
+      case 'gpsswitch': if (s.gps) { A.consent(CUST, null, 'manual'); return this.set({ gps: false }); } return this.set({ modal: 'os' });
+      case 'home': case 'jobs': case 'account': case 'request': case 'results': return this.go(a);
+      case 'trade': return this.go('request', { trade: v, note: '', landmark: '', photo: null, sort: 'near' });
+      case 'urg': s.note = val('c-note'); s.landmark = val('c-lm'); return this.set({ urgency: v });
+      case 'nophoto': s.note = val('c-note'); s.landmark = val('c-lm'); return this.set({ photo: null });
+      case 'find': return this.go('results', { note: val('c-note'), landmark: val('c-lm') });
+      case 'sort': return this.set({ sort: v });
+      case 'profile': return this.go('profile', { profile: v });
+      case 'book': {
+        const j = A.createJob({ phone: CUST, name: s.name, trade: s.trade, lat: this.here.lat, lng: this.here.lng, landmark: s.landmark, urgency: s.urgency, note: s.note, providerId: v || null, photo: s.photo });
+        return this.go('job', { job: j.id, stars: 0, review: '' });
+      }
+      case 'open': return this.go('job', { job: Number(v), stars: 0, review: '' });
+      case 'cancel': A.cancel(s.job, CUST); return this.render();
+      case 'star': s.review = val('c-rev'); return this.set({ stars: Number(v) });
+      case 'rate': A.rate(s.job, CUST, s.stars, val('c-rev')); return this.render();
+      case 'call': return this.set({ modal: 'call' });
+      case 'share': A.shareTrip(s.job, CUST, Math.random().toString(36).slice(2, 12)); return this.set({ modal: 'share' });
+      case 'copy-share': { const j = A.findJob(s.job); try { navigator.clipboard.writeText('https://fixit.co.bw/t/' + j.shareToken).catch(() => {}); } catch (e) {} return; }
+      case 'export': return this.set({ modal: 'export' });
+      case 'copy': try { navigator.clipboard.writeText(JSON.stringify(A.exportData(CUST), null, 2)).catch(() => {}); } catch (e) {} return;
+      case 'del': return this.set({ modal: 'del' });
+      case 'delyes': A.deleteAccount(CUST); return this.reset();
+      case 'logout': return this.reset();
+      case 'close': return this.set({ modal: null });
+      case 'offer': return this.go('register', { reg: { trade: 'Plumber' } });
+      case 'register': {
+        const r = { name: val('r-name'), trade: val('r-trade'), id: val('r-id'), lic: val('r-lic'), fee: val('r-fee') };
+        const res = A.registerProvider({ phone: CUST, name: r.name, trade: r.trade, idNumber: r.id, licenceNo: r.lic, fee: r.fee, lat: this.here.lat, lng: this.here.lng });
+        if (!res.ok) return this.set({ reg: Object.assign(r, { err: res.msg }) });
+        return this.go('account', { reg: {} });
+      }
+    }
+  }
+};
+function jobCard(j) {
+  const p = A.findProvider(j.providerId || j.offeredTo);
+  return `<button class="jc" data-a="open" data-v="${j.id}"><b>${esc(j.trade)}</b> <span class="st s-${j.status}">${esc(A.label(j.status))}</span><br><span class="meta">#${j.id} &middot; ${esc(j.area)}${p ? ' &middot; ' + esc(A.short(p.name)) : ''}${j.status === 'onway' ? ' &middot; ' + j.etaMin + ' min away' : ''}</span></button>`;
+}
+function jobView(j, s) {
+  const p = A.findProvider(j.providerId || j.offeredTo), t = A.track(j.id, CUST), sv = svcOf(j.trade);
+  const marks = [{ kind: 'pin', ...j.loc }], lines = [], pts = [j.loc];
+  if (t && t.provider) { lines.push({ pts: t.trail, color: '#174ea6', w: 4 }, { pts: [[t.provider.lat, t.provider.lng], [j.loc.lat, j.loc.lng]], color: '#0f1b2a', w: 2, dash: true }); marks.push({ kind: 'prov', ...t.provider, label: initials(p.name), color: CAT_COLOR[sv.cat] }); pts.push(t.provider); }
+  const step = { offered: 0, onway: 1, arrived: 2, done: 3, rated: 4 }[j.status] ?? 0;
+  let body = '';
+  if (j.status === 'offered') {
+    const left = Math.max(0, Math.ceil((j.offerExpires - Date.now()) / 1000));
+    body = `<div class="meta">Asking ${esc(A.short(p.name))} &middot; ${j.distKm.toFixed(1)} km away</div><div class="big">Waiting ${left}s</div><div class="meta">If they don't answer, we ask the next-nearest ${esc(sv.noun)}.</div><button class="cta danger" data-a="cancel">Cancel request</button>`;
+  } else if (j.status === 'onway') {
+    body = `<div class="meta">${esc(A.short(p.name))} is on the way</div><div class="big">${j.etaMin} min</div><div class="meta">${j.distKm.toFixed(1)} km away</div>`;
+  } else if (j.status === 'arrived') {
+    body = `<div class="meta">${esc(A.short(p.name))}</div><div class="big">Has arrived</div><div class="meta">Detected at your pin.</div>`;
+  } else if (j.status === 'done') {
+    body = `<div class="big">Job done</div><b>How did ${esc(p.name.split(' ')[0])} do?</b><div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-a="star" data-v="${n}" class="${n <= s.stars ? 'on' : ''}" aria-label="${n} stars">${n}&#9733;</button>`).join('')}</div>
+      <label class="f" for="c-rev">Review (optional)</label><textarea id="c-rev" maxlength="300" placeholder="What went well?">${esc(s.review)}</textarea><button class="cta" data-a="rate" ${s.stars ? '' : 'disabled'}>Submit rating</button>`;
+  } else if (j.status === 'rated') {
+    body = `<div class="big">Thank you</div><div class="meta">You rated this job ${j.rating} out of 5. The trip trail has been deleted.</div>`;
+  } else if (j.status === 'unmatched') {
+    body = `<div class="big">No one free yet</div><div class="meta">We'll notify you when a ${esc(sv.noun)} comes online.</div><button class="cta danger" data-a="cancel">Cancel request</button>`;
+  } else body = `<div class="big">Cancelled</div>`;
+  const live = ['onway', 'arrived'].includes(j.status);
+  return `${mapBox(200, { vb: view(pts, 1.4, 1.2), marks, lines, circles: j.status === 'offered' ? [{ ...j.loc, r: 0.6, color: '#f26b21' }] : [], cap: live ? 'Live position · updates every few seconds' : '', label: 'Job map' })}
+    <div class="prog">${[1, 2, 3, 4].map((i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>${body}
+    ${p && live ? `<div class="pc"><div class="top"><div class="av" style="background:${CAT_COLOR[sv.cat]}">${esc(initials(p.name))}</div><div><b>${esc(A.short(p.name))}</b><span class="ver">Verified</span><div class="meta">&#9733; ${p.rating.toFixed(1)} &middot; ${esc(priceLabel(p.fee, sv.price))}</div></div></div>
+      <div class="two"><button class="cta alt" data-a="call">Call</button>${j.status === 'onway' ? '<button class="cta danger" data-a="cancel">Cancel</button>' : ''}</div>
+      <button class="cta line" data-a="share">${j.shareToken ? 'Trip shared &middot; show link' : 'Share my trip with family'}</button></div>` : ''}
+    <p class="meta" style="margin-top:12px">#${j.id} &middot; ${esc(j.trade)} &middot; ${esc(j.area)}${j.landmark ? ' &middot; ' + esc(j.landmark) : ''}${j.note ? ' &middot; &ldquo;' + esc(j.note) + '&rdquo;' : ''}</p>`;
+}
+cust.host.addEventListener('click', (e) => {
+  const m = e.target.closest('[data-map="pin"]');
+  if (m && !e.target.closest('[data-a]')) {
+    const ll = mapPoint(e, m), s = cust.s;
+    s.note = cust.host.querySelector('#c-note')?.value ?? s.note; s.landmark = cust.host.querySelector('#c-lm')?.value ?? s.landmark;
+    if (s.gps) cust.toast({ title: 'Pin moved by hand', body: 'Live GPS is paused until you turn it back on in Account.' });
+    A.updateLocation(CUST, ll.lat, ll.lng);
+    return cust.set({ pin: ll, gps: false });
+  }
+  const b = e.target.closest('[data-a]');
+  if (b && !b.disabled) { e.preventDefault(); cust.act(b.dataset.a, b.dataset.v, b); }
+});
+cust.host.addEventListener('input', (e) => {
+  const s = cust.s;
+  if (e.target.id === 'c-code') { s.code = e.target.value.trim(); const btn = cust.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
+  if (e.target.id === 'c-rev') s.review = e.target.value;
+});
+cust.host.addEventListener('change', (e) => {
+  const s = cust.s;
+  if (e.target.id === 'c-consent') { s.consent = e.target.checked; const btn = cust.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
+  if (e.target.id === 'r-trade') { const v = (id) => cust.host.querySelector('#' + id)?.value ?? ''; cust.set({ reg: { name: v('r-name'), trade: v('r-trade'), id: v('r-id'), lic: v('r-lic'), fee: v('r-fee') } }); }
+  if (e.target.id === 'c-photo' && e.target.files[0]) {
+    s.note = cust.host.querySelector('#c-note').value; s.landmark = cust.host.querySelector('#c-lm').value;
+    const img = new Image(), url = URL.createObjectURL(e.target.files[0]);
+    img.onload = () => { // shrink like the app does before sending
+      const k = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); cust.set({ photo: c.toDataURL('image/jpeg', 0.6) });
+    };
+    img.src = url;
+  }
+});
+
+/* ---------------- provider app (Kabo) ---------------- */
+const prov = {
+  host: document.getElementById('prov'),
+  reset() { this.s = { tab: 'work', toast: null, modal: null }; phones[A.findProvider(KABO).phone] = this; this.render(); },
+  set(p) { Object.assign(this.s, p); this.render(); },
+  toast(m) { clearTimeout(this.tt); this.s.toast = m; this.render(); this.tt = setTimeout(() => { this.s.toast = null; this.render(); }, 4500); },
+  sync() { this.render(); },
+  render() {
+    const keep = this.host.querySelector('.ab')?.scrollTop || 0;
+    const s = this.s, p = A.findProvider(KABO);
+    if (!p) { this.host.innerHTML = '<div class="ab"><p class="meta" style="margin-top:40px">Reset the demo to bring Kabo back.</p></div>'; return; }
+    const jobs = A.jobsForProvider(KABO);
+    const trip = jobs.find((j) => j.providerId === KABO && ['onway', 'arrived'].includes(j.status));
+    const offer = jobs.find((j) => j.status === 'offered' && j.offeredTo === KABO);
+    const doneJob = jobs.slice().reverse().find((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status) && j.customerRating == null);
+    const sv = svcOf(p.trade);
+    let main = '';
+    if (s.tab === 'work' && trip) {
+      const dest = trip.loc, me = { lat: p.lat, lng: p.lng };
+      main = `${mapBox(230, { vb: view([me, dest], 1.25, 1.2), marks: [{ kind: 'pin', ...dest }, { kind: 'me', ...me }], lines: [{ pts: [[me.lat, me.lng], [dest.lat, dest.lng]], color: '#0f1b2a', w: 2, dash: true }], cap: "Customer's exact pin, shared after you accepted", label: 'Trip map' })}
+        <div class="banner">&#9679; Sharing live location with ${esc((trip.customerName || 'the customer').split(' ')[0])} for this trip</div>
+        <div class="meta" style="margin-top:10px">${esc(trip.trade)} &middot; #${trip.id} &middot; simulated GPS, 30&times; speed</div>
+        <div class="big">${trip.status === 'arrived' ? 'You have arrived' : `${trip.etaMin} min &middot; ${trip.distKm.toFixed(1)} km`}</div>
+        <div class="meta">${esc(trip.area)}${trip.landmark ? ' &middot; ' + esc(trip.landmark) : ''}</div>
+        ${trip.note ? `<div class="quote">&ldquo;${esc(trip.note)}&rdquo;</div>` : ''}${trip.photo ? `<img class="jobphoto" src="${trip.photo}" alt="Photo of the problem">` : ''}
+        <div class="two"><button class="cta line" data-a="nav">Navigate</button><button class="cta line" data-a="call">Call</button></div>
+        ${trip.status === 'onway' ? '<button class="cta alt" data-a="arrived">I\'ve arrived</button>' : '<button class="cta green" data-a="done">Job done</button>'}
+        <p class="meta">Arrival is also detected automatically within 80 m of the pin.</p>`;
+    } else if (s.tab === 'work') {
+      main = `<div class="pc" style="display:flex;align-items:center;gap:10px"><div class="av" style="background:${CAT_COLOR[sv.cat]}">${esc(initials(p.name))}</div><div style="flex:1"><b>${esc(p.name)}</b><br><span class="pill ${p.online ? 'ok' : ''}">${p.online ? 'Online' : 'Offline'}</span></div><button class="sw ${p.online ? 'on' : ''}" data-a="online" aria-label="Online" aria-pressed="${p.online}"></button></div>
+        ${mapBox(190, { vb: view([p], 1.45, 3), marks: p.online ? [{ kind: 'me', lat: p.lat, lng: p.lng }] : [], cap: p.online ? 'Waiting for nearby jobs' : 'Location sharing is off', label: 'Your position' })}
+        ${doneJob ? `<div class="card">Job #${doneJob.id} is done. Live location sharing has stopped.<br><b>How was ${esc((doneJob.customerName || 'the customer').split(' ')[0])}?</b><div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-a="ratec" data-v="${doneJob.id}:${n}" aria-label="${n} stars">${n}&#9733;</button>`).join('')}</div><div class="meta" style="margin-top:6px">Only the FixIt team sees this. Three low ratings lead to a review.</div></div>` : ''}
+        <div class="stats"><div><b>${p.rating.toFixed(1)}&#9733;</b>${p.ratingCount} ratings</div><div><b>P${p.fee}</b>call-out</div><div><b>${jobs.filter((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status)).length}</b>jobs today</div></div>
+        <p class="meta">While you're online, FixIt sees your location so it can send you the nearest jobs. Customers see only a rough area until you accept. Going offline stops sharing.</p>`;
+    } else if (s.tab === 'jobs') {
+      const mine = jobs.filter((j) => j.providerId === KABO).reverse();
+      main = `<h3>My jobs</h3>${mine.length ? mine.map((j) => `<div class="jc"><b>${esc(j.trade)}</b> <span class="st s-${j.status}">${esc(A.label(j.status))}</span><br><span class="meta">#${j.id} &middot; ${esc(j.area)} &middot; ${esc((j.customerName || 'Customer').split(' ')[0])}${j.rating ? ' &middot; you got ' + j.rating + '&#9733;' : ''}</span></div>`).join('') : '<div class="card">No jobs yet. Stay online to get nearby requests.</div>'}`;
+    } else {
+      main = `<h3>Your profile</h3><div class="chips">${(p.checks || []).map((c) => `<span>&#10003; ${esc(c)}</span>`).join('')}</div>
+        <div class="row"><span>Service</span><b>${esc(p.trade)}</b></div><div class="row"><span>Mobile</span><b>+267 72 000 002</b></div><div class="row"><span>Price</span><b>${esc(priceLabel(p.fee, sv.price))}</b></div>
+        <div class="row"><span>Experience</span><b>${p.years} years</b></div><div class="row"><span>Languages</span><b>${esc((p.languages || []).join(', '))}</b></div>
+        <h4>About</h4><div style="font-size:14px">${esc(p.bio)}</div>`;
+    }
+    const left = offer ? Math.max(0, (offer.offerExpires - Date.now()) / 1000) : 0;
+    this.host.innerHTML = `<div class="notch"><span>${clock()}</span><span>${p.online || trip ? '<span class="gps">&#9679; GPS</span> ' : ''}4G</span></div>
+      ${s.toast ? `<div class="toast" role="status"><b>${esc(s.toast.title)}</b><br>${esc(s.toast.body)}</div>` : ''}
+      <div class="ab">${main}</div>
+      ${offer && !trip ? `<div class="offer" role="alertdialog" aria-label="New request"><div style="display:flex;justify-content:space-between"><span class="pill or">New request</span><b>${Math.ceil(left)}s to answer</b></div>
+        <div class="big" style="margin-top:6px">${esc(offer.trade)} &middot; ${offer.distKm.toFixed(1)} km</div><div class="meta">${esc(offer.area)} &middot; ${esc(offer.urgency)} &middot; about ${offer.etaMin} min drive</div>
+        ${offer.note ? `<div class="quote">&ldquo;${esc(offer.note)}&rdquo;</div>` : ''}<div class="timer"><i style="width:${(left / engine.OFFER_SECONDS * 100).toFixed(0)}%"></i></div>
+        <div class="meta">Exact address shown after you accept.</div>
+        <div class="two"><button class="cta line" data-a="decline" data-v="${offer.id}">Decline</button><button class="cta green" data-a="accept" data-v="${offer.id}">Accept</button></div></div>` : ''}
+      <div class="nav3">${[['work', 'Work'], ['jobs', 'Jobs'], ['profile', 'Profile']].map(([n, l]) => `<button data-a="tab" data-v="${n}" class="${s.tab === n ? 'on' : ''}">${navSvg(n)}${l}</button>`).join('')}</div>
+      ${s.modal ? `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">${s.modal === 'nav' ? 'Navigate' : 'Call the customer'}</h3><p class="meta">${s.modal === 'nav' ? 'In the live app this opens Google Maps with turn-by-turn directions to the pin. Here, GPS is simulated and Kabo drives automatically.' : 'In the live app this connects you on a masked number. Not part of this demo.'}</p><button class="cta line" data-a="close">Close</button></div></div>` : ''}`;
+    const ab = this.host.querySelector('.ab'); if (ab) ab.scrollTop = this.jump ? 0 : keep;
+    this.jump = false;
+  },
+  act(a, v) {
+    const p = A.findProvider(KABO);
+    switch (a) {
+      case 'tab': this.jump = true; return this.set({ tab: v });
+      case 'online': return A.setOnline(KABO, !p.online);
+      case 'accept': A.accept(v, KABO); this.jump = true; return this.set({ tab: 'work' });
+      case 'decline': return A.decline(v, KABO);
+      case 'arrived': { const j = A.jobsForProvider(KABO).find((x) => x.providerId === KABO && x.status === 'onway'); return j && A.arrive(j.id, KABO, false); }
+      case 'done': { const j = A.jobsForProvider(KABO).find((x) => x.providerId === KABO && ['onway', 'arrived'].includes(x.status)); return j && A.markDone(j.id, KABO); }
+      case 'ratec': { const [id, n] = v.split(':'); A.rateCustomer(id, KABO, Number(n)); return this.toast({ title: 'Thanks', body: `You rated the customer ${n} out of 5.` }); }
+      case 'nav': case 'call': return this.set({ modal: a });
+      case 'close': return this.set({ modal: null });
+    }
+  }
+};
+prov.host.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { e.preventDefault(); prov.act(b.dataset.a, b.dataset.v); } });
+
+/* ---------------- operations ---------------- */
+const opsEl = document.getElementById('opsmap');
+function renderOps() {
+  const st = engine.state, jobs = st.jobs.slice().reverse();
+  const busy = (p) => st.jobs.some((j) => j.providerId === p.id && ['onway', 'arrived'].includes(j.status));
+  const offered = (p) => st.jobs.some((j) => j.status === 'offered' && j.offeredTo === p.id);
+  const color = (p) => !p.verified ? '#9aa5b1' : busy(p) ? '#174ea6' : offered(p) ? '#f26b21' : p.online ? '#1f8a4c' : '#9aa5b1';
+  const live = st.jobs.filter((j) => ['offered', 'onway', 'arrived'].includes(j.status));
+  const r = opsEl.getBoundingClientRect(), aspect = r.width && r.height ? r.width / r.height : 1.4;
+  const vb = view([{ lat: -24.565, lng: 25.86 }, { lat: -24.705, lng: 25.99 }], aspect, 4);
+  opsEl.innerHTML = mapSvg(vb, {
+    label: 'Operations map of Gaborone',
+    lines: live.filter((j) => j.trail && j.trail.length > 1).map((j) => ({ pts: j.trail, color: '#174ea6', w: 4 })),
+    marks: [...live.map((j) => ({ kind: 'pin', ...j.loc })), ...st.providers.filter((p) => p.online || busy(p) || p.id === KABO).map((p) => ({ kind: 'prov', lat: p.lat, lng: p.lng, label: initials(p.name), color: color(p), name: busy(p) || offered(p) || p.id === KABO ? A.short(p.name) : '' }))]
+  });
+  const k = [[st.providers.filter((p) => p.verified && p.online).length, 'providers online'], [live.length, 'live jobs'], [st.jobs.filter((j) => j.status === 'onway').length, 'on the way'], [st.jobs.filter((j) => j.status === 'rated').length, 'completed'], [st.providers.filter((p) => !p.verified).length, 'awaiting checks']];
+  document.getElementById('kpis').innerHTML = k.map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
+  document.getElementById('jobs').innerHTML = jobs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Job</th><th>Service</th><th>Provider</th><th>Status</th><th>Act as provider</th></tr></thead><tbody>${jobs.map((j) => {
+    const p = A.findProvider(j.providerId || j.offeredTo), other = p && p.id !== KABO;
+    const btns = j.status === 'offered' ? `${other ? `<button data-o="accept" data-j="${j.id}">Accept as ${esc(p.name.split(' ')[0])}</button>` : ''}<button class="ghost" data-o="skip" data-j="${j.id}">No answer</button>`
+      : j.status === 'arrived' && other ? `<button data-o="done" data-j="${j.id}">Job done</button>` : '';
+    return `<tr><td>#${j.id}</td><td>${esc(j.trade)}, ${esc(j.area)}</td><td>${p ? esc(A.short(p.name)) : ''}</td><td><span class="st s-${j.status}">${esc(A.label(j.status))}</span>${j.status === 'onway' ? ` ${j.etaMin} min` : ''}</td><td>${btns}</td></tr>`;
+  }).join('')}</tbody></table></div>` : '<p class="empty">No jobs yet. Book one in the customer app.</p>';
+  const pend = st.providers.filter((p) => !p.verified);
+  document.getElementById('pending').innerHTML = pend.length ? `<table class="stack"><thead><tr><th>Name</th><th>Service</th><th>ID</th><th>Licence</th><th></th></tr></thead><tbody>${pend.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.trade)}</td><td>${esc(p.idMasked)}</td><td>${esc(p.licenceNo || 'not needed')}</td><td><button data-ver="${esc(p.id)}">Verify in person</button></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Nobody waiting. Apply from the customer app: Account, Offer your services.</p>';
+  const rp = st.providers.filter((p) => p.underReview), rc = Object.values(st.users).filter((u) => u.underReview);
+  document.getElementById('reviews').innerHTML = rp.length || rc.length ? [...rp.map((p) => `<div class="kpi" style="margin-bottom:6px">Provider ${esc(p.name)}: ${p.lowRatings} ratings of 2 or below</div>`), ...rc.map((u) => `<div class="kpi" style="margin-bottom:6px">Customer ${esc(u.name || 'unknown')}: ${u.lowRatings} ratings of 2 or below</div>`)].join('') : '<p class="empty">No one. Three ratings of 2 or below, either way, put a person here.</p>';
+  const TAG = { push: 'Push', engine: 'Engine', review: 'Review' };
+  document.getElementById('log').innerHTML = events.length ? events.slice(0, 80).map((e) => `<li><span class="tag t-${e.type}">${TAG[e.type] || e.type}</span><span>${esc(e.message)}</span></li>`).join('') : '<li><span></span><span class="empty">Nothing yet. Log in on the customer app.</span></li>';
+}
+document.querySelector('.ops').addEventListener('click', (e) => {
+  const v = e.target.closest('[data-ver]'); if (v) return A.verifyProvider(v.dataset.ver);
+  const o = e.target.closest('[data-o]'); if (!o) return;
+  const j = A.findJob(o.dataset.j);
+  if (o.dataset.o === 'accept') A.accept(j.id, j.offeredTo);
+  if (o.dataset.o === 'skip') { j.offerExpires = Date.now(); A.expireOffers(); }
+  if (o.dataset.o === 'done') A.markDone(j.id, j.providerId);
+});
+new ResizeObserver(() => renderOps()).observe(opsEl);
+
+/* ---------------- tabs ---------------- */
+const tabs = [...document.querySelectorAll('.tabs button')];
+let seen = 0;
+function show(v) { tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v))); document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.p === v)); dots(); }
+tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
+function dots() {
+  const on = tabs.find((b) => b.getAttribute('aria-selected') === 'true')?.dataset.v;
+  const want = { cust: !!cust.s.toast, prov: !!prov.s.toast || engine.state.jobs.some((j) => j.status === 'offered' && j.offeredTo === KABO) };
+  tabs.forEach((b) => { const d = b.querySelector('.dot'); if (d) d.hidden = !(want[b.dataset.v] && b.dataset.v !== on); });
+}
+
+/* ---------------- boot ---------------- */
+function boot() {
+  events = []; phones = {};
+  engine = C.createEngine({ log: (e) => events.unshift(Object.assign({ at: Date.now() }, e)), push: onPush, onChange: refresh });
+  A = engine.api;
+  cust.reset(); prov.reset(); renderOps(); dots();
+}
+document.getElementById('reset').addEventListener('click', boot);
+if (innerWidth > 700) document.getElementById('tour').open = true;
+boot();
+setInterval(drive, TICK);
+setInterval(() => { // countdowns, clock, and the customer's GPS every 8 s
+  if (cust.s.screen === 'job' && !cust.s.modal) { const j = A.findJob(cust.s.job); if (j && j.status === 'offered') cust.render(); }
+  if (engine.state.jobs.some((j) => j.status === 'offered' && j.offeredTo === KABO)) prov.render();
+}, 1000);
+setInterval(() => { if (cust.s.gps && cust.s.pin) A.updateLocation(CUST, cust.s.pin.lat, cust.s.pin.lng); }, 8000);
+}
+</script>
+</body>
+</html>

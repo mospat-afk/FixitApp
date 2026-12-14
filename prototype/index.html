@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FixIt Connect prototype</title>
-<meta name="claude:search" content="Interactive prototype of a service-provider marketplace that works on any phone. Two simulated basic phones use a USSD menu and SMS while a simulated smartphone app books the same jobs, all running on one shared backend engine shown in a live log. Similar to a clickable app mock-up or USSD simulator for handymen, plumbers and electricians.">
+<meta name="claude:search" content="Clickable prototype of a location-based home services app: a customer app, a provider app and a live operations map side by side, running on simulated GPS. Book the nearest plumber, watch the 30-second offer, then track the provider moving to your pin with ETA, like a ride-hailing app for tradespeople, cleaners and hairdressers.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1620);--ink:light-dark(#0f1b2a,#e8eef4);--mute:light-dark(#5b6876,#9aa9b8);--sky:light-dark(#6da9d2,#1c3b55);--skyink:light-dark(#0f1b2a,#e8eef4);--line:light-dark(#dde4ea,#24323f);--card:light-dark(#f4f7fa,#13212d);--acc:#f26b21;--ok:#1f8a4c}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c1620);--ink:light-dark(#0f1b2a,#e8eef4);--mute:light-dark(#5b6876,#9aa9b8);--sky:light-dark(#6da9d2,#1c3b55);--line:light-dark(#dde4ea,#24323f);--card:light-dark(#f4f7fa,#13212d);--acc:#f26b21;--ok:#1f8a4c;--blue:#174ea6;--red:#c9302c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
@@ -16,286 +16,334 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
 
-<style>
-.hero{background:var(--sky);color:var(--skyink);padding:22px 16px 18px}
-.wrap{max-width:1240px;margin:0 auto}
-.hero h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800;letter-spacing:-.01em}
-.hero p{margin:0;max-width:66ch;font-size:17px}
+.hero{background:var(--sky);padding:22px 16px 18px}
+.wrap{max-width:1320px;margin:0 auto}
+.hero h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800}
+.hero p{margin:0;max-width:70ch;font-size:17px}
 .stripe{height:10px;background:linear-gradient(#fff 0 25%,#0f1b2a 25% 75%,#fff 75%)}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
 .btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;font-weight:700;background:var(--ink);color:var(--bg)}
-.btn.ghost{background:transparent;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
-.btn.acc{background:var(--acc);color:#fff}
-details.tour{margin-top:14px;background:light-dark(#ffffffcc,#0c1620cc);border-radius:12px;padding:10px 14px;max-width:880px}
+details.tour{margin-top:14px;background:light-dark(#ffffffcc,#0c1620cc);border-radius:12px;padding:10px 14px;max-width:900px}
 details.tour summary{font-weight:700;cursor:pointer;min-height:28px}
 details.tour ol{margin:8px 0 4px;padding-left:22px}
 details.tour li{margin:4px 0}
-kbd{font-family:VT323,monospace;font-size:18px;background:light-dark(#eef2f5,#1f2e3b);padding:0 6px;border-radius:5px}
-.sample{font-size:13px;color:var(--mute);margin-top:8px}
-.hero .sample{color:inherit;opacity:.8}
+.sample{font-size:13px;opacity:.8;margin-top:8px}
+
+.tabs{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:8px 12px}
+.tabs button{flex:none;border:0;background:none;padding:10px 14px;min-height:44px;border-radius:10px;font-weight:600;color:var(--mute)}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.tabs .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
+.tabs .dot[hidden]{display:none}
+@media(min-width:1180px){.tabs{display:none}}
+.stage{max-width:1320px;margin:0 auto;padding:20px 16px 28px;display:grid;gap:24px}
+@media(min-width:1180px){.stage{grid-template-columns:330px 330px minmax(0,1fr)}.panel{display:block!important}}
+.panel{display:none}.panel.on{display:block}
+.panel>h2{font-size:20px;margin:0 0 2px;line-height:1.2}
+.panel>.who{color:var(--mute);font-size:14px;margin:0 0 14px}
+
+/* phones */
+.sp{width:310px;height:640px;margin:0 auto;border-radius:44px;background:#11161c;padding:12px;box-shadow:0 18px 40px -18px #000a}
+.scr{height:100%;border-radius:34px;overflow:hidden;background:#fff;color:#0f1b2a;display:flex;flex-direction:column;position:relative;font-size:15px}
+.notch{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:700;flex:none}
+.notch .gps{color:#1a73e8}
+.ab{flex:1;overflow-y:auto;padding:4px 14px 16px}
+.nav3{display:flex;border-top:1px solid #e4e9ee;background:#fff;flex:none}
+.nav3 button{flex:1;border:0;background:none;padding:8px 0 10px;font-size:12px;font-weight:600;color:#6b7785;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px}
+.nav3 button.on{color:#0f1b2a}
+.nav3 svg{width:22px;height:22px}
+.ab h3{font-size:22px;line-height:1.15;margin:6px 0 8px}
+.ab h4{font-size:15px;margin:14px 0 6px}
+.ab label.f{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:#3b4652}
+.ab input:not([type=checkbox]):not([type=file]),.ab select,.ab textarea{width:100%;font-size:16px;border:1px solid #d3dbe3;border-radius:10px;padding:10px;background:#fff;color:#0f1b2a}
+.ab textarea{min-height:64px;resize:vertical}
+.cta{width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;padding:12px;margin-top:12px;min-height:46px;font-size:15.5px}
+.cta:disabled{opacity:.45;cursor:not-allowed}
+.cta.alt{background:#0f1b2a}.cta.green{background:var(--ok)}
+.cta.line{background:#fff;color:#0f1b2a;box-shadow:inset 0 0 0 2px #0f1b2a}
+.cta.danger{background:#fff;color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+.two{display:flex;gap:8px}.two>*{flex:1}
+.meta{font-size:13px;color:#5b6876}
+.back{border:0;background:none;font-weight:700;padding:8px 0;min-height:40px;color:#2a6f9e}
+.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;margin-top:18px}
+.brand i{width:34px;height:34px;border-radius:10px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal}
+.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px}
+.chk input{width:20px;height:20px;flex:none;margin-top:2px}
+.card{background:#f4f7fa;border-radius:14px;padding:12px;margin-top:10px;font-size:14px}
+.seg{display:flex;background:#eef2f5;border-radius:10px;padding:3px}
+.seg button{flex:1;border:0;background:none;border-radius:8px;padding:7px 0;font-weight:600;font-size:13.5px;color:#0f1b2a;min-height:38px}
+.seg button.on{background:#fff;box-shadow:0 1px 3px #0002}
+.cat{font-size:13px;font-weight:700;color:#3b4652;margin:14px 0 6px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.tile{border:0;border-radius:14px;background:#eef4f9;padding:10px 4px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;font-weight:700;color:#0f1b2a;min-height:74px;line-height:1.15;text-align:center}
+.tile svg{width:24px;height:24px}
+.pc{border:1px solid #e1e7ed;border-radius:14px;padding:11px;margin-top:9px}
+.pc .top{display:flex;gap:10px;align-items:center}
+.av{width:40px;height:40px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:800;flex:none;font-size:14px}
+.ver{display:inline-block;font-size:11px;font-weight:700;color:#1f8a4c;background:#e3f4ea;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.quote{font-size:13px;color:#3b4652;font-style:italic;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.chips span{font-size:11.5px;font-weight:700;color:#1f8a4c;background:#e3f4ea;border-radius:6px;padding:2px 7px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.stats div{background:#f4f7fa;border-radius:10px;padding:8px;text-align:center;font-size:12px;color:#5b6876}
+.stats b{display:block;font-size:18px;color:#0f1b2a}
+.bars div{display:grid;grid-template-columns:24px 1fr 26px;gap:6px;align-items:center;font-size:12px;margin:3px 0}
+.bars i{display:block;height:7px;border-radius:4px;background:#eef2f5;overflow:hidden}
+.bars i b{display:block;height:100%;background:#e0a100}
+.rev{border-top:1px solid #eef2f5;padding:8px 0;font-size:13px}
+.prog{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:10px 0}
+.prog i{height:5px;border-radius:3px;background:#e4e9ee}.prog i.on{background:var(--acc)}
+.big{font-size:26px;font-weight:800;line-height:1.1;margin:2px 0}
+.stars{display:flex;gap:5px;margin-top:8px}
+.stars button{flex:1;border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px #d3dbe3;font-size:15px;padding:6px 0;min-height:42px;color:#b07d00;font-weight:800}
+.stars button.on{background:#fff4d6;box-shadow:inset 0 0 0 2px #e0a100}
+.banner{display:flex;gap:8px;align-items:center;background:#e8f0fe;color:#174ea6;border-radius:12px;padding:9px 11px;font-size:13px;font-weight:600;margin-top:8px}
+.toast{position:absolute;left:10px;right:10px;top:30px;background:#0f1b2a;color:#fff;border-radius:14px;padding:10px 12px;font-size:13px;z-index:5;box-shadow:0 8px 20px #0004;animation:drop .25s}
+@keyframes drop{from{transform:translateY(-12px);opacity:0}}
+.modal{position:absolute;inset:0;background:#0f1b2a99;display:flex;align-items:flex-end;z-index:6}
+.modal.mid{align-items:center;padding:18px}
+.sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:16px;max-height:88%;overflow-y:auto}
+.modal.mid .sheet{border-radius:18px}
+.sheet pre{font-size:11px;background:#f4f7fa;padding:10px;border-radius:10px;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all}
+.os{font-size:14px}.os b{display:block;font-size:16px;margin-bottom:6px}
+.os button{display:block;width:100%;border:0;background:none;color:#1a73e8;font-weight:700;padding:12px 0;min-height:44px;border-top:1px solid #e4e9ee;text-align:center}
+.offer{position:absolute;left:0;right:0;bottom:48px;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -10px 30px #0003;padding:14px 14px 12px;z-index:4;animation:drop .25s}
+.timer{height:6px;border-radius:3px;background:#eef2f5;overflow:hidden;margin:8px 0}
+.timer i{display:block;height:100%;background:var(--acc)}
+.sw{width:48px;height:28px;border-radius:14px;border:0;background:#d3dbe3;position:relative;flex:none}
+.sw.on{background:var(--ok)}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+.sw.on::after{left:23px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #eef2f5;font-size:14px}
+.pill{font-size:11.5px;font-weight:700;border-radius:20px;padding:2px 9px;background:#eef2f5;color:#3b4652;white-space:nowrap}
+.pill.ok{background:#e3f4ea;color:#155c33}.pill.or{background:#ffe7d6;color:#8a3608}.pill.bl{background:#e8f0fe;color:#174ea6}
+.photo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.photo label{border:1.5px dashed #b7c3ce;border-radius:10px;padding:9px 12px;font-weight:600;font-size:14px;color:#2a6f9e;cursor:pointer}
+.photo img{width:54px;height:54px;object-fit:cover;border-radius:8px}
+.jobphoto{width:100%;height:150px;object-fit:cover;border-radius:12px;margin-top:8px}
+.jc{display:block;width:100%;text-align:left;border:1px solid #e1e7ed;background:#fff;border-radius:14px;padding:11px;margin-top:8px;font-size:14px}
+
+/* maps */
+.map{position:relative;border-radius:16px;overflow:hidden;background:#eef0e6;margin-top:6px}
+.map svg{display:block;width:100%;height:100%}
+.map .cap{position:absolute;left:8px;bottom:8px;background:#fffffff0;border-radius:8px;padding:3px 8px;font-size:11.5px;font-weight:600;color:#0f1b2a;max-width:calc(100% - 16px)}
+.map.tap{cursor:crosshair}
+
+/* operations */
+.ops .opsmap{height:520px;border-radius:16px;border:1px solid var(--line)}
+@media(max-width:700px){.ops .opsmap{height:400px}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:0 0 14px}
+.kpi{background:var(--card);border-radius:12px;padding:10px 14px}
+.kpi b{display:block;font-size:28px;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mute)}
+.key{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mute);margin:8px 0 0}
+.key span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px;background:var(--c)}
+.ops h3{font-size:16px;margin:20px 0 8px}
+.cols{display:grid;gap:20px}
+@media(min-width:1600px){.cols{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mute);font-weight:600}
+td button{border:0;border-radius:8px;padding:6px 10px;min-height:36px;font-weight:700;background:var(--ink);color:var(--bg);font-size:13px;margin:0 4px 4px 0}
+td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.st{font-weight:700;font-size:12px;border-radius:6px;padding:2px 6px;white-space:nowrap}
+.s-offered{background:#fff1d6;color:#8a5300}.s-onway,.s-arrived{background:#dbe9f5;color:#1d4f75}.s-done{background:#ece6f7;color:#4a2f80}.s-rated{background:#e3f4ea;color:#155c33}.s-unmatched,.s-cancelled{background:#fde2e1;color:#9b211d}
+.log{list-style:none;margin:0;padding:0;max-height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:12px}
+.log li{padding:7px 12px;border-bottom:1px solid var(--line);font-size:13.5px;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
+.log li:last-child{border-bottom:0}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;align-self:start;white-space:nowrap}
+.t-push{background:#ffe3d2;color:#8a3608}.t-engine{background:#ece6f7;color:#4a2f80}.t-review{background:#fde2e1;color:#9b211d}
+.empty{color:var(--mute);font-size:14px;padding:8px 0}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
 </style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
 <header class="hero">
   <div class="wrap">
-    <h1>One job, any phone</h1>
-    <p>A customer on a basic phone dials <b>*123#</b>, a plumber accepts by SMS, and a smartphone user books through the app. All three share one backend engine, the same code as the starter server.</p>
+    <h1>Book the nearest pro, watch them come</h1>
+    <p>The customer app, the provider app and the operations map side by side, on one engine: the same <code>core.js</code> the server runs. GPS is simulated and trips run about 30 times faster than real time.</p>
     <details class="tour" id="tour">
       <summary>Try it in 2 minutes</summary>
       <ol>
-        <li>On the <b>customer basic phone</b>, key in <kbd>*123#</kbd> and press the green call key. Choose <kbd>1</kbd> Accept, then <kbd>1</kbd> Request, <kbd>1</kbd> Plumber, <kbd>2</kbd> Tlokweng, <kbd>1</kbd> Now, <kbd>1</kbd> Kabo.</li>
-        <li>On <b>Kabo's phone</b> (the plumber), tap the <b>YES</b> reply chip under the phone, or dial <kbd>*123#</kbd> and accept from the menu.</li>
-        <li>The customer gets an SMS with Kabo's number. When Kabo replies <b>DONE</b>, the customer rates by SMS.</li>
-        <li>In the <b>smartphone app</b>, log in and book an electrician. Answer for any provider from the <b>Backend</b> panel, or press "No answer" to see the job move to the next provider.</li>
-        <li>Register as a new provider from a basic phone (menu option 4), then verify them in the Backend.</li>
+        <li><b>Customer:</b> log in, tick the terms, then choose <b>Use my location</b> (or refuse it and set your pin by hand on the map).</li>
+        <li>Pick <b>Plumber</b>, add a landmark and a photo if you like, then open <b>Kabo's</b> profile and book him.</li>
+        <li><b>Kabo's phone:</b> the request shows the area and distance, not the address. Accept within 30 seconds, or let it run out and watch the job move to the next nearest plumber on the operations map.</li>
+        <li>Watch Kabo drive to the pin on both phones and the map. Arrival is detected within 80 m. Try <b>Share my trip</b> on the customer's job screen.</li>
+        <li>Tap <b>Job done</b> as Kabo and rate each other. Then try Account: download your data, offer your services (verify yourself on the operations panel), or delete the account.</li>
       </ol>
     </details>
-    <div class="bar">
-      <button class="btn" id="reset">Reset demo</button>
-    </div>
-    <div class="sample">Names, numbers and providers are sample data. *123# stands in for the code BOCRA would assign.</div>
+    <div class="bar"><button class="btn" id="reset">Reset demo</button></div>
+    <div class="sample">Names, numbers, providers and reviews are sample data. Gaborone map is simplified.</div>
   </div>
 </header>
 <div class="stripe" aria-hidden="true"></div>
 
-<style>
-.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:8px 12px}
-.tabs button{flex:none;border:0;background:none;padding:10px 14px;min-height:44px;border-radius:10px;font-weight:600;color:var(--mute)}
-.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
-.tabs .dot[hidden]{display:none}.tabs .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:middle}
-@media(min-width:1100px){.tabs{display:none}}
-.stage{max-width:1240px;margin:0 auto;padding:20px 16px 28px;display:grid;gap:24px}
-@media(min-width:1100px){.stage{grid-template-columns:repeat(3,minmax(0,1fr))}.panel{display:block!important}.panel.wide{grid-column:1/-1}}
-.panel{display:none}
-.panel.on{display:block}
-.panel>h2{font-size:20px;margin:0 0 2px;line-height:1.2}
-.panel>.who{color:var(--mute);font-size:14px;margin:0 0 14px}
-</style>
-<nav class="tabs" role="tablist" aria-label="Devices">
-  <button role="tab" data-v="cust" aria-selected="true">Customer phone<span class="dot" hidden></span></button>
-  <button role="tab" data-v="prov" aria-selected="false">Kabo's phone<span class="dot" hidden></span></button>
-  <button role="tab" data-v="app" aria-selected="false">Smartphone app<span class="dot" hidden></span></button>
-  <button role="tab" data-v="back" aria-selected="false">Backend</button>
+<nav class="tabs" role="tablist" aria-label="Views">
+  <button role="tab" data-v="cust" aria-selected="true">Customer app<span class="dot" hidden></span></button>
+  <button role="tab" data-v="prov" aria-selected="false">Provider app<span class="dot" hidden></span></button>
+  <button role="tab" data-v="ops" aria-selected="false">Operations map</button>
 </nav>
 
-<style>
-.fpw{display:flex;flex-direction:column;align-items:center;gap:12px}
-.fp{width:248px;background:#24272c;border-radius:34px 34px 46px 46px;padding:18px 16px 22px;box-shadow:0 18px 40px -18px #000a,inset 0 2px 0 #ffffff1a;outline:none}
-.fp.red{background:#7a2420}
-.fp.shake{animation:shake .5s}
-@keyframes shake{20%{transform:translateX(-4px) rotate(-1deg)}40%{transform:translateX(4px) rotate(1deg)}60%{transform:translateX(-3px)}80%{transform:translateX(3px)}}
-.ear{width:54px;height:6px;border-radius:3px;background:#0006;margin:0 auto 12px}
-.lcd{background:#c4d4b6;color:#16240f;border-radius:10px;height:228px;padding:6px 8px;font:20px/1.02 VT323,monospace;display:flex;flex-direction:column;position:relative;overflow:hidden;box-shadow:inset 0 0 0 3px #0003}
-.sb{display:flex;justify-content:space-between;font-size:17px;border-bottom:1px solid #16240f55;padding-bottom:2px;margin-bottom:4px}
-.body{flex:1;overflow-y:auto;white-space:pre-wrap;word-break:break-word;scrollbar-width:thin}
-.sk{display:flex;justify-content:space-between;font-size:18px;border-top:1px solid #16240f55;padding-top:2px;margin-top:3px;min-height:20px}
-.sk span{flex:1}.sk span:nth-child(2){text-align:center}.sk span:last-child{text-align:right}
-.big{font-size:34px;text-align:center;margin-top:30px;letter-spacing:1px;word-break:break-all}
-.hint{font-size:17px;text-align:center;opacity:.75;margin-top:16px}
-.uin{width:100%;background:#b3c6a3;border:0;border-bottom:2px solid #16240f;font:20px VT323,monospace;color:#16240f;padding:1px 4px;margin-top:4px;outline:none}
-.banner{position:absolute;left:6px;right:6px;top:30px;background:#16240f;color:#c4d4b6;padding:6px 8px;border-radius:6px;font-size:18px}
-.msg{padding:2px 0;border-bottom:1px dotted #16240f66}
-.msg.sel{background:#16240f;color:#c4d4b6}
-.msg.unread::before{content:"\2022 "}
-.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
-.keys button{height:40px;border:0;border-radius:14px;background:#3a3e45;color:#f2f2f2;font:600 18px Figtree,sans-serif;line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:inset 0 -2px 0 #0005}
-.fp.red .keys button{background:#93332d}
-.keys button small{font-size:9px;font-weight:500;opacity:.7;letter-spacing:.06em}
-.keys button:active{transform:translateY(1px)}
-.keys .call{background:#1f8a4c!important}.keys .end{background:#c9302c!important}
-.keys .nav{background:#2f3238!important;font-size:13px}
-.fp.red .keys .nav{background:#5e1c19!important}
-.compose{display:flex;gap:6px;width:100%;max-width:300px}
-.compose input{flex:1;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);min-height:44px}
-.compose button{border:0;border-radius:10px;background:var(--ink);color:var(--bg);padding:0 14px;font-weight:700;min-height:44px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:300px;min-height:10px}
-.chips button{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:8px 12px;min-height:40px;font-weight:600;font-size:14px}
-.cap{font-size:13px;color:var(--mute);text-align:center;max-width:290px;margin:0}
-</style>
 <main class="stage">
   <section class="panel on" data-p="cust">
-    <h2>Customer on a basic phone</h2>
-    <p class="who">Mma Dikeledi, 71 000 001, Mascom. No data, no app.</p>
-    <div class="fpw" id="ph1"></div>
+    <h2>Customer app</h2>
+    <p class="who">Lesedi, 74 000 003. Android or iPhone, mobile data.</p>
+    <div class="sp"><div class="scr" id="cust"></div></div>
   </section>
   <section class="panel" data-p="prov">
-    <h2>Provider on a basic phone</h2>
-    <p class="who">Kabo Molefe, plumber, 72 000 002, Orange.</p>
-    <div class="fpw" id="ph2"></div>
+    <h2>Provider app</h2>
+    <p class="who">Kabo Molefe, plumber, 72 000 002. Verified.</p>
+    <div class="sp"><div class="scr" id="prov"></div></div>
   </section>
-
-<style>
-.sp{width:300px;height:620px;margin:0 auto;border-radius:44px;background:#11161c;padding:12px;box-shadow:0 18px 40px -18px #000a}
-.scr{height:100%;border-radius:34px;overflow:hidden;background:#fff;color:#0f1b2a;display:flex;flex-direction:column;position:relative;font-size:15px}
-.notch{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:700}
-.ab{flex:1;overflow-y:auto;padding:4px 16px 16px}
-.nav3{display:flex;border-top:1px solid #e4e9ee;background:#fff}
-.nav3 button{flex:1;border:0;background:none;padding:8px 0 10px;font-size:12px;font-weight:600;color:#6b7785;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:48px}
-.nav3 button.on{color:#0f1b2a}
-.nav3 svg{width:22px;height:22px}
-.ab h3{font-size:22px;line-height:1.15;margin:6px 0 10px}
-.ab label{display:block;font-size:13px;font-weight:600;margin:12px 0 4px;color:#3b4652}
-.ab input,.ab select,.ab textarea{width:100%;font-size:16px;border:1px solid #d3dbe3;border-radius:10px;padding:10px;background:#fff;color:#0f1b2a}
-.ab textarea{min-height:70px;resize:vertical}
-.cta{width:100%;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;padding:13px;margin-top:14px;min-height:48px;font-size:16px}
-.cta:disabled{opacity:.45;cursor:not-allowed}
-.cta.alt{background:#0f1b2a}
-.cta.line{background:#fff;color:#0f1b2a;box-shadow:inset 0 0 0 2px #0f1b2a}
-.cta.danger{background:#fff;color:#c9302c;box-shadow:inset 0 0 0 2px #c9302c}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.tile{border:0;border-radius:14px;background:#eef4f9;padding:12px 4px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:#0f1b2a;min-height:84px}
-.tile svg{width:30px;height:30px;color:#2a6f9e}
-.seg{display:flex;background:#eef2f5;border-radius:10px;padding:3px}
-.seg button{flex:1;border:0;background:none;border-radius:8px;padding:8px 0;font-weight:600;font-size:14px;color:#0f1b2a;min-height:38px}
-.seg button.on{background:#fff;box-shadow:0 1px 3px #0002}
-.pc{border:1px solid #e1e7ed;border-radius:14px;padding:12px;margin-top:10px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center}
-.av{width:42px;height:42px;border-radius:50%;background:#2a6f9e;color:#fff;display:grid;place-items:center;font-weight:800;grid-row:span 2}
-.pc b{font-size:15px}
-.ver{display:inline-block;font-size:11px;font-weight:700;color:#1f8a4c;background:#e3f4ea;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
-.pend{color:#9a5b00;background:#fff1d6}
-.meta{font-size:13px;color:#5b6876}
-.pc .cta{grid-column:1/-1;margin-top:8px;padding:10px;min-height:44px}
-.steps{list-style:none;padding:0;margin:12px 0}
-.steps li{position:relative;padding:0 0 14px 28px;font-size:14px;color:#8a96a3}
-.steps li::before{content:"";position:absolute;left:5px;top:4px;width:12px;height:12px;border-radius:50%;background:#d3dbe3}
-.steps li::after{content:"";position:absolute;left:10px;top:18px;width:2px;bottom:0;background:#e4e9ee}
-.steps li:last-child::after{display:none}
-.steps li.done{color:#0f1b2a}.steps li.done::before{background:var(--ok)}
-.steps li.now{color:#0f1b2a;font-weight:700}.steps li.now::before{background:var(--acc);box-shadow:0 0 0 4px #f26b2133}
-.card{background:#f4f7fa;border-radius:14px;padding:12px;margin-top:10px;font-size:14px}
-.stars{display:flex;gap:6px;margin-top:8px}
-.stars button{flex:1;border:0;border-radius:10px;background:#fff;box-shadow:inset 0 0 0 1px #d3dbe3;font-size:20px;padding:6px 0;min-height:44px;color:#e0a100}
-.toast{position:absolute;left:10px;right:10px;top:32px;background:#0f1b2a;color:#fff;border-radius:14px;padding:10px 12px;font-size:13px;z-index:3;box-shadow:0 8px 20px #0004}
-@keyframes drop{from{transform:translateY(-12px);opacity:0}}
-.modal{position:absolute;inset:0;background:#0f1b2a99;display:flex;align-items:flex-end;z-index:4}
-.sheet{background:#fff;width:100%;border-radius:20px 20px 0 0;padding:16px;max-height:85%;overflow-y:auto}
-.sheet pre{font-size:11px;background:#f4f7fa;padding:10px;border-radius:10px;max-height:240px;overflow:auto;white-space:pre-wrap;word-break:break-all}
-.back{border:0;background:none;font-weight:700;padding:8px 0;min-height:40px;color:#2a6f9e}
-.chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px}
-.chk input{width:20px;height:20px;flex:none;margin-top:2px}
-.brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:18px;margin-top:20px}
-.brand i{width:34px;height:34px;border-radius:10px;background:var(--acc);display:grid;place-items:center;color:#fff;font-style:normal}
-.photo{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
-.photo label{margin:0;border:1.5px dashed #b7c3ce;border-radius:10px;padding:10px 12px;font-weight:600;color:#2a6f9e;cursor:pointer}
-.photo img{width:48px;height:48px;object-fit:cover;border-radius:8px}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #eef2f5;font-size:14px}
-.sw{width:46px;height:28px;border-radius:14px;border:0;background:#d3dbe3;position:relative;flex:none}
-.sw.on{background:var(--ok)}
-.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
-.sw.on::after{left:21px}
-</style>
-  <section class="panel" data-p="app">
-    <h2>Customer on a smartphone</h2>
-    <p class="who">Lesedi, 74 000 003, BTC. Same jobs, richer screens.</p>
-    <div class="sp"><div class="scr" id="app"></div></div>
-  </section>
-
-<style>
-.be{border-top:1px solid var(--line);padding-top:18px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:6px 0 16px}
-.kpi{background:var(--card);border-radius:12px;padding:10px 14px}
-.kpi b{display:block;font-size:30px;line-height:1.1}
-.kpi span{font-size:13px;color:var(--mute)}
-.cols{display:grid;gap:20px}
-@media(min-width:900px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}}
-.be h3{font-size:16px;margin:0 0 8px}
-.log{list-style:none;margin:0;padding:0;max-height:520px;overflow-y:auto;border:1px solid var(--line);border-radius:12px}
-.log li{padding:8px 12px;border-bottom:1px solid var(--line);font-size:13.5px;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
-.log li:last-child{border-bottom:0}
-.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;align-self:start;white-space:nowrap}
-.t-ussd-in,.t-ussd-out{background:#dbe9f5;color:#1d4f75}.t-sms-out{background:#ffe3d2;color:#8a3608}.t-sms-in{background:#e3f4ea;color:#155c33}.t-job{background:#ece6f7;color:#4a2f80}
-.log .to{color:var(--mute);font-size:12px}
-.log .tx{white-space:pre-wrap;grid-column:2}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;color:var(--mute);font-weight:600}
-td button{border:0;border-radius:8px;padding:6px 10px;min-height:36px;font-weight:700;background:var(--ink);color:var(--bg);font-size:13px}
-.st{font-weight:700;font-size:12px;border-radius:6px;padding:2px 6px;white-space:nowrap}
-.s-offered{background:#fff1d6;color:#8a5300}.s-accepted{background:#dbe9f5;color:#1d4f75}.s-done{background:#ece6f7;color:#4a2f80}.s-rated{background:#e3f4ea;color:#155c33}.s-unmatched{background:#fde2e1;color:#9b211d}
-.as{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
-.as select,.as input{font-size:16px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px;min-height:44px}
-.as input{flex:1 1 140px}
-.as button{border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;padding:0 16px;min-height:44px}
-.empty{color:var(--mute);font-size:14px;padding:10px 0}
-.scroll{overflow-x:auto}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
-</style>
-  <section class="panel wide be" data-p="back">
-    <h2>Backend: one engine, every channel</h2>
-    <p class="who">What the server sees. Every USSD screen, SMS and app call goes through the same matching and job rules.</p>
+  <section class="panel ops" data-p="ops">
+    <h2>Operations map</h2>
+    <p class="who">What the FixIt team sees: exact positions of online providers, live jobs and trails.</p>
     <div class="kpis" id="kpis"></div>
+    <div class="map opsmap" id="opsmap"></div>
+    <div class="key">
+      <span style="--c:#1f8a4c">Online, free</span><span style="--c:#f26b21">Deciding on a request</span><span style="--c:#174ea6">On a trip</span><span style="--c:#9aa5b1">Offline</span><span style="--c:#c9302c">Customer pin</span>
+    </div>
     <div class="cols">
+      <div>
+        <h3>Jobs</h3><div id="jobs"></div>
+        <h3>Waiting for verification</h3><div id="pending"></div>
+        <h3>Under review</h3><div id="reviews"></div>
+      </div>
       <div>
         <h3>Live event log</h3>
         <ul class="log" id="log"></ul>
-      </div>
-      <div>
-        <h3>Reply by SMS as any provider</h3>
-        <form class="as" id="as">
-          <select id="asp" aria-label="Provider"></select>
-          <input id="ast" placeholder="YES 4822" aria-label="SMS text">
-          <button>Send</button>
-        </form>
-        <h3>Jobs</h3>
-        <div id="jobs"></div>
-        <h3 style="margin-top:18px">Providers</h3>
-        <div id="provs"></div>
       </div>
     </div>
   </section>
 </main>
 
-<script>/*
- * FixIt Connect — core engine
- * One engine for every channel: USSD, SMS, app/web API.
- * Pure JavaScript, no dependencies. Runs in Node (server.js) and in the browser (prototype).
+<script>
+/*
+ * FixIt Connect v2 — core engine (smartphone-only, live location)
+ * Pure JavaScript, no dependencies. Used by server.js (Node) and by the browser prototype.
  *
- * USSD follows the Africa's Talking callback convention:
- *   input  { sessionId, phoneNumber, text }   text = all replies so far joined by "*"
- *   output "CON <screen>" (keep session open) or "END <screen>" (close session)
- * Most aggregators use the same model, so swapping provider means changing only server.js.
+ * Location rules built into the engine (privacy by design):
+ *  - Customers browsing see providers only at ~500 m precision and only while those providers are online.
+ *  - A customer sees a provider's exact live position only after that provider accepts the job, until it is done.
+ *  - A provider sees the customer's exact pin only after accepting.
+ *  - The trip trail is kept only while the job is active and deleted once the job is rated or cancelled.
  */
 (function (root) {
   'use strict';
 
-  const TRADES = ['Plumber', 'Electrician', 'Handyman', 'Carpenter', 'Painter', 'Gardener'];
-  const AREAS = ['Gaborone', 'Tlokweng', 'Mogoditshane', 'Francistown', 'Maun', 'Palapye'];
-  const NEIGHBOURS = {
-    Gaborone: ['Tlokweng', 'Mogoditshane'],
-    Tlokweng: ['Gaborone'],
-    Mogoditshane: ['Gaborone'],
-    Francistown: [],
-    Maun: [],
-    Palapye: []
-  };
+  // Each service: name shown on tiles, noun used in sentences, category, and how its price is shown.
+  const SERVICES = [
+    ['Plumber', 'plumber', 'Home repairs'], ['Electrician', 'electrician', 'Home repairs'], ['Handyman', 'handyman', 'Home repairs'],
+    ['Carpenter', 'carpenter', 'Home repairs'], ['Painter', 'painter', 'Home repairs'], ['Tiler', 'tiler', 'Home repairs'], ['Locksmith', 'locksmith', 'Home repairs'],
+    ['Cleaner / maid', 'cleaner', 'Cleaning and garden'], ['Carpet cleaner', 'carpet cleaner', 'Cleaning and garden'], ['Gardener', 'gardener', 'Cleaning and garden'], ['Pest control', 'pest control technician', 'Cleaning and garden'],
+    ['Fridge repair', 'fridge technician', 'Appliances and cars'], ['Appliance repair', 'appliance technician', 'Appliances and cars'], ['Mobile mechanic', 'mechanic', 'Appliances and cars'],
+    ['Hairdresser', 'hairdresser', 'Beauty and grooming'], ['Barber', 'barber', 'Beauty and grooming'], ['Makeup artist', 'makeup artist', 'Beauty and grooming'], ['Nail technician', 'nail technician', 'Beauty and grooming']
+  ].map(([name, noun, cat]) => ({ name, noun, cat, price: cat === 'Beauty and grooming' ? 'from' : 'call-out' }));
+  const CATEGORIES = [...new Set(SERVICES.map((x) => x.cat))];
+  const TRADES = SERVICES.map((x) => x.name);
+  const noun = (t) => (SERVICES.find((x) => x.name === t) || { noun: String(t).toLowerCase() }).noun;
   const URGENCY = ['Now', 'Today', 'This week'];
-  const SHORTCODE = '*123#'; // placeholder until BOCRA assigns your code
+  const PLACES = [
+    ['Gaborone CBD', -24.655, 25.910], ['Tlokweng', -24.672, 25.975], ['Mogoditshane', -24.627, 25.862],
+    ['Phakalane', -24.566, 25.965], ['Broadhurst', -24.632, 25.932], ['Gaborone West', -24.668, 25.885],
+    ['Block 8', -24.612, 25.938], ['Village', -24.662, 25.935], ['Gaborone Dam', -24.705, 25.925]
+  ];
+  const SEARCH_RADIUS_KM = 15;
+  const OFFER_SECONDS = 30;
+  const ARRIVE_KM = 0.08;
+  const CITY_KMH = 28;
+  const LOW_RATINGS_FOR_REVIEW = 3; // three ratings of 2 or below trigger a review, both ways
+
+  // ---------- sample profiles and reviews (demo data) ----------
+  const REVIEWS = {
+    'Home repairs': [[5, 'Arrived on time and fixed it in under an hour.'], [5, 'Explained the problem and the price before starting. Clean work.'], [4, 'A bit late, but I could see him coming on the map. Good job.'], [5, 'Came back the next day to check everything was fine.'], [5, 'Polite and tidy. Will book again.']],
+    'Cleaning and garden': [[5, 'House was spotless, even the windows.'], [5, 'Very thorough and trustworthy. Brought her own supplies.'], [4, 'Good job, just missed a corner of the kitchen.'], [5, 'On time and friendly. Booked again for next month.'], [5, 'Worth every pula.']],
+    'Appliances and cars': [[5, 'Working again the same day.'], [5, 'Found the fault quickly and had the part with him.'], [4, 'Fixed it, but needed a second visit for a part.'], [5, 'Honest advice about repairing versus replacing.'], [5, 'Fair price and clear explanation.']],
+    'Beauty and grooming': [[5, 'Beautiful, neat work and so convenient at home.'], [5, 'Perfect look for my sister\'s wedding.'], [4, 'Lovely result, ran about 15 minutes late.'], [5, 'Best I have had, and I did not leave the house.'], [5, 'Professional, clean tools, great chat.']]
+  };
+  const BIOS = {
+    'Home repairs': 'Brings own tools and spare parts for common jobs. Gives a price before starting.',
+    'Cleaning and garden': 'Brings own supplies on request. Regular weekly or monthly visits available.',
+    'Appliances and cars': 'Diagnoses on site and carries common spare parts. Explains repair versus replace honestly.',
+    'Beauty and grooming': 'Comes to your home with clean, sanitised tools. Bookings for events and groups welcome.'
+  };
+  const REVIEWERS = ['Tshepo M', 'Boitumelo K', 'Neo S', 'Kelebogile D', 'Mpho T', 'Goitse R', 'Onkemetse P', 'Lorato B'];
+  const LICENSED = ['Electrician', 'Plumber', 'Pest control'];
+  function spread(r, n) { // rating breakdown [5,4,3,2,1] close to average r
+    const A = [0.40, 0.32, 0.18, 0.06, 0.04], B = [0.92, 0.06, 0.01, 0.005, 0.005];
+    const t = Math.max(0, Math.min(1, (r - 3.98) / 0.905));
+    const c = A.map((a, i) => Math.round((a + (B[i] - a) * t) * n));
+    c[0] += n - c.reduce((x, y) => x + y, 0);
+    return c;
+  }
+  function decorate(p, i) {
+    const svc = SERVICES.find((x) => x.name === p.trade);
+    p.dist = spread(p.rating, p.ratingCount);
+    p.rating = Math.round((p.dist.reduce((a, c, k) => a + c * (5 - k), 0) / p.ratingCount) * 100) / 100;
+    p.years = 2 + ((i * 7) % 12);
+    p.languages = i % 3 ? ['English', 'Setswana'] : ['Setswana', 'English', 'Kalanga'];
+    p.bio = BIOS[svc.cat];
+    p.checks = ['ID checked', 'Phone verified'].concat(LICENSED.includes(p.trade) ? ['Licence checked'] : [], 'Met in person');
+    p.reviews = [0, 1, 2, 3].map((k) => { const [stars, text] = REVIEWS[svc.cat][(i + k) % 5]; return { stars, text, by: REVIEWERS[(i * 3 + k) % 8], daysAgo: 2 + k * 9 + (i % 5) }; });
+    return p;
+  }
 
   function seed() {
-    const p = (id, name, phone, trade, areas, rating, count, fee) => ({
-      id, name, phone, trade, areas, rating, ratingCount: count, fee,
-      verified: true, available: true, idMasked: '*****' + String(1000 + (Number(id.slice(1)) * 7333) % 9000), joinedAt: 0
+    const p = (id, name, phone, trade, lat, lng, rating, count, fee) => ({
+      id, name, phone, trade, rating, ratingCount: count, fee, verified: true,
+      online: true, lat, lng, locAt: 0, idMasked: '*****' + String(1000 + (Number(id.slice(1)) * 7333) % 9000)
     });
-    return {
+    const st = {
       nextJobId: 4821,
-      users: {},          // phone -> { phone, name, consentAt, marketingOptOut }
-      sessions: {},       // USSD sessionId -> { skip }
+      users: {},
       providers: [
-        p('p1', 'Kabo Molefe', '+26772000002', 'Plumber', ['Tlokweng', 'Gaborone'], 4.8, 36, 150),
-        p('p2', 'Tumelo Kgosi', '+26772000010', 'Plumber', ['Gaborone', 'Mogoditshane'], 4.6, 21, 120),
-        p('p3', 'Boitumelo Sebele', '+26772000011', 'Electrician', ['Gaborone', 'Tlokweng'], 4.9, 52, 200),
-        p('p4', 'Onalenna Pule', '+26772000012', 'Electrician', ['Francistown'], 4.7, 18, 180),
-        p('p5', 'Kagiso Ntsima', '+26772000013', 'Handyman', ['Gaborone', 'Tlokweng', 'Mogoditshane'], 4.5, 40, 100),
-        p('p6', 'Mpho Ditshwanelo', '+26772000014', 'Carpenter', ['Gaborone'], 4.4, 12, 150),
-        p('p7', 'Lorato Seretse', '+26772000015', 'Painter', ['Tlokweng', 'Gaborone'], 4.7, 27, 130),
-        p('p8', 'Thabo Mosweu', '+26772000016', 'Gardener', ['Mogoditshane', 'Gaborone'], 4.3, 9, 80),
-        p('p9', 'Gorata Kebonang', '+26772000017', 'Plumber', ['Maun'], 4.8, 15, 140)
+        p('p1', 'Kabo Molefe', '+26772000002', 'Plumber', -24.669, 25.971, 4.8, 36, 150),
+        p('p2', 'Tumelo Kgosi', '+26772000010', 'Plumber', -24.630, 25.870, 4.6, 21, 120),
+        p('p3', 'Boitumelo Sebele', '+26772000011', 'Electrician', -24.650, 25.925, 4.9, 52, 200),
+        p('p4', 'Onalenna Pule', '+26772000012', 'Electrician', -24.600, 25.950, 4.7, 18, 180),
+        p('p5', 'Kagiso Ntsima', '+26772000013', 'Handyman', -24.660, 25.902, 4.5, 40, 100),
+        p('p6', 'Mpho Ditshwanelo', '+26772000014', 'Carpenter', -24.620, 25.915, 4.4, 12, 150),
+        p('p7', 'Lorato Seretse', '+26772000015', 'Painter', -24.676, 25.955, 4.7, 27, 130),
+        p('p8', 'Thabo Mosweu', '+26772000016', 'Gardener', -24.636, 25.880, 4.3, 9, 80),
+        p('p9', 'Gorata Kebonang', '+26772000017', 'Plumber', -24.574, 25.960, 4.8, 15, 140),
+        p('p10', 'Neo Moagi', '+26772000018', 'Handyman', -24.690, 25.893, 4.6, 22, 110),
+        p('p11', 'Kefilwe Tau', '+26772000019', 'Electrician', -24.667, 25.986, 4.5, 11, 170),
+        p('p12', 'Oratile Ramotswa', '+26772000020', 'Tiler', -24.655, 25.920, 4.6, 14, 160),
+        p('p13', 'Kitso Modise', '+26772000021', 'Locksmith', -24.630, 25.945, 4.7, 19, 150),
+        p('p14', 'Mmapula Segokgo', '+26772000022', 'Cleaner / maid', -24.648, 25.950, 4.8, 44, 120),
+        p('p15', 'Dineo Kgari', '+26772000023', 'Cleaner / maid', -24.622, 25.900, 4.6, 30, 100),
+        p('p16', 'Tebogo Masire', '+26772000024', 'Carpet cleaner', -24.660, 25.930, 4.5, 17, 250),
+        p('p17', 'Lame Phiri', '+26772000025', 'Pest control', -24.610, 25.925, 4.4, 10, 300),
+        p('p18', 'Mothusi Dintwa', '+26772000026', 'Fridge repair', -24.652, 25.945, 4.7, 23, 200),
+        p('p19', 'Kagelelo Moremi', '+26772000027', 'Fridge repair', -24.675, 25.900, 4.5, 12, 180),
+        p('p20', 'Bonolo Seane', '+26772000028', 'Appliance repair', -24.628, 25.960, 4.6, 16, 180),
+        p('p21', 'Thato Rakgare', '+26772000029', 'Mobile mechanic', -24.665, 25.915, 4.6, 25, 250),
+        p('p22', 'Naledi Tshane', '+26772000030', 'Hairdresser', -24.636, 25.926, 4.9, 61, 150),
+        p('p23', 'Masego Pheto', '+26772000031', 'Hairdresser', -24.670, 25.960, 4.7, 33, 180),
+        p('p24', 'Kabelo Mmusi', '+26772000032', 'Barber', -24.646, 25.940, 4.8, 57, 60),
+        p('p25', 'Ofentse Gabaake', '+26772000033', 'Barber', -24.600, 25.950, 4.5, 20, 50),
+        p('p26', 'Refilwe Bogosi', '+26772000034', 'Makeup artist', -24.620, 25.935, 4.9, 38, 350),
+        p('p27', 'Amogelang Keabetswe', '+26772000035', 'Makeup artist', -24.660, 25.890, 4.6, 15, 300),
+        p('p28', 'Goitseone Leburu', '+26772000036', 'Nail technician', -24.642, 25.915, 4.7, 29, 150)
       ],
       jobs: []
     };
+    st.providers.forEach(decorate);
+    return st;
   }
+
+  // ---------- geo helpers ----------
+  const rad = (d) => (d * Math.PI) / 180;
+  function km(a, b) {
+    const dLat = rad(b.lat - a.lat), dLng = rad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+    return 6371 * 2 * Math.asin(Math.sqrt(h));
+  }
+  const etaMin = (d) => Math.max(1, Math.round((d * 1.3) / CITY_KMH * 60)); // 1.3 = road detour factor
+  const coarse = (v) => Math.round(v / 0.005) * 0.005;                     // ~500 m grid
+  const placeName = (pt) => PLACES.map(([n, lat, lng]) => [n, km(pt, { lat, lng })]).sort((a, b) => a[1] - b[1])[0][0];
 
   function createEngine(opts) {
     opts = opts || {};
@@ -303,167 +351,325 @@ td button{border:0;border-radius:8px;padding:6px 10px;min-height:36px;font-weigh
     const now = opts.now || (() => Date.now());
     const log = opts.log || (() => {});
     const onChange = opts.onChange || (() => {});
-    const smsOut = opts.sendSms || (() => {});
+    const pushOut = opts.push || (() => {});
 
-    // ---------- helpers ----------
     const norm = (ph) => {
       let s = String(ph || '').replace(/[^\d+]/g, '');
-      if (/^\d{8}$/.test(s)) s = '+267' + s;          // local 8-digit Botswana number
+      if (/^\d{8}$/.test(s)) s = '+267' + s;
       if (/^267\d{8}$/.test(s)) s = '+' + s;
       return s;
     };
-    const local = (ph) => String(ph).replace(/^\+267/, '').replace(/^(\d{2})(\d{3})(\d{3})$/, '$1 $2 $3');
     const short = (name) => { const [f, l] = name.split(' '); return l ? `${f} ${l[0]}` : f; };
-    const first = (name) => name.split(' ')[0];
     const findProvider = (id) => state.providers.find((x) => x.id === id);
-    const providerByPhone = (ph) => state.providers.find((x) => x.phone === ph);
     const findJob = (id) => state.jobs.find((j) => String(j.id) === String(id));
-    const label = (s) => ({ offered: 'Waiting for provider', accepted: 'Accepted', done: 'Done - please rate', rated: 'Completed', unmatched: 'No provider yet', cancelled: 'Cancelled' }[s] || s);
+    const label = (s) => ({ offered: 'Finding your provider', onway: 'On the way', arrived: 'Arrived', done: 'Done - please rate', rated: 'Completed', unmatched: 'No provider free yet', cancelled: 'Cancelled' }[s] || s);
+    const ACTIVE = ['offered', 'onway', 'arrived', 'done'];
 
-    function sms(to, message) {
-      log({ type: 'sms-out', to, message });
-      smsOut(to, message);
+    function push(to, title, body, data) {
+      log({ type: 'push', to, message: `${title}: ${body}` });
+      pushOut(to, { title, body, data: data || {} });
     }
-    function touch(job, status) {
-      job.status = status;
-      job.history.push({ status, at: now() });
-    }
+    function touch(job, status) { job.status = status; job.history.push({ status, at: now() }); }
     function ensureUser(phone, name) {
-      if (!state.users[phone]) state.users[phone] = { phone, name: name || null, consentAt: null, marketingOptOut: false };
-      if (name && !state.users[phone].name) state.users[phone].name = name;
+      if (!state.users[phone]) state.users[phone] = { phone, name: name || null, consentAt: null, locationConsent: null, lat: null, lng: null };
+      if (name) state.users[phone].name = name;
       return state.users[phone];
     }
 
-    // ---------- matching ----------
-    function match(trade, area, exclude) {
-      exclude = exclude || [];
-      const near = [area].concat(NEIGHBOURS[area] || []);
-      return state.providers
-        .filter((p) => p.verified && p.available && p.trade === trade && !exclude.includes(p.id) && p.areas.some((a) => near.includes(a)))
-        .map((p) => ({ p, inArea: p.areas.includes(area) ? 1 : 0 }))
-        .sort((a, b) => b.inArea - a.inArea || b.p.rating - a.p.rating)
-        .map((x) => x.p);
+    // ---------- consent ----------
+    function consent(phone, name, locationChoice) {
+      const u = ensureUser(norm(phone), name);
+      u.consentAt = u.consentAt || now();
+      u.locationConsent = locationChoice || u.locationConsent || 'none'; // 'while-using' | 'manual' | 'none'
+      log({ type: 'engine', message: `Consent recorded for ${short(u.name || 'user')}: terms + location "${u.locationConsent}"` });
+      onChange();
+      return u;
     }
 
-    // ---------- job lifecycle ----------
-    function createJob({ phone, name, trade, area, urgency, note, providerId, channel }) {
+    // ---------- live location ----------
+    // Called by the phone every few seconds while the app is open (customers) or while online / on a trip (providers).
+    function updateLocation(who, lat, lng) {
+      const prov = findProvider(who) || state.providers.find((p) => p.phone === norm(who));
+      if (prov) {
+        prov.lat = lat; prov.lng = lng; prov.locAt = now();
+        const job = state.jobs.find((j) => j.providerId === prov.id && j.status === 'onway');
+        if (job) {
+          job.trail.push([lat, lng]);
+          if (job.trail.length > 400) job.trail.shift();
+          const d = km(prov, job.loc);
+          job.etaMin = etaMin(d);
+          job.distKm = d;
+          if (d <= ARRIVE_KM) arrive(job.id, prov.id, true);
+        }
+      } else {
+        const u = ensureUser(norm(who));
+        u.lat = lat; u.lng = lng;
+      }
+      onChange();
+    }
+
+    function setOnline(providerId, online) {
+      const p = findProvider(providerId);
+      if (!p) return;
+      p.online = online;
+      log({ type: 'engine', message: `${short(p.name)} is ${online ? 'online (sharing location)' : 'offline (location sharing stopped)'}` });
+      onChange();
+    }
+
+    // What a customer may see before booking: online, verified providers, rounded to ~500 m.
+    function nearby(lat, lng, trade) {
+      return state.providers
+        .filter((p) => p.verified && p.online && (!trade || p.trade === trade) && !busy(p.id))
+        .map((p) => ({ id: p.id, trade: p.trade, lat: coarse(p.lat), lng: coarse(p.lng), km: Math.round(km({ lat, lng }, p) * 10) / 10 }))
+        .filter((p) => p.km <= SEARCH_RADIUS_KM);
+    }
+    const busy = (pid) => state.jobs.some((j) => j.providerId === pid && ['onway', 'arrived'].includes(j.status));
+
+    function match(trade, lat, lng, exclude) {
+      exclude = exclude || [];
+      return state.providers
+        .filter((p) => p.verified && p.online && p.trade === trade && !exclude.includes(p.id) && !busy(p.id))
+        .map((p) => { const d = km({ lat, lng }, p); return { p, km: Math.round(d * 10) / 10, eta: etaMin(d) }; })
+        .filter((x) => x.km <= SEARCH_RADIUS_KM)
+        .sort((a, b) => a.km - b.km || b.p.rating - a.p.rating);
+    }
+
+    // ---------- jobs ----------
+    // A problem photo, kept small: a JPEG or PNG data URL from the phone's camera or gallery.
+    const cleanPhoto = (ph) => (typeof ph === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ph) && ph.length <= 900000 ? ph : null);
+
+    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId, photo }) {
       phone = norm(phone);
-      const user = ensureUser(phone, name);
+      const u = ensureUser(phone, name);
       const job = {
-        id: state.nextJobId++, customerPhone: phone, customerName: user.name || null, channel: channel || 'USSD',
-        trade, area, urgency: urgency || 'Now', note: note || '', status: 'new', offeredTo: null, providerId: null,
-        declined: [], rating: null, createdAt: now(), history: []
+        id: state.nextJobId++, customerPhone: phone, customerName: u.name, trade, urgency: urgency || 'Now', note: note || '',
+        loc: { lat, lng }, landmark: landmark || '', area: placeName({ lat, lng }),
+        status: 'new', offeredTo: null, offerExpires: null, providerId: null, declined: [], rating: null,
+        distKm: null, etaMin: null, trail: [], createdAt: now(), history: [],
+        photo: cleanPhoto(photo), customerRating: null, shareToken: null
       };
       state.jobs.push(job);
-      log({ type: 'job', message: `Job #${job.id} created via ${job.channel}: ${trade}, ${area}, ${job.urgency}` });
-      const target = providerId ? findProvider(providerId) : match(trade, area)[0];
-      if (target) offer(job, target);
-      else {
-        touch(job, 'unmatched');
-        sms(phone, `FixIt #${job.id}: no ${trade.toLowerCase()} is free near ${area} right now. We will SMS you as soon as one is available.`);
-      }
+      log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}` });
+      const first = providerId ? findProvider(providerId) : (match(trade, lat, lng)[0] || {}).p;
+      if (first) offer(job, first); else noneFree(job);
       onChange();
       return job;
     }
 
-    function offer(job, provider) {
-      job.offeredTo = provider.id;
+    function offer(job, prov) {
+      const d = km(prov, job.loc);
+      job.offeredTo = prov.id;
+      job.offerExpires = now() + OFFER_SECONDS * 1000;
+      job.distKm = d; job.etaMin = etaMin(d);
       touch(job, 'offered');
-      sms(provider.phone, `FixIt job #${job.id}: ${job.trade}, ${job.area}, ${job.urgency.toUpperCase()}.${job.note ? ' "' + job.note.slice(0, 40) + '"' : ''} Reply YES ${job.id} to accept or NO ${job.id} to pass.`);
-      if (job.status === 'offered' && job.history.length === 1) {
-        sms(job.customerPhone, `FixIt #${job.id}: request sent to ${short(provider.name)}${provider.verified ? ' (verified)' : ''}. We will SMS you when they accept.`);
-      }
+      // Provider sees distance and area only, not the exact pin, until they accept.
+      push(prov.phone, 'New job request', `${job.trade}, ${job.area}, ${d.toFixed(1)} km away. ${OFFER_SECONDS}s to accept.`, { jobId: job.id });
+      push(job.customerPhone, 'Request sent', `Asking ${short(prov.name)} (${d.toFixed(1)} km away).`, { jobId: job.id });
     }
 
-    function accept(jobId, provider) {
-      const job = findJob(jobId);
-      if (!job || job.status !== 'offered' || job.offeredTo !== provider.id) return { ok: false, msg: `Job #${jobId} is no longer available.` };
-      job.providerId = provider.id;
-      job.offeredTo = null;
-      touch(job, 'accepted');
-      sms(job.customerPhone, `FixIt #${job.id}: ${short(provider.name)} (verified, ${provider.rating.toFixed(1)} stars) accepted your ${job.trade.toLowerCase()} job. Call ${local(provider.phone)}. Call-out fee P${provider.fee}.`);
-      sms(provider.phone, `FixIt #${job.id} confirmed. Customer: ${local(job.customerPhone)}, ${job.area}. Reply DONE ${job.id} when finished.`);
+    function noneFree(job) {
+      job.offeredTo = null; job.offerExpires = null;
+      touch(job, 'unmatched');
+      push(job.customerPhone, 'No one free yet', `No ${noun(job.trade)} is free within ${SEARCH_RADIUS_KM} km. We'll notify you when one comes online.`, { jobId: job.id });
+    }
+
+    function accept(jobId, providerId) {
+      const job = findJob(jobId), prov = findProvider(providerId);
+      if (!job || !prov || job.status !== 'offered' || job.offeredTo !== prov.id) return { ok: false, msg: 'This request is no longer available.' };
+      job.providerId = prov.id; job.offeredTo = null; job.offerExpires = null;
+      job.trail = [[prov.lat, prov.lng]];
+      touch(job, 'onway');
+      push(job.customerPhone, `${short(prov.name)} is on the way`, `About ${job.etaMin} min away. Track them live in the app.`, { jobId: job.id });
       onChange();
-      return { ok: true, msg: `Accepted #${job.id}. Customer: ${local(job.customerPhone)}. Details sent by SMS.` };
+      return { ok: true, msg: 'Accepted. Navigate to the customer.' };
     }
 
-    function decline(jobId, provider) {
+    function decline(jobId, providerId, reason) {
       const job = findJob(jobId);
-      if (!job || job.status !== 'offered' || job.offeredTo !== provider.id) return { ok: false, msg: `Job #${jobId} is no longer available.` };
-      job.declined.push(provider.id);
-      log({ type: 'job', message: `${short(provider.name)} passed on #${job.id}` });
-      passOn(job);
+      if (!job || job.status !== 'offered' || job.offeredTo !== providerId) return { ok: false };
+      job.declined.push(providerId);
+      log({ type: 'engine', message: `#${job.id}: ${short(findProvider(providerId).name)} ${reason || 'declined'}` });
+      const next = (match(job.trade, job.loc.lat, job.loc.lng, job.declined)[0] || {}).p;
+      if (next) offer(job, next); else noneFree(job);
       onChange();
-      return { ok: true, msg: `You passed on #${job.id}.` };
+      return { ok: true };
     }
 
-    // No answer in time, or provider declined: offer to the next best match.
-    function passOn(job) {
-      const next = match(job.trade, job.area, job.declined.concat(job.offeredTo ? [job.offeredTo] : []))[0];
-      if (job.offeredTo && !job.declined.includes(job.offeredTo)) job.declined.push(job.offeredTo);
-      if (next) {
-        offer(job, next);
-        sms(job.customerPhone, `FixIt #${job.id}: trying ${short(next.name)} instead. We will SMS you when they accept.`);
-      } else {
-        job.offeredTo = null;
-        touch(job, 'unmatched');
-        sms(job.customerPhone, `FixIt #${job.id}: no ${job.trade.toLowerCase()} is free near ${job.area} right now. We will SMS you when one is available.`);
-      }
+    // Call on a timer: offers older than OFFER_SECONDS move to the next nearest provider.
+    function expireOffers() {
+      state.jobs.filter((j) => j.status === 'offered' && j.offerExpires && j.offerExpires <= now())
+        .forEach((j) => decline(j.id, j.offeredTo, 'did not answer in time'));
     }
 
-    function markDone(jobId, provider) {
+    function arrive(jobId, providerId, auto) {
       const job = findJob(jobId);
-      if (!job || job.status !== 'accepted' || job.providerId !== provider.id) return { ok: false, msg: `Job #${jobId} is not active.` };
+      if (!job || job.providerId !== providerId || job.status !== 'onway') return { ok: false };
+      touch(job, 'arrived');
+      job.etaMin = 0; job.distKm = 0;
+      push(job.customerPhone, `${short(findProvider(providerId).name)} has arrived`, auto ? 'Detected by GPS at your pin.' : 'They marked themselves as arrived.', { jobId: job.id });
+      onChange();
+      return { ok: true };
+    }
+
+    function markDone(jobId, providerId) {
+      const job = findJob(jobId);
+      if (!job || job.providerId !== providerId || !['arrived', 'onway'].includes(job.status)) return { ok: false };
       touch(job, 'done');
-      sms(job.customerPhone, `FixIt #${job.id}: ${short(provider.name)} marked the job done. Rate 1-5 by replying RATE ${job.id} 5 (or any 1-5), or dial ${SHORTCODE} option 3.`);
+      push(job.customerPhone, 'Job done', `How did ${short(findProvider(providerId).name)} do? Rate them in the app.`, { jobId: job.id });
       onChange();
-      return { ok: true, msg: `Job #${job.id} marked done. The customer has been asked to rate.` };
+      return { ok: true };
     }
 
-    function rate(jobId, phone, stars) {
-      const job = findJob(jobId);
-      stars = Number(stars);
-      if (!job || job.customerPhone !== norm(phone) || job.status !== 'done') return { ok: false, msg: `Job #${jobId} cannot be rated.` };
-      if (!(stars >= 1 && stars <= 5)) return { ok: false, msg: 'Rating must be 1 to 5.' };
+    function rate(jobId, phone, stars, text) {
+      const job = findJob(jobId); stars = Number(stars);
+      if (!job || job.customerPhone !== norm(phone) || job.status !== 'done' || !(stars >= 1 && stars <= 5)) return { ok: false };
       const p = findProvider(job.providerId);
       p.rating = Math.round(((p.rating * p.ratingCount + stars) / (p.ratingCount + 1)) * 100) / 100;
       p.ratingCount += 1;
+      if (p.dist) p.dist[5 - stars] += 1;
+      if (p.reviews) p.reviews.unshift({ stars, text: String(text || '').trim().slice(0, 300), by: short(job.customerName || 'Customer'), daysAgo: 0, jobId: job.id });
       job.rating = stars;
+      job.trail = []; // trip trail deleted once the job is closed
+      job.shareToken = null; // "Share my trip" links stop working when the job ends
+      if (stars <= 2) {
+        p.lowRatings = (p.lowRatings || 0) + 1;
+        if (p.lowRatings >= LOW_RATINGS_FOR_REVIEW && !p.underReview) {
+          p.underReview = true;
+          log({ type: 'review', message: `${short(p.name)} has ${p.lowRatings} ratings of 2 or below: review by the operations team` });
+        }
+      }
       touch(job, 'rated');
-      sms(p.phone, `FixIt: you got ${stars} star${stars > 1 ? 's' : ''} for job #${job.id}. Your rating is now ${p.rating.toFixed(1)}.`);
+      push(p.phone, 'New rating', `${stars} star${stars > 1 ? 's' : ''} for job #${job.id}. You're now at ${p.rating.toFixed(1)}.`, { jobId: job.id });
       onChange();
-      return { ok: true, msg: `Thank you. You gave ${short(p.name)} ${stars} star${stars > 1 ? 's' : ''}.` };
+      return { ok: true };
     }
 
-    function registerProvider({ phone, name, trade, area, idNumber }) {
-      phone = norm(phone);
-      const prov = {
-        id: 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4),
-        name, phone, trade, areas: [area], rating: 0, ratingCount: 0, fee: null,
-        verified: false, available: true, idMasked: '*****' + String(idNumber).slice(-4), joinedAt: now()
-      };
-      // Privacy: the full ID number is never stored by this demo. In production, encrypt it at rest
-      // and restrict it to the verification team (see blueprint, Compliance section).
-      state.providers.push(prov);
-      log({ type: 'job', message: `New provider application: ${name}, ${trade}, ${area}` });
-      sms(phone, `FixIt: thanks ${first(name)}, we received your application. We will check your ID and SMS you once you are verified.`);
+    function cancel(jobId, phone) {
+      const job = findJob(jobId);
+      if (!job || job.customerPhone !== norm(phone) || !['offered', 'onway', 'unmatched'].includes(job.status)) return { ok: false };
+      const pid = job.providerId || job.offeredTo;
+      job.offeredTo = null; job.trail = []; job.shareToken = null;
+      touch(job, 'cancelled');
+      if (pid) push(findProvider(pid).phone, 'Job cancelled', `The customer cancelled #${job.id}.`, { jobId: job.id });
       onChange();
-      return prov;
+      return { ok: true };
+    }
+
+    // Ratings both ways: the provider rates the customer once the job is done.
+    function rateCustomer(jobId, providerId, stars) {
+      const job = findJob(jobId); stars = Number(stars);
+      if (!job || job.providerId !== providerId || !['done', 'rated'].includes(job.status) || job.customerRating != null || !(stars >= 1 && stars <= 5)) return { ok: false, msg: 'This job cannot be rated.' };
+      job.customerRating = stars;
+      const u = state.users[job.customerPhone];
+      if (u) {
+        u.ratings = (u.ratings || []).concat(stars);
+        u.lowRatings = u.ratings.filter((x) => x <= 2).length;
+        if (u.lowRatings >= LOW_RATINGS_FOR_REVIEW && !u.underReview) {
+          u.underReview = true;
+          log({ type: 'review', message: `Customer ${short(u.name || 'customer')} has ${u.lowRatings} ratings of 2 or below: review by the operations team` });
+        }
+      }
+      log({ type: 'engine', message: `#${job.id}: ${short(findProvider(providerId).name)} rated the customer ${stars} star${stars > 1 ? 's' : ''}` });
+      onChange();
+      return { ok: true };
+    }
+
+    // Share my trip: a link for a family member, showing who is coming and where they are, until the job ends.
+    function shareTrip(jobId, phone, token) {
+      const job = findJob(jobId);
+      if (!job || job.customerPhone !== norm(phone) || !['offered', 'onway', 'arrived'].includes(job.status)) return { ok: false, msg: 'You can share a trip while a job is active.' };
+      job.shareToken = job.shareToken || token;
+      log({ type: 'engine', message: `#${job.id}: customer shared the trip with family` });
+      onChange();
+      return { ok: true, token: job.shareToken };
+    }
+    function sharedTrip(token) {
+      const job = token ? state.jobs.find((j) => j.shareToken === token) : null;
+      if (!job) return null;
+      const prov = findProvider(job.providerId || job.offeredTo);
+      const live = ['onway', 'arrived'].includes(job.status) && prov && job.providerId;
+      return {
+        id: job.id, trade: job.trade, status: job.status, label: label(job.status), area: job.area,
+        ended: !['offered', 'onway', 'arrived'].includes(job.status),
+        provider: job.providerId && prov ? { name: short(prov.name), trade: prov.trade, rating: prov.rating, verified: prov.verified, checks: prov.checks || [] } : null,
+        // The family member sees the provider live and the destination only to about 500 m.
+        position: live ? { lat: prov.lat, lng: prov.lng } : null,
+        destination: { lat: coarse(job.loc.lat), lng: coarse(job.loc.lng) },
+        etaMin: live ? job.etaMin : null, distKm: live ? job.distKm : null
+      };
+    }
+
+    // Live tracking, filtered by who is asking.
+    function track(jobId, asker) {
+      const job = findJob(jobId);
+      if (!job) return null;
+      const live = ['onway', 'arrived'].includes(job.status);
+      const prov = findProvider(job.providerId);
+      if (norm(asker) === job.customerPhone) {
+        return live && prov ? { provider: { lat: prov.lat, lng: prov.lng }, trail: job.trail, etaMin: job.etaMin, distKm: job.distKm } : null;
+      }
+      const askerProv = findProvider(asker) || state.providers.find((p) => p.phone === norm(asker));
+      if (askerProv && askerProv.id === job.providerId && ACTIVE.includes(job.status)) return { customer: job.loc, landmark: job.landmark };
+      if (askerProv && askerProv.id === job.offeredTo) return { area: job.area, distKm: job.distKm };
+      return null;
+    }
+
+    // Public profile a customer may see before booking: no phone number, no exact position.
+    function profile(providerId, lat, lng) {
+      const p = findProvider(providerId);
+      if (!p || !p.verified) return null;
+      const d = lat != null ? km({ lat, lng }, p) : null;
+      const svc = SERVICES.find((x) => x.name === p.trade) || {};
+      return {
+        id: p.id, name: short(p.name), trade: p.trade, category: svc.cat, price: svc.price, fee: p.fee,
+        rating: p.rating, ratingCount: p.ratingCount, dist: p.dist || null, years: p.years, languages: p.languages || [],
+        bio: p.bio || '', checks: p.checks || ['ID checked'], areas: [placeName(p)], online: p.online, busy: busy(p.id),
+        jobsDone: p.ratingCount + state.jobs.filter((j) => j.providerId === p.id && j.status === 'done').length,
+        km: d == null ? null : Math.round(d * 10) / 10, eta: d == null ? null : etaMin(d),
+        reviews: (p.reviews || []).filter((r) => r.text).slice(0, 10)
+      };
+    }
+
+    // A provider signs up in the app; they get no jobs until the team verifies them in person.
+    function registerProvider({ phone, name, trade, lat, lng, idNumber, licenceNo, fee, bio }) {
+      phone = norm(phone);
+      if (state.providers.some((x) => x.phone === phone)) return { ok: false, msg: 'This number is already registered as a provider.' };
+      if (!TRADES.includes(trade)) return { ok: false, msg: 'Unknown service.' };
+      if (!/^\d{9}$/.test(String(idNumber || ''))) return { ok: false, msg: 'Omang number must be 9 digits.' };
+      const licence = String(licenceNo || '').trim().slice(0, 40);
+      if (LICENSED.includes(trade) && licence.length < 3) return { ok: false, msg: `A trade licence number is required for ${noun(trade)} work.` };
+      const p = {
+        id: 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4), name: String(name).trim().slice(0, 60), phone, trade,
+        rating: 0, ratingCount: 0, fee: Number(fee) > 0 ? Math.round(Number(fee)) : null, verified: false, online: false,
+        lat: Number(lat) || -24.655, lng: Number(lng) || 25.910, locAt: now(),
+        idMasked: '*****' + String(idNumber).slice(-4), // full ID never stored here: keep it encrypted, for the verification team only
+        dist: [0, 0, 0, 0, 0], years: 0, languages: ['English', 'Setswana'], bio: String(bio || '').slice(0, 300), checks: ['Phone verified'], reviews: [],
+        licenceNo: licence || null // checked in person with the original document for regulated trades
+      };
+      state.providers.push(p);
+      log({ type: 'engine', message: `Provider application: ${short(p.name)}, ${trade}` });
+      push(phone, 'Application received', 'We will contact you to check your ID in person. You can get jobs once verified.');
+      onChange();
+      return { ok: true, provider: p };
+    }
+
+    function updateProviderProfile(providerId, { bio, fee, years, languages }) {
+      const p = findProvider(providerId);
+      if (!p) return { ok: false };
+      if (bio != null) p.bio = String(bio).slice(0, 300);
+      if (fee != null && Number(fee) > 0) p.fee = Math.round(Number(fee));
+      if (years != null && Number(years) >= 0) p.years = Math.min(60, Math.round(Number(years)));
+      if (Array.isArray(languages)) p.languages = languages.map(String).slice(0, 6);
+      onChange();
+      return { ok: true };
     }
 
     function verifyProvider(id) {
       const p = findProvider(id);
       if (!p || p.verified) return false;
       p.verified = true;
-      if (!p.fee) p.fee = 120;
-      sms(p.phone, `FixIt: you are verified! You will now get job alerts by SMS. Dial ${SHORTCODE} to manage jobs or go offline.`);
-      // Anyone waiting for this trade nearby gets offered.
-      state.jobs.filter((j) => j.status === 'unmatched' && j.trade === p.trade).forEach((j) => {
-        if (match(j.trade, j.area).some((x) => x.id === p.id)) {
-          offer(j, p);
-          sms(j.customerPhone, `FixIt #${j.id}: good news, ${short(p.name)} can now take your ${j.trade.toLowerCase()} job. We will SMS you when they accept.`);
-        }
-      });
+      p.checks = Array.from(new Set((p.checks || []).concat(['ID checked'], LICENSED.includes(p.trade) ? ['Licence checked'] : [], ['Met in person'])));
+      push(p.phone, "You're verified", 'Go online to start receiving nearby jobs.');
       onChange();
       return true;
     }
@@ -473,602 +679,534 @@ td button{border:0;border-radius:8px;padding:6px 10px;min-height:36px;font-weigh
       return {
         exportedAt: new Date(now()).toISOString(),
         user: state.users[phone] || null,
-        providerProfile: providerByPhone(phone) || null,
-        jobs: state.jobs.filter((j) => j.customerPhone === phone)
+        jobs: state.jobs.filter((j) => j.customerPhone === phone).map((j) => Object.assign({}, j, { provider: j.providerId ? short(findProvider(j.providerId).name) : null }))
       };
     }
 
     function deleteAccount(phone) {
       phone = norm(phone);
       state.jobs.forEach((j) => {
-        if (j.customerPhone === phone) { j.customerPhone = 'deleted'; j.customerName = null; j.note = ''; }
+        if (j.customerPhone === phone) {
+          if (['offered', 'onway', 'unmatched'].includes(j.status)) touch(j, 'cancelled');
+          j.customerPhone = 'deleted'; j.customerName = null; j.note = ''; j.landmark = '';
+          j.loc = { lat: coarse(j.loc.lat), lng: coarse(j.loc.lng) }; j.trail = []; j.photo = null; j.shareToken = null;
+        }
       });
       delete state.users[phone];
-      const p = providerByPhone(phone);
-      if (p) state.providers = state.providers.filter((x) => x !== p);
-      log({ type: 'job', message: `Account ${local(phone)} deleted; job history anonymised` });
-      sms(phone, 'FixIt: your account and personal data have been deleted. Thank you for using FixIt.');
+      log({ type: 'engine', message: 'Account deleted; job pins blurred to 500 m, trails removed' });
       onChange();
-    }
-
-    // ---------- USSD ----------
-    const CON = (s) => 'CON ' + s;
-    const END = (s) => 'END ' + s;
-    const INVALID = CON('Invalid choice.\n00. Main menu');
-    const list = (arr) => arr.map((x, i) => `${i + 1}. ${x}`).join('\n');
-    const pick = (arr, v) => { const i = Number(v) - 1; return Number.isInteger(i) && i >= 0 && i < arr.length ? arr[i] : undefined; };
-
-    function handleUssd({ sessionId, phoneNumber, text }) {
-      const phone = norm(phoneNumber);
-      text = text || '';
-      log({ type: 'ussd-in', from: phone, message: text === '' ? `dialled ${SHORTCODE}` : `reply "${text.split('*').pop()}"` });
-      const res = ussd(sessionId || 'local', phone, text);
-      log({ type: 'ussd-out', to: phone, message: res });
-      onChange();
-      return res;
-    }
-
-    function ussd(sid, phone, text) {
-      let parts = text === '' ? [] : text.split('*');
-      const sess = state.sessions[sid] || (state.sessions[sid] = { skip: 0, at: now() });
-      parts = parts.slice(sess.skip);
-      const home = parts.lastIndexOf('00');
-      if (home >= 0) parts = parts.slice(home + 1);
-
-      const user = state.users[phone];
-      if (!user || !user.consentAt) {
-        const consent = 'Welcome to FixIt Connect\nFind trusted handymen near you.\nBy continuing you accept our terms & privacy notice: fixit.co.bw/p\n1. Accept\n2. Exit';
-        if (parts.length === 0) return CON(consent);
-        if (parts[0] === '2') return END(`No problem. Dial ${SHORTCODE} any time.`);
-        if (parts[0] !== '1') return CON('Please choose 1 or 2.\n' + consent.split('\n').slice(-2).join('\n'));
-        ensureUser(phone).consentAt = now();
-        log({ type: 'job', message: `Consent recorded for ${local(phone)}` });
-        sess.skip += 1;
-        parts = parts.slice(1);
-      }
-      const prov = providerByPhone(phone);
-      return prov ? providerMenu(prov, parts) : customerMenu(phone, parts);
-    }
-
-    function customerMenu(phone, p) {
-      if (p.length === 0) return CON('FixIt Connect\n1. Request a service\n2. My jobs\n3. Rate a job\n4. Become a provider\n5. My privacy');
-      const rest = p.slice(1);
-      switch (p[0]) {
-        case '1': return ussdRequest(phone, rest);
-        case '2': return ussdMyJobs(phone);
-        case '3': return ussdRate(phone, rest);
-        case '4': return ussdRegister(phone, rest);
-        case '5': return ussdPrivacy(phone, rest);
-        default: return INVALID;
-      }
-    }
-
-    function ussdRequest(phone, q) {
-      if (q.length === 0) return CON('Choose a service:\n' + list(TRADES));
-      const trade = pick(TRADES, q[0]); if (!trade) return INVALID;
-      if (q.length === 1) return CON(`${trade}. Choose your area:\n` + list(AREAS));
-      const area = pick(AREAS, q[1]); if (!area) return INVALID;
-      if (q.length === 2) return CON('When do you need help?\n' + list(URGENCY));
-      const urgency = pick(URGENCY, q[2]); if (!urgency) return INVALID;
-      const m = match(trade, area).slice(0, 3);
-      if (q.length === 3) {
-        if (m.length === 0) {
-          const job = createJob({ phone, trade, area, urgency, channel: 'USSD' });
-          return END(`Sorry, no ${trade.toLowerCase()} is free near ${area} now. Request #${job.id} saved; we will SMS you when one is free.`);
-        }
-        return CON(`${trade}s near ${area}:\n` + m.map((x, i) => `${i + 1}. ${short(x.name)}${x.verified ? ' (V)' : ''} ${x.rating.toFixed(1)}* P${x.fee}`).join('\n') + '\n0. Best match for me');
-      }
-      const chosen = q[3] === '0' ? m[0] : pick(m, q[3]);
-      if (!chosen) return INVALID;
-      const job = createJob({ phone, trade, area, urgency, providerId: chosen.id, channel: 'USSD' });
-      return END(`Request #${job.id} sent to ${short(chosen.name)}. You will get an SMS when they accept. If they don't answer in 10 min we try the next one.`);
-    }
-
-    function ussdMyJobs(phone) {
-      const js = state.jobs.filter((j) => j.customerPhone === phone).slice(-3).reverse();
-      if (!js.length) return END('You have no jobs yet. Dial again and choose 1 to request a service.');
-      return END(js.map((j) => {
-        const p = findProvider(j.providerId || j.offeredTo);
-        return `#${j.id} ${j.trade}: ${label(j.status)}${p && j.status !== 'offered' ? ' - ' + short(p.name) + ' ' + local(p.phone) : ''}`;
-      }).join('\n'));
-    }
-
-    function ussdRate(phone, q) {
-      const js = state.jobs.filter((j) => j.customerPhone === phone && j.status === 'done');
-      if (!js.length) return END('No jobs waiting for a rating.');
-      if (q.length === 0) return CON('Which job?\n' + js.slice(0, 5).map((j, i) => `${i + 1}. #${j.id} ${j.trade} - ${short(findProvider(j.providerId).name)}`).join('\n'));
-      const job = pick(js, q[0]); if (!job) return INVALID;
-      if (q.length === 1) return CON(`Rate ${short(findProvider(job.providerId).name)} for #${job.id}\n1 = poor ... 5 = excellent`);
-      return END(rate(job.id, phone, q[1]).msg);
-    }
-
-    function ussdRegister(phone, q) {
-      if (q.length === 0) return CON('Become a FixIt provider\nEnter your full name:');
-      const name = q[0].trim();
-      if (name.length < 3 || /\d/.test(name)) return CON('Please enter a valid name:');
-      if (q.length === 1) return CON(`Hi ${first(name)}. Your trade:\n` + list(TRADES));
-      const trade = pick(TRADES, q[1]); if (!trade) return INVALID;
-      if (q.length === 2) return CON('Main area you work in:\n' + list(AREAS));
-      const area = pick(AREAS, q[2]); if (!area) return INVALID;
-      if (q.length === 3) return CON('Enter your Omang (ID) number.\nUsed only to verify you; stored encrypted.');
-      if (!/^\d{9}$/.test(q[3])) return CON('Omang must be 9 digits. Enter again:');
-      registerProvider({ phone, name, trade, area, idNumber: q[3] });
-      return END(`Thanks ${first(name)}! We will verify your ID within 48 hours and SMS you. Then dial ${SHORTCODE} to get jobs.`);
-    }
-
-    function ussdPrivacy(phone, q) {
-      if (q.length === 0) return CON('My privacy\n1. How we use my data\n2. Delete my account');
-      if (q[0] === '1') return END('We use your number, area and job history only to match you with providers and keep you safe. We never sell data. Full notice: fixit.co.bw/p');
-      if (q[0] !== '2') return INVALID;
-      if (q.length === 1) return CON('Delete your account? Your job history will be anonymised.\n1. Yes, delete\n2. Cancel');
-      if (q[1] === '1') { deleteAccount(phone); return END('Your account has been deleted.'); }
-      return END('Nothing was deleted.');
-    }
-
-    function providerMenu(prov, p) {
-      if (!prov.verified) return END(`Hi ${first(prov.name)}, your application is being reviewed. We will SMS you once you are verified.`);
-      const offers = state.jobs.filter((j) => j.status === 'offered' && j.offeredTo === prov.id);
-      const active = state.jobs.filter((j) => j.status === 'accepted' && j.providerId === prov.id);
-      if (p.length === 0) return CON(`FixIt Pro: ${first(prov.name)}\nStatus: ${prov.available ? 'Available' : 'Offline'}\n1. Job requests (${offers.length})\n2. Active jobs (${active.length})\n3. Go ${prov.available ? 'offline' : 'online'}\n4. My rating`);
-      const q = p.slice(1);
-      switch (p[0]) {
-        case '1': {
-          if (!offers.length) return END('No new job requests. You will get an SMS when one comes in.');
-          if (q.length === 0) return CON('Job requests:\n' + offers.slice(0, 5).map((j, i) => `${i + 1}. #${j.id} ${j.area}, ${j.urgency}`).join('\n'));
-          const job = pick(offers, q[0]); if (!job) return INVALID;
-          if (q.length === 1) return CON(`#${job.id} ${job.trade}\n${job.area}, ${job.urgency}${job.note ? '\n"' + job.note.slice(0, 50) + '"' : ''}\n1. Accept\n2. Pass`);
-          if (q[1] === '1') return END(accept(job.id, prov).msg);
-          if (q[1] === '2') return END(decline(job.id, prov).msg);
-          return INVALID;
-        }
-        case '2': {
-          if (!active.length) return END('No active jobs.');
-          if (q.length === 0) return CON('Active jobs:\n' + active.slice(0, 5).map((j, i) => `${i + 1}. #${j.id} ${j.area} ${local(j.customerPhone)}`).join('\n'));
-          const job = pick(active, q[0]); if (!job) return INVALID;
-          if (q.length === 1) return CON(`#${job.id} ${job.trade}, ${job.area}\nCustomer: ${local(job.customerPhone)}\n1. Mark as done`);
-          if (q[1] === '1') return END(markDone(job.id, prov).msg);
-          return INVALID;
-        }
-        case '3':
-          prov.available = !prov.available;
-          return END(prov.available ? 'You are online and will receive job alerts.' : 'You are offline. No alerts until you go online again.');
-        case '4':
-          return END(prov.ratingCount ? `Your rating: ${prov.rating.toFixed(1)} from ${prov.ratingCount} jobs. Keep it up!` : 'No ratings yet.');
-        default:
-          return INVALID;
-      }
-    }
-
-    // ---------- SMS in ----------
-    function handleSms({ from, text }) {
-      const phone = norm(from);
-      const t = String(text || '').trim().toUpperCase().replace(/\s+/g, ' ');
-      log({ type: 'sms-in', from: phone, message: text });
-      const prov = providerByPhone(phone);
-      let m;
-      let reply = null;
-      if ((m = t.match(/^(YES|Y|EE)\s*#?(\d+)$/)) && prov) reply = accept(m[2], prov).msg;
-      else if ((m = t.match(/^(NO|N|NNYAA)\s*#?(\d+)$/)) && prov) reply = decline(m[2], prov).msg;
-      else if ((m = t.match(/^DONE\s*#?(\d+)$/)) && prov) reply = markDone(m[1], prov).msg;
-      else if ((m = t.match(/^RATE\s*#?(\d+)\s+([1-5])$/))) reply = rate(m[1], phone, m[2]).msg;
-      else if ((m = t.match(/^([1-5])$/))) {
-        const job = state.jobs.filter((j) => j.customerPhone === phone && j.status === 'done').pop();
-        reply = job ? rate(job.id, phone, m[1]).msg : 'No job waiting for a rating.';
-      } else if (t === 'STOP') {
-        ensureUser(phone).marketingOptOut = true;
-        reply = 'You will no longer get promotional SMS. Job updates will still be sent.';
-      } else {
-        reply = prov ? `Reply YES <job no.> to accept, NO <job no.> to pass, DONE <job no.> when finished, or dial ${SHORTCODE}.` : `To request a plumber, electrician or handyman dial ${SHORTCODE}. It's free to register.`;
-      }
-      sms(phone, 'FixIt: ' + reply);
-      onChange();
-      return reply;
     }
 
     return {
-      state, TRADES, AREAS, URGENCY, SHORTCODE,
-      handleUssd, handleSms,
+      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED,
       api: {
-        match, createJob, rate, exportData, deleteAccount, verifyProvider,
+        consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, createJob, accept, decline, expireOffers,
+        arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, exportData, deleteAccount,
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
-        consent: (phone, name) => { const u = ensureUser(norm(phone), name); u.consentAt = u.consentAt || now(); onChange(); return u; },
-        timeout: (jobId) => { const j = findJob(jobId); if (j && j.status === 'offered') { log({ type: 'job', message: `#${j.id}: no answer in 10 min` }); passOn(j); onChange(); } },
-        findProvider, findJob, label, short, local, norm
+        jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
+        findProvider, findJob, label, short, norm, km, etaMin, placeName, noun
       }
     };
   }
 
-  const exported = { createEngine, seed, TRADES, AREAS, URGENCY };
+  const exported = { createEngine, seed, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, PLACES, km };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   else root.FixItCore = exported;
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script>
 {
+const C = FixItCore;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const clock = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
-const mask = (ph) => ph === 'deleted' ? 'deleted' : String(ph).replace(/^\+267(\d{2})\d{3}(\d{3})$/, '$1 *** $2');
-const LETTERS = { 2: 'ABC', 3: 'DEF', 4: 'GHI', 5: 'JKL', 6: 'MNO', 7: 'PQRS', 8: 'TUV', 9: 'WXYZ', 0: '+' };
-
-let engine, events = [], inbox = {}, devices = {}, pending = false, lastOffer = '';
-
-function deliver(to, text) {
-  (inbox[to] ||= []).unshift({ text, at: Date.now(), read: false });
-  const d = devices[to];
-  if (d) d.notify(text);
-}
-function refresh() {
-  if (pending) return;
-  pending = true;
-  requestAnimationFrame(() => { pending = false; renderBackend(); app.sync(); p1.drawChips(); p2.drawChips(); dots(); });
-}
-
-/* ---------------- basic phone ---------------- */
-class Phone {
-  constructor(host, number, net, tab, red) {
-    this.number = number; this.net = net; this.tab = tab;
-    host.innerHTML = `<div class="fp${red ? ' red' : ''}" tabindex="0" aria-label="Basic phone ${esc(number)}">
-      <div class="ear"></div><div class="lcd"></div>
-      <div class="keys">
-        <button class="nav" data-k="lsk" aria-label="Left soft key">&#9664;&#9644;</button><button class="nav" data-k="up" aria-label="Up">&#9650;</button><button class="nav" data-k="rsk" aria-label="Right soft key">&#9644;&#9654;</button>
-        <button class="call" data-k="call" aria-label="Call or send"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1z"/></svg></button><button class="nav" data-k="down" aria-label="Down">&#9660;</button><button class="end" data-k="end" aria-label="End"><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M12 9c-1.6 0-3.2.3-4.6.7v3.1c0 .4-.2.7-.6.9-1 .5-1.9 1.1-2.6 1.8-.2.2-.4.3-.7.3s-.5-.1-.7-.3L.3 13.1A1 1 0 0 1 0 12.4c0-.3.1-.5.3-.7A16.9 16.9 0 0 1 12 7c4.5 0 8.7 1.7 11.7 4.7.2.2.3.4.3.7s-.1.5-.3.7l-2.5 2.5c-.2.2-.4.3-.7.3s-.5-.1-.7-.3a11 11 0 0 0-2.6-1.8c-.3-.2-.6-.5-.6-.9V9.7C15.2 9.3 13.6 9 12 9z"/></svg></button>
-        ${['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map((k) => `<button data-k="${k}">${k}<small>${LETTERS[k] || '&nbsp;'}</small></button>`).join('')}
-      </div></div>
-      <form class="compose"><input placeholder="Type an SMS to FixIt" aria-label="SMS from ${esc(number)}"><button>Send</button></form>
-      <div class="chips"></div>
-      <p class="cap">Tap the keys, or type on your keyboard after clicking the phone.</p>`;
-    this.el = host.querySelector('.fp');
-    this.lcd = host.querySelector('.lcd');
-    this.chips = host.querySelector('.chips');
-    const form = host.querySelector('form');
-    this.smsIn = form.querySelector('input');
-    host.querySelector('.keys').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.key(b.dataset.k); });
-    form.addEventListener('submit', (e) => { e.preventDefault(); this.sendSms(this.smsIn.value); });
-    this.chips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.sendSms(b.dataset.t); });
-    this.el.addEventListener('keydown', (e) => {
-      if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') { e.preventDefault(); this.key('lsk'); } else if (e.key === 'Escape') this.key('end'); return; }
-      const map = { Enter: 'call', Backspace: 'rsk', Escape: 'end', ArrowUp: 'up', ArrowDown: 'down' };
-      const k = /^[0-9*#]$/.test(e.key) ? e.key : map[e.key];
-      if (k) { e.preventDefault(); this.key(k); }
-    });
-    devices[number] = this;
-    this.reset();
-  }
-  reset() { this.mode = 'home'; this.buf = ''; this.input = ''; this.path = []; this.text = ''; this.sel = 0; this.open = null; this.banner = null; this.draw(); this.drawChips(); }
-  get msgs() { return inbox[this.number] || []; }
-  key(k) {
-    const digit = /^[0-9*#]$/.test(k);
-    const m = this.mode;
-    if (m === 'loading') return;
-    if (m === 'home') {
-      if (digit) { this.mode = 'dial'; this.buf = k; }
-      else if (k === 'lsk') { this.mode = 'inbox'; this.sel = 0; }
-    } else if (m === 'dial') {
-      if (digit) this.buf += k;
-      else if (k === 'rsk') { this.buf = this.buf.slice(0, -1); if (!this.buf) this.mode = 'home'; }
-      else if (k === 'end') this.mode = 'home';
-      else if (k === 'call' || k === 'ok') {
-        if (this.buf === engine.SHORTCODE) return this.startUssd();
-        this.mode = 'end'; this.text = this.buf.startsWith('*') ? 'Unknown service code.\nThis demo answers *123#' : 'Calls are not part\nof this demo.\nDial *123#';
-      }
-    } else if (m === 'ussd') {
-      if (digit) this.input += k;
-      else if (k === 'rsk') { if (this.input) this.input = this.input.slice(0, -1); else this.mode = 'home'; }
-      else if (k === 'end') this.mode = 'home';
-      else if (k === 'lsk' || k === 'call' || k === 'ok') return this.submit();
-    } else if (m === 'end') {
-      if (['lsk', 'ok', 'call', 'end', 'rsk'].includes(k)) this.mode = 'home';
-    } else if (m === 'inbox') {
-      const n = this.msgs.length;
-      if (k === 'up') this.sel = Math.max(0, this.sel - 1);
-      else if (k === 'down') this.sel = Math.min(n - 1, this.sel + 1);
-      else if ((k === 'lsk' || k === 'call') && n) { this.open = this.msgs[this.sel]; this.open.read = true; this.mode = 'read'; }
-      else if (k === 'rsk' || k === 'end') this.mode = 'home';
-    } else if (m === 'read') {
-      if (k === 'rsk') this.mode = 'inbox';
-      else if (k === 'end') this.mode = 'home';
-      else if (k === 'lsk') { this.smsIn.focus(); }
-    }
-    this.draw(); dots();
-  }
-  startUssd() {
-    this.sid = 'S' + Math.random().toString(36).slice(2, 8); this.path = []; this.input = '';
-    this.mode = 'loading'; this.draw();
-    setTimeout(() => this.show(engine.handleUssd({ sessionId: this.sid, phoneNumber: this.number, text: '' })), 450);
-  }
-  submit() {
-    const v = this.input.trim();
-    if (!v) return;
-    this.path.push(v.replace(/\*/g, ''));
-    this.mode = 'loading'; this.draw();
-    setTimeout(() => this.show(engine.handleUssd({ sessionId: this.sid, phoneNumber: this.number, text: this.path.join('*') })), 350);
-  }
-  show(res) {
-    this.text = res.slice(4); this.input = '';
-    this.mode = res.startsWith('CON') ? 'ussd' : 'end';
-    this.draw();
-    const i = this.lcd.querySelector('.uin'); if (i && document.activeElement && this.el.contains(document.activeElement)) i.focus();
-  }
-  sendSms(t) {
-    t = String(t || '').trim(); if (!t) return;
-    this.smsIn.value = '';
-    engine.handleSms({ from: this.number, text: t });
-  }
-  notify(text) {
-    this.el.classList.remove('shake'); void this.el.offsetWidth; this.el.classList.add('shake');
-    if (this.mode === 'home' || this.mode === 'dial') { this.banner = 'New message\nfrom FixIt\nPress ◀ to read'; clearTimeout(this.bt); this.bt = setTimeout(() => { this.banner = null; this.draw(); }, 4000); }
-    this.draw(); this.drawChips();
-  }
-  drawChips() {
-    const seen = new Set(), out = [];
-    this.msgs.slice(0, 3).forEach((m) => {
-      const st = (id) => engine.api.findJob(id)?.status;
-      for (const x of m.text.matchAll(/\b(YES|NO|DONE) (\d{4,})/g)) if (st(x[2]) === (x[1] === 'DONE' ? 'accepted' : 'offered')) out.push(x[1] + ' ' + x[2]);
-      for (const x of m.text.matchAll(/RATE (\d{4,}) 5/g)) if (st(x[1]) === 'done') out.push('RATE ' + x[1] + ' 5', 'RATE ' + x[1] + ' 3');
-    });
-    this.chips.innerHTML = out.filter((t) => !seen.has(t) && seen.add(t)).slice(0, 4).map((t) => `<button type="button" data-t="${esc(t)}">Reply "${esc(t)}"</button>`).join('');
-  }
-  draw() {
-    const unread = this.msgs.filter((m) => !m.read).length;
-    let body = '', sk = ['', '', ''];
-    switch (this.mode) {
-      case 'home': body = `<div class="big">${clock()}</div><div class="hint">Dial *123#\nfor FixIt</div>`; sk = [unread ? `Msgs(${unread})` : 'Msgs', '', '']; break;
-      case 'dial': body = `<div class="big">${esc(this.buf)}</div>`; sk = ['', 'Call', 'Clear']; break;
-      case 'loading': body = '<div class="hint" style="margin-top:60px">USSD code\nrunning...</div>'; break;
-      case 'ussd': body = `${esc(this.text)}<input class="uin" value="${esc(this.input)}" aria-label="USSD reply" autocomplete="off">`; sk = ['Send', '', this.input ? 'Clear' : 'Exit']; break;
-      case 'end': body = esc(this.text); sk = ['', 'OK', '']; break;
-      case 'inbox': body = this.msgs.length ? this.msgs.map((m, i) => `<div class="msg${i === this.sel ? ' sel' : ''}${m.read ? '' : ' unread'}">FixIt: ${esc(m.text.replace(/^FixIt:?\s*/, '').slice(0, 22))}...</div>`).join('') : '<div class="hint">No messages</div>'; sk = ['Open', '', 'Back']; break;
-      case 'read': body = esc(this.open.text); sk = ['Reply', '', 'Back']; break;
-    }
-    this.lcd.innerHTML = `<div class="sb"><span>${esc(this.net)} &#9646;&#9646;&#9646;</span><span>${unread ? '&#9993;' + unread + ' ' : ''}${clock()}</span></div><div class="body">${body}</div>${this.banner ? `<div class="banner">${esc(this.banner).replace(/\n/g, '<br>')}</div>` : ''}<div class="sk">${sk.map((s) => `<span>${esc(s)}</span>`).join('')}</div>`;
-    const i = this.lcd.querySelector('.uin');
-    if (i) { i.addEventListener('input', () => { this.input = i.value; }); const b = this.lcd.querySelector('.body'); b.scrollTop = b.scrollHeight; }
-    if (this.mode === 'inbox') { const s = this.lcd.querySelector('.sel'); if (s) s.scrollIntoView({ block: 'nearest' }); }
-  }
-}
-
-/* ---------------- smartphone app ---------------- */
-const ICON = {
-  Plumber: '<path d="M14 3a5 5 0 0 0-4.6 6.9L3 16.3V21h4.7l6.4-6.4A5 5 0 0 0 21 10h-4l-1-3 2-3a5 5 0 0 0-4-1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
-  Electrician: '<path d="M13 2 4 14h7l-1 8 9-12h-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
-  Handyman: '<path d="M4 20 14 10M12 4l8 8-3 3-8-8zM4 20l2 0 0-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>',
-  Carpenter: '<path d="M3 17 17 3l4 4L7 21H3zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
-  Painter: '<path d="M4 4h13v5H4zM17 6.5h3V12h-8v3M12 15v6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
-  Gardener: '<path d="M12 21V11M12 11C12 6 8 4 4 4c0 5 3 7 8 7zM12 13c0-4 3-6 8-6 0 4-3 6-8 6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>'
+const initials = (n) => String(n || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+const CAT_COLOR = { 'Home repairs': '#2a6f9e', 'Cleaning and garden': '#1f8a4c', 'Appliances and cars': '#c98a00', 'Beauty and grooming': '#c74b8a' };
+const CAT_ICON = {
+  'Home repairs': '<path d="M14 3a5 5 0 0 0-4.6 6.9L3 16.3V21h4.7l6.4-6.4A5 5 0 0 0 21 10h-4l-1-3 2-3a5 5 0 0 0-4-1z"/>',
+  'Cleaning and garden': '<path d="M12 21V11M12 11C12 6 8 4 4 4c0 5 3 7 8 7zM12 13c0-4 3-6 8-6 0 4-3 6-8 6z"/>',
+  'Appliances and cars': '<path d="M6 3h12v18H6zM6 10h12M9 6v1M9 13v3"/>',
+  'Beauty and grooming': '<path d="M6 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 14a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8.5 8.5 20 18M8.5 15.5 20 6"/>'
 };
+const icon = (cat, color) => `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAT_ICON[cat]}</svg>`;
 const NAVI = {
-  home: '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
-  jobs: '<path d="M4 6h16v14H4zM9 6V4h6v2M4 12h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
-  account: '<circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6" fill="none" stroke="currentColor" stroke-width="2"/>'
+  home: '<path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/>', jobs: '<path d="M4 6h16v14H4zM9 6V4h6v2M4 12h16"/>',
+  account: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>', work: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/>', profile: '<path d="M4 5h16v14H4zM8 10h3M8 14h8M15 9h2v2h-2z"/>'
 };
-const svg = (p) => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-const STEPS = [['offered', 'Request sent'], ['accepted', 'Provider accepted'], ['done', 'Job done'], ['rated', 'Rated']];
+const navSvg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${NAVI[n]}</svg>`;
+const svcOf = (t) => C.SERVICES.find((s) => s.name === t) || {};
+const priceLabel = (fee, price) => fee ? (price === 'from' ? `From P${fee}` : `Call-out P${fee}`) : 'Price on request';
+const SPEEDUP = 30, KMH = 28, TICK = 400;
 
-const app = {
-  host: document.getElementById('app'),
-  number: '+26774000003',
+/* ---------------- map (simplified Gaborone, coordinates in km) ---------------- */
+const LAT0 = -24.55, LNG0 = 25.84, KX = 101.18, KY = 110.57, W = 16.2, H = 18.8;
+const X = (lng) => (lng - LNG0) * KX, Y = (lat) => (LAT0 - lat) * KY;
+const toLL = (x, y) => ({ lat: LAT0 - y / KY, lng: LNG0 + x / KX });
+const ROADS = [
+  [[-24.55, 25.975], [-24.566, 25.965], [-24.612, 25.938], [-24.655, 25.91], [-24.69, 25.903], [-24.72, 25.9]],
+  [[-24.57, 25.893], [-24.6, 25.876], [-24.63, 25.872], [-24.668, 25.882], [-24.7, 25.892], [-24.72, 25.895]],
+  [[-24.655, 25.91], [-24.662, 25.935], [-24.672, 25.975], [-24.68, 26.0]],
+  [[-24.655, 25.91], [-24.64, 25.885], [-24.627, 25.862], [-24.615, 25.84]],
+  [[-24.6, 25.95], [-24.632, 25.932], [-24.65, 25.95], [-24.672, 25.975]],
+  [[-24.6, 25.92], [-24.632, 25.932], [-24.66, 25.902], [-24.668, 25.885]],
+  [[-24.566, 25.965], [-24.585, 25.99], [-24.6, 26.0]],
+  [[-24.612, 25.938], [-24.62, 25.91], [-24.627, 25.862]]
+];
+const RAIL = [[-24.55, 25.935], [-24.612, 25.925], [-24.66, 25.915], [-24.72, 25.906]];
+const poly = (pts) => pts.map(([la, ln]) => `${X(ln).toFixed(3)},${Y(la).toFixed(3)}`).join(' ');
+const BASE = `<rect x="-5" y="-5" width="${W + 10}" height="${H + 10}" fill="#eef0e6"/>
+  <ellipse cx="${X(25.928)}" cy="${Y(-24.708)}" rx="2.6" ry="1.0" fill="#bcd7ea"/>
+  <ellipse cx="${X(25.95)}" cy="${Y(-24.6)}" rx="1.4" ry="0.9" fill="#dde8cf"/><ellipse cx="${X(25.88)}" cy="${Y(-24.69)}" rx="1.2" ry="1.1" fill="#dde8cf"/>
+  ${ROADS.map((r) => `<polyline points="${poly(r)}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('')}
+  ${ROADS.map((r) => `<polyline points="${poly(r)}" fill="none" stroke="#f4d58d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('')}
+  <polyline points="${poly(RAIL)}" fill="none" stroke="#9aa5b1" stroke-width="1.5" stroke-dasharray="5 4" vector-effect="non-scaling-stroke"/>`;
+
+// Fit a view around points, keeping the element's aspect ratio.
+function view(points, aspect, minKm) {
+  const xs = points.map((p) => X(p.lng)), ys = points.map((p) => Y(p.lat));
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  let w = Math.max(x1 - x0, minKm) * 1.4, h = Math.max(y1 - y0, minKm) * 1.4;
+  if (w / h > aspect) h = w / aspect; else w = h * aspect;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return [cx - w / 2, cy - h / 2, w, h];
+}
+function mapSvg(vb, o) {
+  const s = vb[2] / 26; // marker size relative to the view
+  const labels = C.PLACES.map(([n, la, ln]) => `<text x="${X(ln)}" y="${Y(la)}" font-size="${s * 0.62}" text-anchor="middle" fill="#5b6876" font-weight="600" opacity=".85">${esc(n)}</text>`).join('');
+  const circles = (o.circles || []).map((c) => `<circle cx="${X(c.lng)}" cy="${Y(c.lat)}" r="${c.r}" fill="${c.color}" fill-opacity=".14" stroke="${c.color}" stroke-opacity=".5" stroke-width="1" vector-effect="non-scaling-stroke"/>`).join('');
+  const lines = (o.lines || []).filter((l) => l.pts.length > 1).map((l) => `<polyline points="${poly(l.pts)}" fill="none" stroke="${l.color}" stroke-width="${l.w || 3}" ${l.dash ? 'stroke-dasharray="6 5"' : ''} stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`).join('');
+  const marks = (o.marks || []).map((m) => {
+    const x = X(m.lng), y = Y(m.lat);
+    if (m.kind === 'pin') return `<g transform="translate(${x},${y}) scale(${s / 10})"><path d="M0 0C-1 -4 -6 -7 -6 -12a6 6 0 0 1 12 0c0 5 -5 8 -6 12z" fill="#c9302c" stroke="#fff" stroke-width="1.2"/><circle cy="-12" r="2.2" fill="#fff"/></g>`;
+    if (m.kind === 'me') return `<circle cx="${x}" cy="${y}" r="${s * 0.9}" fill="#1a73e8" fill-opacity=".18"/><circle cx="${x}" cy="${y}" r="${s * 0.38}" fill="#1a73e8" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    if (m.kind === 'dot') return `<circle cx="${x}" cy="${y}" r="${s * 0.75}" fill="${m.color}" fill-opacity=".22"/><circle cx="${x}" cy="${y}" r="${s * 0.26}" fill="${m.color}"/>`;
+    // provider bubble with initials
+    return `<g><circle cx="${x}" cy="${y}" r="${s * 0.62}" fill="${m.color}" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/><text x="${x}" y="${y + s * 0.2}" font-size="${s * 0.52}" text-anchor="middle" fill="#fff" font-weight="800">${esc(m.label || '')}</text>${m.name ? `<text x="${x}" y="${y - s * 0.85}" font-size="${s * 0.5}" text-anchor="middle" fill="#0f1b2a" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="3" vector-effect="non-scaling-stroke">${esc(m.name)}</text>` : ''}</g>`;
+  }).join('');
+  return `<svg viewBox="${vb.join(' ')}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(o.label || 'Map')}">${BASE}${labels}${circles}${lines}${marks}</svg>`;
+}
+const mapBox = (height, o, cls) => `<div class="map${o.tap ? ' tap' : ''}" style="height:${height}px" data-map="${o.tap || ''}" data-vb="${o.vb.join(',')}">${mapSvg(o.vb, o)}${o.cap ? `<div class="cap">${esc(o.cap)}</div>` : ''}</div>`;
+function mapPoint(e, el) {
+  const svg = el.querySelector('svg'); const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+  const p = pt.matrixTransform(svg.getScreenCTM().inverse()); return toLL(p.x, p.y);
+}
+
+/* ---------------- engine ---------------- */
+let engine, A, events = [], phones = {}, pending = false;
+const CUST = '+26774000003', KABO = 'p1';
+function onPush(to, msg) { const d = phones[to]; if (d) d.toast(msg); }
+function refresh() {
+  if (pending) return; pending = true;
+  requestAnimationFrame(() => { pending = false; cust.sync(); prov.sync(); renderOps(); dots(); });
+}
+
+// Simulated GPS: providers on a trip drive toward the pin, 30 times faster than real time.
+function drive() {
+  for (const j of engine.state.jobs) {
+    if (j.status !== 'onway') continue;
+    const p = A.findProvider(j.providerId);
+    const d = A.km(p, j.loc);
+    const step = (KMH * SPEEDUP) * (TICK / 3600000);
+    if (d <= step) { A.updateLocation(p.id, j.loc.lat, j.loc.lng); continue; }
+    const f = step / d, wob = Math.sin(Date.now() / 900 + j.id) * 0.18 * Math.min(1, d);
+    const dlat = j.loc.lat - p.lat, dlng = j.loc.lng - p.lng;
+    A.updateLocation(p.id, p.lat + dlat * f - dlng * f * wob, p.lng + dlng * f + dlat * f * wob);
+  }
+  A.expireOffers();
+}
+
+/* ---------------- customer app ---------------- */
+const cust = {
+  host: document.getElementById('cust'),
   reset() {
-    this.number = '+26774000003';
-    this.s = { screen: 'login', name: 'Lesedi', phone: '74 000 003', code: '', sent: null, consent: false, trade: null, area: 'Gaborone', urgency: 'Today', note: '', photo: null, job: null, modal: null, toast: null };
-    devices[this.number] = this;
-    this.render();
+    this.s = { screen: 'login', name: 'Lesedi', phone: '74 000 003', code: '', sent: null, consent: false, gps: null, pin: null, modal: null, toast: null,
+      trade: null, landmark: '', urgency: 'Now', note: '', photo: null, sort: 'near', job: null, profile: null, stars: 0, review: '', reg: {} };
+    phones[CUST] = this; this.render();
   },
   set(p) { Object.assign(this.s, p); this.render(); },
-  notify(text) {
-    if (/login code/.test(text)) return;
-    clearTimeout(this.tt);
-    this.s.toast = text;
-    this.render();
-    this.tt = setTimeout(() => { this.s.toast = null; this.render(); }, 4500);
+  go(screen, extra) { this.jump = true; this.set(Object.assign({ screen }, extra || {})); },
+  toast(m) { clearTimeout(this.tt); this.s.toast = m; this.render(); this.tt = setTimeout(() => { this.s.toast = null; this.render(); }, 4500); },
+  sync() {
+    const f = document.activeElement;
+    if (f && this.host.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) return; // don't interrupt typing
+    if (['home', 'results', 'profile', 'job', 'jobs', 'account'].includes(this.s.screen) || this.s.modal === 'share') this.render();
   },
-  sync() { if (['job', 'jobs', 'home'].includes(this.s.screen)) this.render(); },
-  go(screen, extra) { this.set(Object.assign({ screen }, extra || {})); this.host.querySelector('.ab')?.scrollTo(0, 0); },
+  get here() { return this.s.pin || { lat: -24.6545, lng: 25.9086 }; },
   render() {
-    const s = this.s, A = engine.api;
+    const keep = this.host.querySelector('.ab')?.scrollTop || 0;
+    const s = this.s, me = this.here;
     let main = '', nav = true;
-    const myJobs = s.screen === 'login' || s.screen === 'otp' ? [] : A.jobsFor(this.number).slice().reverse();
+    const mine = ['login', 'otp', 'loc'].includes(s.screen) ? [] : A.jobsFor(CUST).slice().reverse();
     if (s.screen === 'login') {
       nav = false;
-      main = `<div class="brand"><i>F</i>FixIt Connect</div>
-        <h3 style="margin-top:22px">Trusted plumbers, electricians and handymen near you</h3>
-        <label for="a-name">Your name</label><input id="a-name" value="${esc(s.name)}" autocomplete="off">
-        <label for="a-ph">Mobile number</label><input id="a-ph" value="${esc(s.phone)}" inputmode="tel">
-        <button class="cta" data-a="send">Send me a code by SMS</button>
-        <p class="meta" style="margin-top:12px">No smartphone? Dial *123# from any phone.</p>`;
+      main = `<div class="brand"><i>F</i>FixIt Connect</div><h3 style="margin-top:20px">Trusted pros near you, tracked to your door</h3>
+        <p class="meta">Plumbers, cleaners, fridge technicians, hairdressers and more, all verified.</p>
+        <label class="f" for="c-name">Your name</label><input id="c-name" value="${esc(s.name)}" autocomplete="off">
+        <label class="f" for="c-ph">Mobile number</label><input id="c-ph" value="${esc(s.phone)}" inputmode="tel">
+        <button class="cta" data-a="send">Send me a login code</button>`;
     } else if (s.screen === 'otp') {
       nav = false;
-      main = `<button class="back" data-a="tologin">&larr; Back</button>
-        <h3>Enter the code we sent by SMS</h3>
-        <p class="meta">Demo code: <b>${esc(s.sent)}</b></p>
-        <label for="a-code">6-digit code</label><input id="a-code" inputmode="numeric" maxlength="6" value="${esc(s.code)}" autocomplete="one-time-code">
-        <label class="chk"><input type="checkbox" id="a-consent" ${s.consent ? 'checked' : ''}><span>I agree to the Terms and Privacy notice. FixIt uses my number, area and job details only to match me with providers, and I can download or delete my data at any time.</span></label>
+      main = `<button class="back" data-a="tologin">&larr; Back</button><h3>Enter your code</h3>
+        <p class="meta">Demo code: <b>${esc(s.sent)}</b> (the app's only SMS is this login code)</p>
+        <label class="f" for="c-code">6-digit code</label><input id="c-code" inputmode="numeric" maxlength="6" value="${esc(s.code)}" autocomplete="one-time-code">
+        <label class="chk"><input type="checkbox" id="c-consent" ${s.consent ? 'checked' : ''}><span>I agree to the Terms and Privacy notice. FixIt uses my number, location and job details only to match me with providers and keep jobs safe.</span></label>
         <button class="cta" data-a="verify" ${s.consent && s.code === s.sent ? '' : 'disabled'}>Continue</button>`;
+    } else if (s.screen === 'loc') {
+      nav = false;
+      main = `<h3 style="margin-top:24px">Find pros near you</h3>
+        <p>FixIt uses your location <b>only while the app is open</b>, to show providers near you and guide the one you book to your door. It is never used for ads or sold.</p>
+        <p class="meta">You can set your pin by hand instead, and change this any time in Account.</p>
+        <button class="cta" data-a="askgps">Use my location</button><button class="cta line" data-a="manual">Set my pin by hand</button>`;
     } else if (s.screen === 'home') {
-      const live = myJobs.filter((j) => ['offered', 'accepted', 'done', 'unmatched'].includes(j.status));
-      main = `<p class="meta" style="margin:8px 0 0">Dumela, ${esc(s.name)}</p><h3>What needs fixing?</h3>
-        <div class="grid">${engine.TRADES.map((t) => `<button class="tile" data-a="trade" data-v="${t}">${svg(ICON[t])}${t}</button>`).join('')}</div>
-        ${live.length ? '<h3 style="font-size:17px;margin-top:18px">Your active jobs</h3>' + live.map(jobCard).join('') : '<div class="card">Every provider is ID-checked. You only see their phone number once they accept your job.</div>'}`;
+      const dots = A.nearby(me.lat, me.lng);
+      const live = mine.filter((j) => ['offered', 'onway', 'arrived', 'done', 'unmatched'].includes(j.status));
+      main = `<p class="meta" style="margin:6px 0 0">Dumela, ${esc(s.name)} &middot; ${s.gps ? '<span style="color:#1a73e8;font-weight:700">Live location</span>' : 'Pin set by hand'}</p>
+        ${mapBox(170, { vb: view([me], 1.55, 4.5), tap: 'pin', marks: [...dots.map((d) => ({ kind: 'dot', lat: d.lat, lng: d.lng, color: CAT_COLOR[svcOf(d.trade).cat] })), { kind: s.gps ? 'me' : 'pin', ...me }], cap: `${dots.length} pros online nearby · shown to about 500 m`, label: 'Providers near you' })}
+        <p class="meta" style="margin:4px 0 0">Tap the map to move your pin.</p>
+        ${live.map(jobCard).join('')}
+        <h3 style="font-size:19px;margin-top:12px">What do you need?</h3>
+        ${C.CATEGORIES.map((cat) => `<div class="cat">${esc(cat)}</div><div class="grid">${C.SERVICES.filter((x) => x.cat === cat).map((x) => `<button class="tile" data-a="trade" data-v="${esc(x.name)}">${icon(cat, CAT_COLOR[cat])}${esc(x.name)}</button>`).join('')}</div>`).join('')}`;
     } else if (s.screen === 'request') {
+      const sv = svcOf(s.trade);
       main = `<button class="back" data-a="home">&larr; Back</button><h3>${esc(s.trade)}</h3>
-        <label for="a-area">Area</label><select id="a-area">${engine.AREAS.map((a) => `<option ${a === s.area ? 'selected' : ''}>${a}</option>`).join('')}</select>
-        <label>When</label><div class="seg">${engine.URGENCY.map((u) => `<button data-a="urg" data-v="${u}" class="${u === s.urgency ? 'on' : ''}">${u}</button>`).join('')}</div>
-        <label for="a-note">Describe the problem</label><textarea id="a-note" maxlength="280" placeholder="e.g. Geyser leaking in the bathroom">${esc(s.note)}</textarea>
-        <label>Photos (optional)</label><div class="photo"><label>Add photo<input type="file" accept="image/*" id="a-photo" hidden></label>${s.photo ? `<img src="${s.photo}" alt="Problem photo">` : ''}</div>
-        <button class="cta" data-a="find">Find ${esc(s.trade.toLowerCase())}s</button>`;
+        ${mapBox(130, { vb: view([me], 2.1, 1.6), tap: 'pin', marks: [{ kind: 'pin', ...me }], cap: 'Your pin · tap to adjust' })}
+        <label class="f" for="c-lm">Landmark for the provider</label><input id="c-lm" maxlength="120" placeholder="e.g. Plot 1234, blue gate" value="${esc(s.landmark)}">
+        <label class="f">When</label><div class="seg">${C.URGENCY.map((u) => `<button data-a="urg" data-v="${u}" class="${u === s.urgency ? 'on' : ''}">${u}</button>`).join('')}</div>
+        <label class="f" for="c-note">${sv.cat === 'Beauty and grooming' ? 'What would you like?' : 'Describe the job'}</label><textarea id="c-note" maxlength="280" placeholder="e.g. Geyser leaking in the bathroom">${esc(s.note)}</textarea>
+        <label class="f">Photo (optional)</label><div class="photo"><label>${s.photo ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" id="c-photo" hidden></label>${s.photo ? `<img src="${s.photo}" alt="Photo of the problem"><button class="back" data-a="nophoto">Remove</button>` : ''}</div>
+        <p class="meta">Your exact pin, landmark and photo go only to the provider who accepts.</p>
+        <button class="cta" data-a="find">Find nearest ${esc(sv.noun)}s</button>`;
     } else if (s.screen === 'results') {
-      const m = A.match(s.trade, s.area);
-      main = `<button class="back" data-a="request">&larr; Back</button><h3>${m.length} ${esc(s.trade.toLowerCase())}${m.length === 1 ? '' : 's'} near ${esc(s.area)}</h3>
-        ${m.length ? `<button class="cta alt" data-a="book" data-v="">Send to best match</button>` + m.map((p) => `<div class="pc"><div class="av">${esc(p.name.split(' ').map((w) => w[0]).join(''))}</div><div><b>${esc(A.short(p.name))}</b><span class="ver">Verified</span></div>
-          <div class="meta">&#9733; ${p.rating.toFixed(1)} (${p.ratingCount} jobs) &middot; Call-out P${p.fee} &middot; ${esc(p.areas.join(', '))}</div>
-          <button class="cta" data-a="book" data-v="${esc(p.id)}">Book ${esc(p.name.split(' ')[0])}</button></div>`).join('')
-        : `<div class="card">No ${esc(s.trade.toLowerCase())} is available near ${esc(s.area)} right now. Post your request and we will SMS you when one is free.</div><button class="cta" data-a="book" data-v="">Post request</button>`}`;
+      let m = A.match(s.trade, me.lat, me.lng);
+      if (s.sort === 'top') m.sort((a, b) => b.p.rating - a.p.rating || a.km - b.km);
+      if (s.sort === 'price') m.sort((a, b) => a.p.fee - b.p.fee || a.km - b.km);
+      const sv = svcOf(s.trade);
+      main = `<button class="back" data-a="request">&larr; Back</button><h3>${esc(sv.noun[0].toUpperCase() + sv.noun.slice(1))}s near you</h3>
+        ${m.length ? `<div class="seg">${[['near', 'Nearest'], ['top', 'Top rated'], ['price', 'Lowest price']].map(([k, l]) => `<button data-a="sort" data-v="${k}" class="${s.sort === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+          ${m.slice(0, 8).map(({ p, km, eta }) => { const r = (p.reviews || []).find((x) => x.text); return `<div class="pc"><div class="top"><div class="av" style="background:${CAT_COLOR[sv.cat]}">${esc(initials(p.name))}</div><div style="flex:1"><b>${esc(A.short(p.name))}</b><span class="ver">Verified</span><div class="meta">&#9733; ${p.rating.toFixed(1)} (${p.ratingCount}) &middot; ${km} km &middot; ${eta} min &middot; ${esc(priceLabel(p.fee, sv.price))}</div></div></div>
+            ${r ? `<div class="quote">&ldquo;${esc(r.text)}&rdquo; &mdash; ${esc(r.by)}</div>` : ''}
+            <div class="two"><button class="cta line" data-a="profile" data-v="${esc(p.id)}">Profile &amp; reviews</button><button class="cta" data-a="book" data-v="${esc(p.id)}">Book ${esc(p.name.split(' ')[0])}</button></div></div>`; }).join('')}
+          <button class="cta alt" data-a="book" data-v="">Just send the nearest (${Math.min(...m.map((x) => x.eta))} min away)</button>`
+        : `<div class="card">Every ${esc(sv.noun)} within 15 km is busy or offline right now. Post your request and we will notify you when one comes online.</div><button class="cta" data-a="book" data-v="">Post request</button>`}`;
+    } else if (s.screen === 'profile') {
+      const p = A.profile(s.profile, me.lat, me.lng);
+      if (!p) { s.screen = 'results'; return this.render(); }
+      const tot = p.dist ? p.dist.reduce((a, b) => a + b, 0) || 1 : 1;
+      main = `<button class="back" data-a="results">&larr; Back</button>
+        <div class="top" style="display:flex;gap:10px;align-items:center"><div class="av" style="width:52px;height:52px;background:${CAT_COLOR[p.category]}">${esc(initials(p.name))}</div><div><h3 style="margin:0">${esc(p.name)}</h3><div class="meta">${esc(p.trade)} &middot; based in ${esc(p.areas[0])}</div></div></div>
+        <div class="chips">${p.checks.map((c) => `<span>&#10003; ${esc(c)}</span>`).join('')}</div>
+        <div class="stats"><div><b>${p.rating.toFixed(1)}&#9733;</b>${p.ratingCount} ratings</div><div><b>${p.jobsDone}</b>jobs done</div><div><b>${p.years} yrs</b>experience</div></div>
+        <div class="card">${p.online && !p.busy ? `Available now &middot; about ${p.eta} min away (${p.km} km)` : 'Not available right now'}</div>
+        <h4>About</h4><div style="font-size:14px">${esc(p.bio)}</div>
+        <div class="row"><span>Price</span><b>${esc(priceLabel(p.fee, p.price))}</b></div><div class="row"><span>Languages</span><b>${esc(p.languages.join(', '))}</b></div>
+        <h4>Ratings</h4><div class="bars">${(p.dist || [0, 0, 0, 0, 0]).map((n, i) => `<div><span>${5 - i}&#9733;</span><i><b style="width:${(n / tot * 100).toFixed(0)}%"></b></i><span>${n}</span></div>`).join('')}</div>
+        <h4>Reviews</h4>${p.reviews.map((r) => `<div class="rev"><b>${'&#9733;'.repeat(r.stars)}</b> ${esc(r.by)} &middot; ${r.daysAgo ? r.daysAgo + ' days ago' : 'today'}<br>${esc(r.text)}</div>`).join('') || '<p class="meta">No written reviews yet.</p>'}
+        <p class="meta">Only customers who completed a job can rate or review.</p>
+        <button class="cta" data-a="book" data-v="${esc(p.id)}" ${p.online && !p.busy ? '' : 'disabled'}>Book ${esc(p.name.split(' ')[0])}${p.eta ? ' &middot; ' + p.eta + ' min away' : ''}</button>`;
     } else if (s.screen === 'job') {
       const j = A.findJob(s.job);
       if (!j) { s.screen = 'home'; return this.render(); }
-      const p = A.findProvider(j.providerId || j.offeredTo);
-      const idx = STEPS.findIndex((x) => x[0] === j.status);
-      main = `<button class="back" data-a="jobs">&larr; My jobs</button><h3>${esc(j.trade)} &middot; #${j.id}</h3>
-        <p class="meta">${esc(j.area)} &middot; ${esc(j.urgency)}${j.note ? ' &middot; ' + esc(j.note) : ''}</p>
-        ${j.status === 'unmatched' ? '<div class="card">No provider is free yet. We will SMS you as soon as one is available.</div>' : `<ul class="steps">${STEPS.map((x, i) => `<li class="${i < idx || j.status === 'rated' ? 'done' : i === idx ? 'now' : ''}">${x[1]}</li>`).join('')}</ul>`}
-        ${p ? `<div class="pc"><div class="av">${esc(p.name.split(' ').map((w) => w[0]).join(''))}</div><div><b>${esc(A.short(p.name))}</b><span class="ver">Verified</span></div><div class="meta">&#9733; ${p.rating.toFixed(1)} &middot; Call-out P${p.fee}</div>
-          ${j.status === 'offered' ? '<div class="meta" style="grid-column:1/-1;margin-top:6px">Waiting for them to accept. If there is no answer in 10 minutes we ask the next provider.</div>' : ''}
-          ${j.status === 'accepted' ? '<button class="cta alt" data-a="call">Call through FixIt</button>' : ''}</div>` : ''}
-        ${j.status === 'done' ? `<div class="card"><b>How did ${esc(A.short(p.name))} do?</b><div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-a="rate" data-v="${n}" aria-label="${n} stars">${'&#9733;'.repeat(1)}${n}</button>`).join('')}</div></div>` : ''}
-        ${j.status === 'rated' ? `<div class="card">You rated this job ${j.rating} out of 5. Thank you.</div>` : ''}
-        ${j.status === 'offered' ? '<p class="meta" style="margin-top:12px">Demo: answer as the provider from Kabo\'s phone or the Backend panel.</p>' : ''}`;
+      main = `<button class="back" data-a="jobs">&larr; My jobs</button>` + jobView(j, s);
     } else if (s.screen === 'jobs') {
-      main = `<h3>My jobs</h3>${myJobs.length ? myJobs.map(jobCard).join('') : '<div class="card">No jobs yet. Pick a service on the Home tab.</div>'}`;
+      main = `<h3>My jobs</h3>${mine.length ? mine.map(jobCard).join('') : '<div class="card">No jobs yet. Pick a service on the Home tab.</div>'}`;
     } else if (s.screen === 'account') {
-      const u = engine.state.users[this.number] || {};
+      const pr = engine.state.providers.find((p) => p.phone === CUST);
       main = `<h3>Account</h3>
-        <div class="row"><span>Name</span><b>${esc(s.name)}</b></div>
-        <div class="row"><span>Mobile</span><b>${esc(s.phone)}</b></div>
-        <div class="row"><span>Language</span><select aria-label="Language" style="width:auto"><option>English</option><option>Setswana</option></select></div>
-        <div class="row"><span>Promotional SMS</span><button class="sw ${u.marketingOptOut ? '' : 'on'}" data-a="mkt" aria-label="Promotional SMS" aria-pressed="${!u.marketingOptOut}"></button></div>
-        <h3 style="font-size:17px;margin-top:18px">Your data</h3>
-        <p class="meta">You can see everything FixIt holds about you, or delete it, at any time.</p>
+        <div class="row"><span>Name</span><b>${esc(s.name)}</b></div><div class="row"><span>Mobile</span><b>+267 ${esc(s.phone)}</b></div>
+        <div class="row"><span>Use live GPS<br><span class="meta">${s.gps ? 'Sent every 8 s while the app is open' : 'Off: you set your pin by hand'}</span></span><button class="sw ${s.gps ? 'on' : ''}" data-a="gpsswitch" aria-label="Use live GPS" aria-pressed="${!!s.gps}"></button></div>
+        <h4>Your data</h4><p class="meta">See everything FixIt holds about you, or delete it, at any time.</p>
         <button class="cta line" data-a="export">Download my data</button>
-        <button class="cta danger" data-a="del">Delete my account</button>
-        <button class="cta line" data-a="logout">Log out</button>`;
+        ${pr ? `<div class="card">Provider application: <b>${pr.verified ? 'verified' : 'waiting for an in-person check'}</b>${pr.verified ? '. In the real app this phone now opens in provider mode.' : '. Verify it on the operations panel.'}</div>` : '<button class="cta line" data-a="offer">Offer your services</button>'}
+        <button class="cta danger" data-a="del">Delete my account</button><button class="cta line" data-a="logout">Log out</button>`;
+    } else if (s.screen === 'register') {
+      const r = s.reg, lic = C.LICENSED.includes(r.trade);
+      main = `<button class="back" data-a="account">&larr; Back</button><h3>Offer your services</h3><p class="meta">Get nearby jobs on your phone. We check every provider in person before their first job.</p>
+        <label class="f" for="r-name">Full name</label><input id="r-name" value="${esc(r.name ?? s.name)}">
+        <label class="f" for="r-trade">Your service</label><select id="r-trade">${C.SERVICES.map((x) => `<option ${x.name === r.trade ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+        <label class="f" for="r-id">Omang number</label><input id="r-id" inputmode="numeric" maxlength="9" placeholder="9 digits" value="${esc(r.id || '')}">
+        ${lic ? `<label class="f" for="r-lic">Trade licence number</label><input id="r-lic" value="${esc(r.lic || '')}" placeholder="Required for this trade">` : ''}
+        <label class="f" for="r-fee">Call-out fee or starting price (P)</label><input id="r-fee" inputmode="numeric" value="${esc(r.fee || '')}">
+        ${r.err ? `<div class="card" style="color:#9b211d">${esc(r.err)}</div>` : ''}
+        <button class="cta" data-a="register">Apply</button>`;
     }
-    const modal = s.modal === 'export' ? `<div class="modal"><div class="sheet"><h3 style="margin:0 0 8px">Your data</h3><p class="meta">This is everything linked to your number.</p><pre>${esc(JSON.stringify(A.exportData(this.number), null, 2))}</pre><button class="cta" data-a="copy">Copy</button><button class="cta line" data-a="close">Close</button></div></div>`
-      : s.modal === 'del' ? `<div class="modal"><div class="sheet"><h3 style="margin:0 0 8px">Delete your account?</h3><p class="meta">Your name and number are removed. Past jobs are kept without your details so providers keep their ratings.</p><button class="cta" style="background:#c9302c" data-a="delyes">Delete for good</button><button class="cta line" data-a="close">Cancel</button></div></div>`
-      : s.modal === 'call' ? `<div class="modal"><div class="sheet"><h3 style="margin:0 0 8px">Calling through FixIt</h3><p class="meta">In the real app this connects you on a masked number, so neither side sees the other's personal number until needed. Not part of this demo.</p><button class="cta line" data-a="close">Close</button></div></div>` : '';
-    const scroll = this.host.querySelector('.ab')?.scrollTop || 0;
-    this.host.innerHTML = `<div class="notch"><span>${clock()}</span><span>BTC 4G</span></div>
-      ${s.toast ? `<div class="toast" role="status"><b>SMS from FixIt</b><br>${esc(s.toast.replace(/^FixIt:?\s*/, ''))}</div>` : ''}
+    const tabOn = (n) => s.screen === n || (n === 'home' && ['request', 'results', 'profile'].includes(s.screen)) || (n === 'jobs' && s.screen === 'job') || (n === 'account' && s.screen === 'register');
+    this.host.innerHTML = `<div class="notch"><span>${clock()}</span><span>${s.gps ? '<span class="gps">&#9679; GPS</span> ' : ''}4G</span></div>
+      ${s.toast ? `<div class="toast" role="status"><b>${esc(s.toast.title)}</b><br>${esc(s.toast.body)}</div>` : ''}
       <div class="ab">${main}</div>
-      ${nav ? `<div class="nav3">${['home', 'jobs', 'account'].map((n) => `<button data-a="${n}" class="${s.screen === n || (n === 'home' && ['request', 'results'].includes(s.screen)) || (n === 'jobs' && s.screen === 'job') ? 'on' : ''}">${svg(NAVI[n])}${n[0].toUpperCase() + n.slice(1)}</button>`).join('')}</div>` : ''}${modal}`;
-    const ab = this.host.querySelector('.ab'); if (ab) ab.scrollTop = scroll;
-    function jobCard(j) {
-      const p = A.findProvider(j.providerId || j.offeredTo);
-      return `<button class="card" data-a="open" data-v="${j.id}" style="display:block;width:100%;text-align:left;border:0"><b>${esc(j.trade)} &middot; #${j.id}</b> <span class="st s-${j.status}">${esc(A.label(j.status))}</span><br><span class="meta">${esc(j.area)}${p ? ' &middot; ' + esc(A.short(p.name)) : ''} &middot; via ${esc(j.channel)}</span></button>`;
-    }
+      ${nav ? `<div class="nav3">${['home', 'jobs', 'account'].map((n) => `<button data-a="${n}" class="${tabOn(n) ? 'on' : ''}">${navSvg(n)}${n[0].toUpperCase() + n.slice(1)}</button>`).join('')}</div>` : ''}${this.modal()}`;
+    const ab = this.host.querySelector('.ab'); if (ab) ab.scrollTop = this.jump ? 0 : keep;
+    this.jump = false;
   },
-  act(a, v) {
-    const s = this.s, A = engine.api;
-    const val = (id) => this.host.querySelector('#' + id)?.value ?? '';
+  modal() {
+    const s = this.s;
+    if (s.modal === 'os') return `<div class="modal mid"><div class="sheet os"><b>Allow FixIt Connect to access this device's location?</b>Simulated system prompt. FixIt asks for "while using the app" only.<button data-a="gpsyes">While using the app</button><button data-a="gpsonce">Only this time</button><button data-a="gpsno">Don't allow</button></div></div>`;
+    if (s.modal === 'export') return `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">Your data</h3><p class="meta">Everything linked to your number.</p><pre>${esc(JSON.stringify(A.exportData(CUST), (k, v) => (k === 'photo' && v ? '(photo)' : v), 2))}</pre><button class="cta" data-a="copy">Copy</button><button class="cta line" data-a="close">Close</button></div></div>`;
+    if (s.modal === 'del') return `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">Delete your account?</h3><p class="meta">Your name and number are removed. Past job pins are blurred to about 500 m and trails deleted, so providers keep their ratings.</p><button class="cta" style="background:#c9302c" data-a="delyes">Delete for good</button><button class="cta line" data-a="close">Cancel</button></div></div>`;
+    if (s.modal === 'call') return `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">Calling through FixIt</h3><p class="meta">In the live app this connects you on a masked number, so neither side sees the other's personal number. Not part of this demo.</p><button class="cta line" data-a="close">Close</button></div></div>`;
+    if (s.modal === 'share') {
+      const j = A.findJob(s.job), t = j && j.shareToken ? A.sharedTrip(j.shareToken) : null;
+      return `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">Share my trip</h3><p class="meta">Send this link to someone you trust. They see who is coming and where they are, until the job ends. The destination shows only to about 500 m.</p>
+        <div class="card" style="word-break:break-all"><b>fixit.co.bw/t/${esc(j && j.shareToken)}</b></div>
+        <h4>What they see now</h4>${t && !t.ended ? `<div class="card"><b>${t.position ? esc(t.provider.name) + (t.status === 'arrived' ? ' has arrived' : ' is on the way') : 'Finding a provider'}</b>${t.position && t.status === 'onway' ? `<br>${t.etaMin} min &middot; ${t.distKm.toFixed(1)} km away` : ''}<br><span class="meta">${esc(t.trade)}, near ${esc(t.area)}</span></div>` : '<div class="card">This trip has ended. The link no longer shows anything.</div>'}
+        <button class="cta" data-a="copy-share">Copy link</button><button class="cta line" data-a="close">Close</button></div></div>`;
+    }
+    return '';
+  },
+  act(a, v, el) {
+    const s = this.s, val = (id) => this.host.querySelector('#' + id)?.value ?? '';
     switch (a) {
       case 'send': {
-        const ph = A.norm(val('a-ph'));
-        if (!/^\+267\d{8}$/.test(ph)) return this.notify('Please enter an 8-digit Botswana mobile number.');
-        this.number = ph; devices[ph] = this;
-        const code = String(Math.floor(100000 + Math.random() * 900000));
-        deliver(ph, `FixIt login code: ${code}. Never share it.`);
-        return this.go('otp', { name: val('a-name').trim() || 'Friend', phone: val('a-ph'), sent: code, code: '' });
+        const ph = A.norm(val('c-ph'));
+        if (!/^\+267\d{8}$/.test(ph)) return this.toast({ title: 'Check your number', body: 'Enter an 8-digit Botswana mobile number.' });
+        return this.go('otp', { name: val('c-name').trim() || 'Friend', phone: val('c-ph'), sent: String(Math.floor(100000 + Math.random() * 900000)), code: '' });
       }
       case 'tologin': return this.go('login');
-      case 'verify': A.consent(this.number, s.name); return this.go('home');
-      case 'home': case 'jobs': case 'account': return this.go(a);
-      case 'trade': return this.go('request', { trade: v, note: '', photo: null });
-      case 'urg': s.note = val('a-note'); s.area = val('a-area'); return this.set({ urgency: v });
-      case 'request': return this.go('request');
-      case 'find': return this.go('results', { note: val('a-note'), area: val('a-area') });
+      case 'verify': A.consent(CUST, s.name, 'none'); return this.go('loc');
+      case 'askgps': return this.set({ modal: 'os' });
+      case 'gpsyes': case 'gpsonce': A.consent(CUST, null, 'while-using'); this.s.gps = true; this.s.pin = { lat: -24.6425, lng: 25.9395 }; A.updateLocation(CUST, this.s.pin.lat, this.s.pin.lng); return this.go('home', { modal: null });
+      case 'gpsno': A.consent(CUST, null, 'manual'); this.toast({ title: 'Location is off', body: 'No problem: tap the map to set your pin. Everything else works the same.' }); return this.go('home', { modal: null, gps: false, pin: { lat: -24.6545, lng: 25.9086 } });
+      case 'manual': A.consent(CUST, null, 'manual'); return this.go('home', { gps: false, pin: { lat: -24.6545, lng: 25.9086 } });
+      case 'gpsswitch': if (s.gps) { A.consent(CUST, null, 'manual'); return this.set({ gps: false }); } return this.set({ modal: 'os' });
+      case 'home': case 'jobs': case 'account': case 'request': case 'results': return this.go(a);
+      case 'trade': return this.go('request', { trade: v, note: '', landmark: '', photo: null, sort: 'near' });
+      case 'urg': s.note = val('c-note'); s.landmark = val('c-lm'); return this.set({ urgency: v });
+      case 'nophoto': s.note = val('c-note'); s.landmark = val('c-lm'); return this.set({ photo: null });
+      case 'find': return this.go('results', { note: val('c-note'), landmark: val('c-lm') });
+      case 'sort': return this.set({ sort: v });
+      case 'profile': return this.go('profile', { profile: v });
       case 'book': {
-        const j = A.createJob({ phone: this.number, name: s.name, trade: s.trade, area: s.area, urgency: s.urgency, note: s.note, providerId: v || null, channel: 'App' });
-        return this.go('job', { job: j.id });
+        const j = A.createJob({ phone: CUST, name: s.name, trade: s.trade, lat: this.here.lat, lng: this.here.lng, landmark: s.landmark, urgency: s.urgency, note: s.note, providerId: v || null, photo: s.photo });
+        return this.go('job', { job: j.id, stars: 0, review: '' });
       }
-      case 'open': return this.go('job', { job: Number(v) });
-      case 'rate': A.rate(s.job, this.number, Number(v)); return this.render();
+      case 'open': return this.go('job', { job: Number(v), stars: 0, review: '' });
+      case 'cancel': A.cancel(s.job, CUST); return this.render();
+      case 'star': s.review = val('c-rev'); return this.set({ stars: Number(v) });
+      case 'rate': A.rate(s.job, CUST, s.stars, val('c-rev')); return this.render();
       case 'call': return this.set({ modal: 'call' });
-      case 'mkt': { const u = engine.state.users[this.number]; if (u) u.marketingOptOut = !u.marketingOptOut; return this.render(); }
+      case 'share': A.shareTrip(s.job, CUST, Math.random().toString(36).slice(2, 12)); return this.set({ modal: 'share' });
+      case 'copy-share': { const j = A.findJob(s.job); try { navigator.clipboard.writeText('https://fixit.co.bw/t/' + j.shareToken).catch(() => {}); } catch (e) {} return; }
       case 'export': return this.set({ modal: 'export' });
-      case 'copy': try { navigator.clipboard.writeText(JSON.stringify(A.exportData(this.number), null, 2)).catch(() => {}); } catch (e) {} return;
+      case 'copy': try { navigator.clipboard.writeText(JSON.stringify(A.exportData(CUST), null, 2)).catch(() => {}); } catch (e) {} return;
       case 'del': return this.set({ modal: 'del' });
-      case 'delyes': A.deleteAccount(this.number); return this.reset();
+      case 'delyes': A.deleteAccount(CUST); return this.reset();
       case 'logout': return this.reset();
+      case 'close': return this.set({ modal: null });
+      case 'offer': return this.go('register', { reg: { trade: 'Plumber' } });
+      case 'register': {
+        const r = { name: val('r-name'), trade: val('r-trade'), id: val('r-id'), lic: val('r-lic'), fee: val('r-fee') };
+        const res = A.registerProvider({ phone: CUST, name: r.name, trade: r.trade, idNumber: r.id, licenceNo: r.lic, fee: r.fee, lat: this.here.lat, lng: this.here.lng });
+        if (!res.ok) return this.set({ reg: Object.assign(r, { err: res.msg }) });
+        return this.go('account', { reg: {} });
+      }
+    }
+  }
+};
+function jobCard(j) {
+  const p = A.findProvider(j.providerId || j.offeredTo);
+  return `<button class="jc" data-a="open" data-v="${j.id}"><b>${esc(j.trade)}</b> <span class="st s-${j.status}">${esc(A.label(j.status))}</span><br><span class="meta">#${j.id} &middot; ${esc(j.area)}${p ? ' &middot; ' + esc(A.short(p.name)) : ''}${j.status === 'onway' ? ' &middot; ' + j.etaMin + ' min away' : ''}</span></button>`;
+}
+function jobView(j, s) {
+  const p = A.findProvider(j.providerId || j.offeredTo), t = A.track(j.id, CUST), sv = svcOf(j.trade);
+  const marks = [{ kind: 'pin', ...j.loc }], lines = [], pts = [j.loc];
+  if (t && t.provider) { lines.push({ pts: t.trail, color: '#174ea6', w: 4 }, { pts: [[t.provider.lat, t.provider.lng], [j.loc.lat, j.loc.lng]], color: '#0f1b2a', w: 2, dash: true }); marks.push({ kind: 'prov', ...t.provider, label: initials(p.name), color: CAT_COLOR[sv.cat] }); pts.push(t.provider); }
+  const step = { offered: 0, onway: 1, arrived: 2, done: 3, rated: 4 }[j.status] ?? 0;
+  let body = '';
+  if (j.status === 'offered') {
+    const left = Math.max(0, Math.ceil((j.offerExpires - Date.now()) / 1000));
+    body = `<div class="meta">Asking ${esc(A.short(p.name))} &middot; ${j.distKm.toFixed(1)} km away</div><div class="big">Waiting ${left}s</div><div class="meta">If they don't answer, we ask the next-nearest ${esc(sv.noun)}.</div><button class="cta danger" data-a="cancel">Cancel request</button>`;
+  } else if (j.status === 'onway') {
+    body = `<div class="meta">${esc(A.short(p.name))} is on the way</div><div class="big">${j.etaMin} min</div><div class="meta">${j.distKm.toFixed(1)} km away</div>`;
+  } else if (j.status === 'arrived') {
+    body = `<div class="meta">${esc(A.short(p.name))}</div><div class="big">Has arrived</div><div class="meta">Detected at your pin.</div>`;
+  } else if (j.status === 'done') {
+    body = `<div class="big">Job done</div><b>How did ${esc(p.name.split(' ')[0])} do?</b><div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-a="star" data-v="${n}" class="${n <= s.stars ? 'on' : ''}" aria-label="${n} stars">${n}&#9733;</button>`).join('')}</div>
+      <label class="f" for="c-rev">Review (optional)</label><textarea id="c-rev" maxlength="300" placeholder="What went well?">${esc(s.review)}</textarea><button class="cta" data-a="rate" ${s.stars ? '' : 'disabled'}>Submit rating</button>`;
+  } else if (j.status === 'rated') {
+    body = `<div class="big">Thank you</div><div class="meta">You rated this job ${j.rating} out of 5. The trip trail has been deleted.</div>`;
+  } else if (j.status === 'unmatched') {
+    body = `<div class="big">No one free yet</div><div class="meta">We'll notify you when a ${esc(sv.noun)} comes online.</div><button class="cta danger" data-a="cancel">Cancel request</button>`;
+  } else body = `<div class="big">Cancelled</div>`;
+  const live = ['onway', 'arrived'].includes(j.status);
+  return `${mapBox(200, { vb: view(pts, 1.4, 1.2), marks, lines, circles: j.status === 'offered' ? [{ ...j.loc, r: 0.6, color: '#f26b21' }] : [], cap: live ? 'Live position · updates every few seconds' : '', label: 'Job map' })}
+    <div class="prog">${[1, 2, 3, 4].map((i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div>${body}
+    ${p && live ? `<div class="pc"><div class="top"><div class="av" style="background:${CAT_COLOR[sv.cat]}">${esc(initials(p.name))}</div><div><b>${esc(A.short(p.name))}</b><span class="ver">Verified</span><div class="meta">&#9733; ${p.rating.toFixed(1)} &middot; ${esc(priceLabel(p.fee, sv.price))}</div></div></div>
+      <div class="two"><button class="cta alt" data-a="call">Call</button>${j.status === 'onway' ? '<button class="cta danger" data-a="cancel">Cancel</button>' : ''}</div>
+      <button class="cta line" data-a="share">${j.shareToken ? 'Trip shared &middot; show link' : 'Share my trip with family'}</button></div>` : ''}
+    <p class="meta" style="margin-top:12px">#${j.id} &middot; ${esc(j.trade)} &middot; ${esc(j.area)}${j.landmark ? ' &middot; ' + esc(j.landmark) : ''}${j.note ? ' &middot; &ldquo;' + esc(j.note) + '&rdquo;' : ''}</p>`;
+}
+cust.host.addEventListener('click', (e) => {
+  const m = e.target.closest('[data-map="pin"]');
+  if (m && !e.target.closest('[data-a]')) {
+    const ll = mapPoint(e, m), s = cust.s;
+    s.note = cust.host.querySelector('#c-note')?.value ?? s.note; s.landmark = cust.host.querySelector('#c-lm')?.value ?? s.landmark;
+    if (s.gps) cust.toast({ title: 'Pin moved by hand', body: 'Live GPS is paused until you turn it back on in Account.' });
+    A.updateLocation(CUST, ll.lat, ll.lng);
+    return cust.set({ pin: ll, gps: false });
+  }
+  const b = e.target.closest('[data-a]');
+  if (b && !b.disabled) { e.preventDefault(); cust.act(b.dataset.a, b.dataset.v, b); }
+});
+cust.host.addEventListener('input', (e) => {
+  const s = cust.s;
+  if (e.target.id === 'c-code') { s.code = e.target.value.trim(); const btn = cust.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
+  if (e.target.id === 'c-rev') s.review = e.target.value;
+});
+cust.host.addEventListener('change', (e) => {
+  const s = cust.s;
+  if (e.target.id === 'c-consent') { s.consent = e.target.checked; const btn = cust.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
+  if (e.target.id === 'r-trade') { const v = (id) => cust.host.querySelector('#' + id)?.value ?? ''; cust.set({ reg: { name: v('r-name'), trade: v('r-trade'), id: v('r-id'), lic: v('r-lic'), fee: v('r-fee') } }); }
+  if (e.target.id === 'c-photo' && e.target.files[0]) {
+    s.note = cust.host.querySelector('#c-note').value; s.landmark = cust.host.querySelector('#c-lm').value;
+    const img = new Image(), url = URL.createObjectURL(e.target.files[0]);
+    img.onload = () => { // shrink like the app does before sending
+      const k = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); cust.set({ photo: c.toDataURL('image/jpeg', 0.6) });
+    };
+    img.src = url;
+  }
+});
+
+/* ---------------- provider app (Kabo) ---------------- */
+const prov = {
+  host: document.getElementById('prov'),
+  reset() { this.s = { tab: 'work', toast: null, modal: null }; phones[A.findProvider(KABO).phone] = this; this.render(); },
+  set(p) { Object.assign(this.s, p); this.render(); },
+  toast(m) { clearTimeout(this.tt); this.s.toast = m; this.render(); this.tt = setTimeout(() => { this.s.toast = null; this.render(); }, 4500); },
+  sync() { this.render(); },
+  render() {
+    const keep = this.host.querySelector('.ab')?.scrollTop || 0;
+    const s = this.s, p = A.findProvider(KABO);
+    if (!p) { this.host.innerHTML = '<div class="ab"><p class="meta" style="margin-top:40px">Reset the demo to bring Kabo back.</p></div>'; return; }
+    const jobs = A.jobsForProvider(KABO);
+    const trip = jobs.find((j) => j.providerId === KABO && ['onway', 'arrived'].includes(j.status));
+    const offer = jobs.find((j) => j.status === 'offered' && j.offeredTo === KABO);
+    const doneJob = jobs.slice().reverse().find((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status) && j.customerRating == null);
+    const sv = svcOf(p.trade);
+    let main = '';
+    if (s.tab === 'work' && trip) {
+      const dest = trip.loc, me = { lat: p.lat, lng: p.lng };
+      main = `${mapBox(230, { vb: view([me, dest], 1.25, 1.2), marks: [{ kind: 'pin', ...dest }, { kind: 'me', ...me }], lines: [{ pts: [[me.lat, me.lng], [dest.lat, dest.lng]], color: '#0f1b2a', w: 2, dash: true }], cap: "Customer's exact pin, shared after you accepted", label: 'Trip map' })}
+        <div class="banner">&#9679; Sharing live location with ${esc((trip.customerName || 'the customer').split(' ')[0])} for this trip</div>
+        <div class="meta" style="margin-top:10px">${esc(trip.trade)} &middot; #${trip.id} &middot; simulated GPS, 30&times; speed</div>
+        <div class="big">${trip.status === 'arrived' ? 'You have arrived' : `${trip.etaMin} min &middot; ${trip.distKm.toFixed(1)} km`}</div>
+        <div class="meta">${esc(trip.area)}${trip.landmark ? ' &middot; ' + esc(trip.landmark) : ''}</div>
+        ${trip.note ? `<div class="quote">&ldquo;${esc(trip.note)}&rdquo;</div>` : ''}${trip.photo ? `<img class="jobphoto" src="${trip.photo}" alt="Photo of the problem">` : ''}
+        <div class="two"><button class="cta line" data-a="nav">Navigate</button><button class="cta line" data-a="call">Call</button></div>
+        ${trip.status === 'onway' ? '<button class="cta alt" data-a="arrived">I\'ve arrived</button>' : '<button class="cta green" data-a="done">Job done</button>'}
+        <p class="meta">Arrival is also detected automatically within 80 m of the pin.</p>`;
+    } else if (s.tab === 'work') {
+      main = `<div class="pc" style="display:flex;align-items:center;gap:10px"><div class="av" style="background:${CAT_COLOR[sv.cat]}">${esc(initials(p.name))}</div><div style="flex:1"><b>${esc(p.name)}</b><br><span class="pill ${p.online ? 'ok' : ''}">${p.online ? 'Online' : 'Offline'}</span></div><button class="sw ${p.online ? 'on' : ''}" data-a="online" aria-label="Online" aria-pressed="${p.online}"></button></div>
+        ${mapBox(190, { vb: view([p], 1.45, 3), marks: p.online ? [{ kind: 'me', lat: p.lat, lng: p.lng }] : [], cap: p.online ? 'Waiting for nearby jobs' : 'Location sharing is off', label: 'Your position' })}
+        ${doneJob ? `<div class="card">Job #${doneJob.id} is done. Live location sharing has stopped.<br><b>How was ${esc((doneJob.customerName || 'the customer').split(' ')[0])}?</b><div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-a="ratec" data-v="${doneJob.id}:${n}" aria-label="${n} stars">${n}&#9733;</button>`).join('')}</div><div class="meta" style="margin-top:6px">Only the FixIt team sees this. Three low ratings lead to a review.</div></div>` : ''}
+        <div class="stats"><div><b>${p.rating.toFixed(1)}&#9733;</b>${p.ratingCount} ratings</div><div><b>P${p.fee}</b>call-out</div><div><b>${jobs.filter((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status)).length}</b>jobs today</div></div>
+        <p class="meta">While you're online, FixIt sees your location so it can send you the nearest jobs. Customers see only a rough area until you accept. Going offline stops sharing.</p>`;
+    } else if (s.tab === 'jobs') {
+      const mine = jobs.filter((j) => j.providerId === KABO).reverse();
+      main = `<h3>My jobs</h3>${mine.length ? mine.map((j) => `<div class="jc"><b>${esc(j.trade)}</b> <span class="st s-${j.status}">${esc(A.label(j.status))}</span><br><span class="meta">#${j.id} &middot; ${esc(j.area)} &middot; ${esc((j.customerName || 'Customer').split(' ')[0])}${j.rating ? ' &middot; you got ' + j.rating + '&#9733;' : ''}</span></div>`).join('') : '<div class="card">No jobs yet. Stay online to get nearby requests.</div>'}`;
+    } else {
+      main = `<h3>Your profile</h3><div class="chips">${(p.checks || []).map((c) => `<span>&#10003; ${esc(c)}</span>`).join('')}</div>
+        <div class="row"><span>Service</span><b>${esc(p.trade)}</b></div><div class="row"><span>Mobile</span><b>+267 72 000 002</b></div><div class="row"><span>Price</span><b>${esc(priceLabel(p.fee, sv.price))}</b></div>
+        <div class="row"><span>Experience</span><b>${p.years} years</b></div><div class="row"><span>Languages</span><b>${esc((p.languages || []).join(', '))}</b></div>
+        <h4>About</h4><div style="font-size:14px">${esc(p.bio)}</div>`;
+    }
+    const left = offer ? Math.max(0, (offer.offerExpires - Date.now()) / 1000) : 0;
+    this.host.innerHTML = `<div class="notch"><span>${clock()}</span><span>${p.online || trip ? '<span class="gps">&#9679; GPS</span> ' : ''}4G</span></div>
+      ${s.toast ? `<div class="toast" role="status"><b>${esc(s.toast.title)}</b><br>${esc(s.toast.body)}</div>` : ''}
+      <div class="ab">${main}</div>
+      ${offer && !trip ? `<div class="offer" role="alertdialog" aria-label="New request"><div style="display:flex;justify-content:space-between"><span class="pill or">New request</span><b>${Math.ceil(left)}s to answer</b></div>
+        <div class="big" style="margin-top:6px">${esc(offer.trade)} &middot; ${offer.distKm.toFixed(1)} km</div><div class="meta">${esc(offer.area)} &middot; ${esc(offer.urgency)} &middot; about ${offer.etaMin} min drive</div>
+        ${offer.note ? `<div class="quote">&ldquo;${esc(offer.note)}&rdquo;</div>` : ''}<div class="timer"><i style="width:${(left / engine.OFFER_SECONDS * 100).toFixed(0)}%"></i></div>
+        <div class="meta">Exact address shown after you accept.</div>
+        <div class="two"><button class="cta line" data-a="decline" data-v="${offer.id}">Decline</button><button class="cta green" data-a="accept" data-v="${offer.id}">Accept</button></div></div>` : ''}
+      <div class="nav3">${[['work', 'Work'], ['jobs', 'Jobs'], ['profile', 'Profile']].map(([n, l]) => `<button data-a="tab" data-v="${n}" class="${s.tab === n ? 'on' : ''}">${navSvg(n)}${l}</button>`).join('')}</div>
+      ${s.modal ? `<div class="modal"><div class="sheet"><h3 style="margin:0 0 6px">${s.modal === 'nav' ? 'Navigate' : 'Call the customer'}</h3><p class="meta">${s.modal === 'nav' ? 'In the live app this opens Google Maps with turn-by-turn directions to the pin. Here, GPS is simulated and Kabo drives automatically.' : 'In the live app this connects you on a masked number. Not part of this demo.'}</p><button class="cta line" data-a="close">Close</button></div></div>` : ''}`;
+    const ab = this.host.querySelector('.ab'); if (ab) ab.scrollTop = this.jump ? 0 : keep;
+    this.jump = false;
+  },
+  act(a, v) {
+    const p = A.findProvider(KABO);
+    switch (a) {
+      case 'tab': this.jump = true; return this.set({ tab: v });
+      case 'online': return A.setOnline(KABO, !p.online);
+      case 'accept': A.accept(v, KABO); this.jump = true; return this.set({ tab: 'work' });
+      case 'decline': return A.decline(v, KABO);
+      case 'arrived': { const j = A.jobsForProvider(KABO).find((x) => x.providerId === KABO && x.status === 'onway'); return j && A.arrive(j.id, KABO, false); }
+      case 'done': { const j = A.jobsForProvider(KABO).find((x) => x.providerId === KABO && ['onway', 'arrived'].includes(x.status)); return j && A.markDone(j.id, KABO); }
+      case 'ratec': { const [id, n] = v.split(':'); A.rateCustomer(id, KABO, Number(n)); return this.toast({ title: 'Thanks', body: `You rated the customer ${n} out of 5.` }); }
+      case 'nav': case 'call': return this.set({ modal: a });
       case 'close': return this.set({ modal: null });
     }
   }
 };
-app.host.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-a]');
-  if (b && !b.disabled) { e.preventDefault(); app.act(b.dataset.a, b.dataset.v); }
-});
-app.host.addEventListener('input', (e) => {
-  const s = app.s;
-  if (e.target.id === 'a-code') { s.code = e.target.value.trim(); const btn = app.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
-  if (e.target.id === 'a-note') s.note = e.target.value;
-});
-app.host.addEventListener('change', (e) => {
-  const s = app.s;
-  if (e.target.id === 'a-consent') { s.consent = e.target.checked; const btn = app.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
-  if (e.target.id === 'a-area') s.area = e.target.value;
-  if (e.target.id === 'a-photo' && e.target.files[0]) { s.note = app.host.querySelector('#a-note').value; app.set({ photo: URL.createObjectURL(e.target.files[0]) }); }
-});
+prov.host.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { e.preventDefault(); prov.act(b.dataset.a, b.dataset.v); } });
 
-/* ---------------- backend panel ---------------- */
-function renderBackend() {
-  const st = engine.state, A = engine.api;
-  const jobs = st.jobs.slice().reverse();
-  const k = [
-    [st.jobs.length, 'jobs'],
-    [st.jobs.filter((j) => j.channel === 'USSD').length, 'booked by USSD'],
-    [st.jobs.filter((j) => j.channel === 'App').length, 'booked in the app'],
-    [events.filter((e) => e.type === 'sms-out').length, 'SMS sent'],
-    [st.providers.filter((p) => !p.verified).length, 'providers awaiting checks']
-  ];
+/* ---------------- operations ---------------- */
+const opsEl = document.getElementById('opsmap');
+function renderOps() {
+  const st = engine.state, jobs = st.jobs.slice().reverse();
+  const busy = (p) => st.jobs.some((j) => j.providerId === p.id && ['onway', 'arrived'].includes(j.status));
+  const offered = (p) => st.jobs.some((j) => j.status === 'offered' && j.offeredTo === p.id);
+  const color = (p) => !p.verified ? '#9aa5b1' : busy(p) ? '#174ea6' : offered(p) ? '#f26b21' : p.online ? '#1f8a4c' : '#9aa5b1';
+  const live = st.jobs.filter((j) => ['offered', 'onway', 'arrived'].includes(j.status));
+  const r = opsEl.getBoundingClientRect(), aspect = r.width && r.height ? r.width / r.height : 1.4;
+  const vb = view([{ lat: -24.565, lng: 25.86 }, { lat: -24.705, lng: 25.99 }], aspect, 4);
+  opsEl.innerHTML = mapSvg(vb, {
+    label: 'Operations map of Gaborone',
+    lines: live.filter((j) => j.trail && j.trail.length > 1).map((j) => ({ pts: j.trail, color: '#174ea6', w: 4 })),
+    marks: [...live.map((j) => ({ kind: 'pin', ...j.loc })), ...st.providers.filter((p) => p.online || busy(p) || p.id === KABO).map((p) => ({ kind: 'prov', lat: p.lat, lng: p.lng, label: initials(p.name), color: color(p), name: busy(p) || offered(p) || p.id === KABO ? A.short(p.name) : '' }))]
+  });
+  const k = [[st.providers.filter((p) => p.verified && p.online).length, 'providers online'], [live.length, 'live jobs'], [st.jobs.filter((j) => j.status === 'onway').length, 'on the way'], [st.jobs.filter((j) => j.status === 'rated').length, 'completed'], [st.providers.filter((p) => !p.verified).length, 'awaiting checks']];
   document.getElementById('kpis').innerHTML = k.map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
-  const TAG = { 'ussd-in': 'USSD in', 'ussd-out': 'USSD out', 'sms-in': 'SMS in', 'sms-out': 'SMS out', job: 'Engine' };
-  document.getElementById('log').innerHTML = events.length ? events.slice(0, 80).map((e) => `<li><span class="tag t-${e.type}">${TAG[e.type]}</span><span class="to">${esc(e.from ? 'from ' + A.local(e.from) : e.to ? 'to ' + A.local(e.to) : '')}</span><span class="tx">${esc(e.message)}</span></li>`).join('') : '<li><span></span><span class="empty">Nothing yet. Dial *123# on the customer phone.</span></li>';
-  document.getElementById('jobs').innerHTML = jobs.length ? `<table class="stack"><thead><tr><th>Job</th><th>Via</th><th>Request</th><th>Customer</th><th>Provider</th><th>Status</th><th></th></tr></thead><tbody>${jobs.map((j) => {
-    const p = A.findProvider(j.providerId || j.offeredTo);
-    return `<tr><td>#${j.id}</td><td>${esc(j.channel)}</td><td>${esc(j.trade)}, ${esc(j.area)}, ${esc(j.urgency)}</td><td>${esc(mask(j.customerPhone))}</td><td>${p ? esc(A.short(p.name)) : ''}</td><td><span class="st s-${j.status}">${esc(A.label(j.status))}</span></td><td>${j.status === 'offered' ? `<button data-to="${j.id}">No answer</button>` : ''}</td></tr>`;
-  }).join('')}</tbody></table>` : '<p class="empty">No jobs yet.</p>';
-  document.getElementById('provs').innerHTML = `<table class="stack"><thead><tr><th>Name</th><th>Trade</th><th>Areas</th><th>Rating</th><th>ID</th><th>Status</th></tr></thead><tbody>${st.providers.slice().reverse().map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.trade)}</td><td>${esc(p.areas.join(', '))}</td><td>${p.ratingCount ? p.rating.toFixed(1) + ' (' + p.ratingCount + ')' : 'new'}</td><td>${esc(p.idMasked)}</td><td>${p.verified ? (p.available ? 'Verified, online' : 'Verified, offline') : `<button data-ver="${esc(p.id)}">Verify</button>`}</td></tr>`).join('')}</tbody></table>`;
-  const sel = document.getElementById('asp'), cur = sel.value;
-  sel.innerHTML = st.providers.filter((p) => p.verified).map((p) => `<option value="${esc(p.phone)}">${esc(A.short(p.name))} (${esc(p.trade)})</option>`).join('');
-  if (cur) sel.value = cur;
-  const offered = st.jobs.filter((j) => j.status === 'offered').pop();
-  if (offered) {
-    const pp = A.findProvider(offered.offeredTo), key = offered.id + pp.id;
-    document.getElementById('ast').placeholder = 'YES ' + offered.id;
-    if (key !== lastOffer) { lastOffer = key; sel.value = pp.phone; }
-  }
+  document.getElementById('jobs').innerHTML = jobs.length ? `<div class="scroll"><table class="stack"><thead><tr><th>Job</th><th>Service</th><th>Provider</th><th>Status</th><th>Act as provider</th></tr></thead><tbody>${jobs.map((j) => {
+    const p = A.findProvider(j.providerId || j.offeredTo), other = p && p.id !== KABO;
+    const btns = j.status === 'offered' ? `${other ? `<button data-o="accept" data-j="${j.id}">Accept as ${esc(p.name.split(' ')[0])}</button>` : ''}<button class="ghost" data-o="skip" data-j="${j.id}">No answer</button>`
+      : j.status === 'arrived' && other ? `<button data-o="done" data-j="${j.id}">Job done</button>` : '';
+    return `<tr><td>#${j.id}</td><td>${esc(j.trade)}, ${esc(j.area)}</td><td>${p ? esc(A.short(p.name)) : ''}</td><td><span class="st s-${j.status}">${esc(A.label(j.status))}</span>${j.status === 'onway' ? ` ${j.etaMin} min` : ''}</td><td>${btns}</td></tr>`;
+  }).join('')}</tbody></table></div>` : '<p class="empty">No jobs yet. Book one in the customer app.</p>';
+  const pend = st.providers.filter((p) => !p.verified);
+  document.getElementById('pending').innerHTML = pend.length ? `<table class="stack"><thead><tr><th>Name</th><th>Service</th><th>ID</th><th>Licence</th><th></th></tr></thead><tbody>${pend.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.trade)}</td><td>${esc(p.idMasked)}</td><td>${esc(p.licenceNo || 'not needed')}</td><td><button data-ver="${esc(p.id)}">Verify in person</button></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Nobody waiting. Apply from the customer app: Account, Offer your services.</p>';
+  const rp = st.providers.filter((p) => p.underReview), rc = Object.values(st.users).filter((u) => u.underReview);
+  document.getElementById('reviews').innerHTML = rp.length || rc.length ? [...rp.map((p) => `<div class="kpi" style="margin-bottom:6px">Provider ${esc(p.name)}: ${p.lowRatings} ratings of 2 or below</div>`), ...rc.map((u) => `<div class="kpi" style="margin-bottom:6px">Customer ${esc(u.name || 'unknown')}: ${u.lowRatings} ratings of 2 or below</div>`)].join('') : '<p class="empty">No one. Three ratings of 2 or below, either way, put a person here.</p>';
+  const TAG = { push: 'Push', engine: 'Engine', review: 'Review' };
+  document.getElementById('log').innerHTML = events.length ? events.slice(0, 80).map((e) => `<li><span class="tag t-${e.type}">${TAG[e.type] || e.type}</span><span>${esc(e.message)}</span></li>`).join('') : '<li><span></span><span class="empty">Nothing yet. Log in on the customer app.</span></li>';
 }
-document.getElementById('jobs').addEventListener('click', (e) => { const b = e.target.closest('[data-to]'); if (b) engine.api.timeout(b.dataset.to); });
-document.getElementById('provs').addEventListener('click', (e) => { const b = e.target.closest('[data-ver]'); if (b) engine.api.verifyProvider(b.dataset.ver); });
-document.getElementById('as').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const t = document.getElementById('ast');
-  const text = t.value.trim() || t.placeholder;
-  engine.handleSms({ from: document.getElementById('asp').value, text });
-  t.value = '';
+document.querySelector('.ops').addEventListener('click', (e) => {
+  const v = e.target.closest('[data-ver]'); if (v) return A.verifyProvider(v.dataset.ver);
+  const o = e.target.closest('[data-o]'); if (!o) return;
+  const j = A.findJob(o.dataset.j);
+  if (o.dataset.o === 'accept') A.accept(j.id, j.offeredTo);
+  if (o.dataset.o === 'skip') { j.offerExpires = Date.now(); A.expireOffers(); }
+  if (o.dataset.o === 'done') A.markDone(j.id, j.providerId);
 });
+new ResizeObserver(() => renderOps()).observe(opsEl);
 
 /* ---------------- tabs ---------------- */
 const tabs = [...document.querySelectorAll('.tabs button')];
-function show(v) {
-  tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v)));
-  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.p === v));
-  dots();
-}
+let seen = 0;
+function show(v) { tabs.forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === v))); document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.dataset.p === v)); dots(); }
 tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
 function dots() {
-  const unread = (ph) => (inbox[ph] || []).some((m) => !m.read);
   const on = tabs.find((b) => b.getAttribute('aria-selected') === 'true')?.dataset.v;
-  const want = { cust: unread('+26771000001'), prov: unread('+26772000002'), app: false };
+  const want = { cust: !!cust.s.toast, prov: !!prov.s.toast || engine.state.jobs.some((j) => j.status === 'offered' && j.offeredTo === KABO) };
   tabs.forEach((b) => { const d = b.querySelector('.dot'); if (d) d.hidden = !(want[b.dataset.v] && b.dataset.v !== on); });
 }
 
 /* ---------------- boot ---------------- */
-let p1, p2;
 function boot() {
-  events = []; inbox = {}; devices = {};
-  engine = FixItCore.createEngine({
-    log: (e) => events.unshift(Object.assign({ at: Date.now() }, e)),
-    sendSms: deliver,
-    onChange: refresh
-  });
-  p1 = new Phone(document.getElementById('ph1'), '+26771000001', 'Mascom', 'cust', false);
-  p2 = new Phone(document.getElementById('ph2'), '+26772000002', 'Orange', 'prov', true);
-  app.reset();
-  renderBackend(); dots();
+  events = []; phones = {};
+  engine = C.createEngine({ log: (e) => events.unshift(Object.assign({ at: Date.now() }, e)), push: onPush, onChange: refresh });
+  A = engine.api;
+  cust.reset(); prov.reset(); renderOps(); dots();
 }
 document.getElementById('reset').addEventListener('click', boot);
 if (innerWidth > 700) document.getElementById('tour').open = true;
-setInterval(() => { [p1, p2].forEach((p) => p && (p.mode === 'home' || p.mode === 'end') && p.draw()); }, 30000);
 boot();
+setInterval(drive, TICK);
+setInterval(() => { // countdowns, clock, and the customer's GPS every 8 s
+  if (cust.s.screen === 'job' && !cust.s.modal) { const j = A.findJob(cust.s.job); if (j && j.status === 'offered') cust.render(); }
+  if (engine.state.jobs.some((j) => j.status === 'offered' && j.offeredTo === KABO)) prov.render();
+}, 1000);
+setInterval(() => { if (cust.s.gps && cust.s.pin) A.updateLocation(CUST, cust.s.pin.lat, cust.s.pin.lng); }, 8000);
 }
 </script>
 </body>

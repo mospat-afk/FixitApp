@@ -2,7 +2,15 @@
 
 Trusted home services, tracked to your door. One Flutter app for Android, iPhone and the web, in two modes (customer and provider), on one Node.js backend.
 
+Built to the brief *FixIt Connect: blueprint for a location-based service app* (13 Dec 2026): a smartphone-only service that sends each job to the nearest available verified provider using live phone location, then lets the customer watch the provider travel to their door. There is no USSD or SMS channel; the only SMS is the one-time login code.
+
 ![Customer home, provider profile, provider's incoming request, live tracking](docs/screenshots/app-flow.png)
+
+![Request with a problem photo, provider's trip screen with the photo, the Share my trip page a family member opens, provider rating the customer](docs/screenshots/brief-features.png)
+
+The prototype: customer app, provider app and operations map side by side, on simulated GPS.
+
+![Prototype with Kabo driving to the customer's pin](docs/screenshots/prototype.png)
 
 ## Go live
 
@@ -19,14 +27,18 @@ Once the backend is deployed, set the repository variable `API_BASE` (Settings â
 
 ## Verified
 
-- Backend: `backend/smoke-test.mjs` runs login, matching, profile, booking, privacy of the pin before acceptance, accept, GPS arrival, done, rating and data export. It runs in CI on every push.
-- Flutter app: `flutter analyze` (no errors or warnings) and `flutter test` pass on Flutter 3.50. The web build was driven in a browser as two people at once, customer and Kabo the plumber: log in, book, the offer arriving live on Kabo's screen, accept, live "on the way" tracking, arrival, job done, 5-star rating.
+- Engine rules (`backend/core.test.js`): nearest provider first and hand-over after 30 s, arrival within 80 m, trail deleted after rating, share links only while a job is active, three ratings of 2 or below trigger a review both ways.
+- API (`backend/smoke-test.mjs`): login, matching, profile, booking with a photo, privacy of the pin and photo before acceptance, accept, share my trip (no phone numbers, link expires when the job ends), GPS arrival, done, ratings both ways, licence required for regulated trades, data export.
+- Flutter app: `flutter analyze` (no errors or warnings) and `flutter test` pass on Flutter 3.50. The web build was driven in a browser as two people at once, customer and Kabo the plumber: log in, book with a photo, the offer arriving live on Kabo's screen, accept, Kabo sees the photo, live "on the way" tracking, share my trip opened as a family member, arrival, job done, ratings both ways.
+- Prototype: every flow in the brief clicked through in a browser with no errors, including refusing location and the hand-over to the next nearest provider.
+
+CI runs the engine rules, the API test, `flutter analyze`, `flutter test`, the APK and web builds, and a check that the prototype was built from the current engine, on every push. The two browser runs were done by hand before release.
 
 | Folder | What it is |
 | --- | --- |
 | `app/` | The Flutter app: customer mode and provider mode |
 | `backend/` | The server the app talks to: login, matching by distance, live updates, privacy rules. Also serves the web build of the app |
-| `prototype/` | A single-page interactive prototype: basic phones on USSD and SMS plus a smartphone app, on the same engine |
+| `prototype/` | The clickable prototype from the brief: customer app, provider app and operations map side by side on simulated GPS. `app.html` is the source; `node prototype/build.js` inlines `backend/core.js` into `index.html`, so it runs the server's exact rules |
 | `Dockerfile`, `render.yaml` | One-container deployment of the web app and backend |
 | `.github/workflows/` | CI (tests, APK, web build) and the GitHub Pages demo |
 
@@ -36,19 +48,23 @@ Once the backend is deployed, set the repository variable `API_BASE` (Settings â
 - Log in with a one-time code; accept the terms.
 - Choose live GPS or set a pin by hand. The app works fully without GPS.
 - Home map of providers online nearby, shown only to within about 500 m. 18 services in four groups.
-- Request a service: landmark, urgency, description.
+- Request a service: landmark, urgency, description and an optional photo (camera or gallery), which the provider sees only after accepting.
 - Results sorted by nearest, top rated or lowest price, each with its latest review.
 - Provider profile before booking: checks (ID, phone, licence, met in person), rating breakdown, written reviews, experience, languages, price, availability and distance.
 - Live job screen: 30-second countdown while the provider decides, automatic hand-over to the next nearest, then the provider moving on the map with ETA and distance, arrival detected by GPS, call, cancel.
+- Share my trip: a link for a family member showing who is coming and where they are (destination only to about 500 m), valid until the job ends.
 - Rate 1 to 5 stars with a written review, which appears on the provider's profile.
 - Jobs history; account with GPS switch, download my data, delete my account; "Offer your services" to apply as a provider.
 
 **Provider mode**
-- Apply with name, service, Omang number, price and bio; wait for in-person verification.
+- Apply with name, service, Omang number, trade licence number (required for electricians, plumbers and pest control), price and bio; wait for in-person verification.
 - Online switch. Location is shared only while online with the app open.
 - Incoming request card: service, area, distance, drive time and note, but not the exact address, with a 30-second countdown; Accept or Decline.
 - Trip screen after accepting: the customer's exact pin and landmark, Navigate (opens Google Maps), Call, "I've arrived" (also detected automatically within 80 m), Job done. Location keeps updating with the screen off, through a foreground service with a visible notification.
+- Rate the customer after the job. Three ratings of 2 or below, either way, put the person on the operations team's review list (`/admin/reviews`).
 - Profile editing (about, price, years, languages), jobs history, download or delete data.
+
+**Live location**, as the brief sets out: customers send their position every 8 s while the app is open (or set a pin by hand); online providers every 15 s; providers on a trip every 4 s through a foreground service started by Accept. Offline providers send nothing and the server ignores stray updates. Trip trails are deleted when the job is rated or cancelled.
 
 **Live updates** come over one Server-Sent Events connection while the app is open; in-app notifications show as banners.
 

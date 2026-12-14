@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
@@ -198,6 +202,27 @@ class _RequestScreenState extends State<RequestScreen> {
   final _landmark = TextEditingController();
   final _note = TextEditingController();
   String _urgency = 'Now';
+  Uint8List? _photoBytes;
+  String? _photo; // data URL sent with the request
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final f = await ImagePicker().pickImage(source: source, maxWidth: 1024, maxHeight: 1024, imageQuality: 60);
+      if (f == null) return;
+      final bytes = await f.readAsBytes();
+      if (bytes.length > 650000) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('That photo is too large. Try another one.')));
+        return;
+      }
+      final mime = (f.mimeType ?? '').contains('png') ? 'image/png' : 'image/jpeg';
+      setState(() {
+        _photoBytes = bytes;
+        _photo = 'data:$mime;base64,${base64Encode(bytes)}';
+      });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the camera or gallery.')));
+    }
+  }
 
   static const _hints = {
     'Home repairs': 'e.g. Geyser leaking in the bathroom',
@@ -252,11 +277,24 @@ class _RequestScreenState extends State<RequestScreen> {
           maxLines: 5,
           decoration: InputDecoration(labelText: beauty ? 'What would you like?' : 'Describe the job', hintText: _hints[sv.category]),
         ),
-        const Muted('Your exact pin and landmark go only to the provider who accepts.', size: 13),
+        const SizedBox(height: 4),
+        Row(children: [
+          if (_photoBytes != null) ...[
+            ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(_photoBytes!, width: 64, height: 64, fit: BoxFit.cover)),
+            const SizedBox(width: 10),
+            TextButton(onPressed: () => setState(() => _photoBytes = _photo = null), child: const Text('Remove photo')),
+          ] else ...[
+            Expanded(child: OutlinedButton.icon(onPressed: () => _pickPhoto(ImageSource.camera), icon: const Icon(Icons.photo_camera_outlined), label: const Text('Take photo'))),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(onPressed: () => _pickPhoto(ImageSource.gallery), icon: const Icon(Icons.photo_outlined), label: const Text('Gallery'))),
+          ],
+        ]),
+        const SizedBox(height: 8),
+        const Muted('Your exact pin, landmark and photo go only to the provider who accepts.', size: 13),
         const SizedBox(height: 16),
         FilledButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ResultsScreen(service: sv, landmark: _landmark.text.trim(), urgency: _urgency, note: _note.text.trim()),
+            builder: (_) => ResultsScreen(service: sv, landmark: _landmark.text.trim(), urgency: _urgency, note: _note.text.trim(), photo: _photo),
           )),
           child: Text('Find nearest ${sv.plural}'),
         ),
@@ -268,9 +306,10 @@ class _RequestScreenState extends State<RequestScreen> {
 // ---------------------------------------------------------------- results
 
 class ResultsScreen extends StatefulWidget {
-  const ResultsScreen({super.key, required this.service, required this.landmark, required this.urgency, required this.note});
+  const ResultsScreen({super.key, required this.service, required this.landmark, required this.urgency, required this.note, this.photo});
   final Service service;
   final String landmark, urgency, note;
+  final String? photo;
   @override
   State<ResultsScreen> createState() => _ResultsScreenState();
 }
@@ -299,7 +338,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
     final s = context.read<AppState>();
     Job? job;
     await attempt(context, () async {
-      job = await s.book(trade: widget.service.name, providerId: providerId, landmark: widget.landmark, urgency: widget.urgency, note: widget.note);
+      job = await s.book(trade: widget.service.name, providerId: providerId, landmark: widget.landmark, urgency: widget.urgency, note: widget.note, photo: widget.photo);
     });
     if (!mounted) return;
     setState(() => _booking = false);

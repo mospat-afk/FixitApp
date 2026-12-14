@@ -52,6 +52,8 @@ void _ios() {
 
   key('NSLocationWhenInUseUsageDescription',
       '<string>FixIt uses your location while the app is open to show providers near you and, during a job, to share live position between you and the other person.</string>');
+  key('NSCameraUsageDescription', '<string>Take a photo of the problem so the provider knows what to bring.</string>');
+  key('NSPhotoLibraryUsageDescription', '<string>Choose a photo of the problem so the provider knows what to bring.</string>');
   key('UIBackgroundModes', '<array>\n\t\t<string>location</string>\n\t</array>');
   key('LSApplicationQueriesSchemes', '<array>\n\t\t<string>tel</string>\n\t\t<string>https</string>\n\t</array>');
   // Development only: allows http to a backend on your local network.

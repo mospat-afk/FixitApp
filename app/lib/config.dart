@@ -17,11 +17,15 @@ class AppConfig {
   /// use a tile provider (MapTiler, Stadia, Mapbox, Thunderforest) with a key before launch.
   static const tileUrl = String.fromEnvironment('TILE_URL', defaultValue: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png');
 
+  /// Regulated trades: a licence number is required at sign-up and checked in person (same list as the server).
+  static const licensedTrades = ['Electrician', 'Plumber', 'Pest control'];
+
   static const userAgentPackage = 'bw.fixit.connect';
 
   /// Gaborone CBD: where the map starts before we know the user's location.
   static const defaultCenter = LatLng(-24.6545, 25.9086);
 
   /// How often a customer's phone sends its position while the app is open.
-  static const customerLocationEvery = Duration(seconds: 10);
+  /// The brief: every 5 to 10 s while the app is open (providers: 10 to 15 s online, 3 to 5 s on a trip).
+  static const customerLocationEvery = Duration(seconds: 8);
 }

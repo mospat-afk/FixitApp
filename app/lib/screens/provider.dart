@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
@@ -147,6 +148,7 @@ class _Home extends StatelessWidget {
       if (waitingRating != null) ...[
         const SizedBox(height: 12),
         Panel(child: Text('Job #${waitingRating!.id} is done. Live location sharing has stopped; waiting for ${waitingRating!.customerName ?? 'the customer'} to rate you.')),
+        if (waitingRating!.customerRating == null) ...[const SizedBox(height: 8), RateCustomer(job: waitingRating!)],
       ],
       const SizedBox(height: 12),
       Row(children: [
@@ -309,6 +311,7 @@ class _TripViewState extends State<TripView> {
       ),
       Muted([j.area, if ((j.track?.landmark ?? j.landmark ?? '').isNotEmpty) (j.track?.landmark ?? j.landmark)!].join(' · ')),
       if (j.note.isNotEmpty) ...[const SizedBox(height: 4), Text('“${j.note}”', style: const TextStyle(fontStyle: FontStyle.italic))],
+      if (j.hasPhoto) ...[const SizedBox(height: 10), JobPhoto(jobId: j.id)],
       const SizedBox(height: 14),
       Row(children: [
         if (dest != null)
@@ -325,6 +328,71 @@ class _TripViewState extends State<TripView> {
       const SizedBox(height: 8),
       const Muted('Arrival is also detected automatically within 80 m of the pin.', size: 12.5),
     ]);
+  }
+}
+
+/// The customer's problem photo, shown to the provider only after accepting.
+class JobPhoto extends StatefulWidget {
+  const JobPhoto({super.key, required this.jobId});
+  final int jobId;
+  @override
+  State<JobPhoto> createState() => _JobPhotoState();
+}
+
+class _JobPhotoState extends State<JobPhoto> {
+  late final Future<String?> _photo = context.read<AppState>().jobPhoto(widget.jobId);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<String?>(
+        future: _photo,
+        builder: (context, snap) {
+          final d = snap.data;
+          if (d == null) return const SizedBox.shrink();
+          final bytes = base64Decode(d.substring(d.indexOf(',') + 1));
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.memory(bytes, height: 180, width: double.infinity, fit: BoxFit.cover, semanticLabel: 'Photo of the problem'),
+          );
+        },
+      );
+}
+
+/// Ratings both ways: the provider rates the customer once, after the job is done.
+class RateCustomer extends StatefulWidget {
+  const RateCustomer({super.key, required this.job});
+  final Job job;
+  @override
+  State<RateCustomer> createState() => _RateCustomerState();
+}
+
+class _RateCustomerState extends State<RateCustomer> {
+  bool _busy = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final j = widget.job;
+    return Outlined(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('How was ${j.customerName ?? 'the customer'}?', style: const TextStyle(fontWeight: FontWeight.w800)),
+        const Muted('Only the FixIt team sees this. Three low ratings lead to a review.', size: 12.5),
+        Row(children: [
+          for (var n = 1; n <= 5; n++)
+            IconButton(
+              tooltip: '$n stars',
+              icon: const Icon(Icons.star_rounded, color: Color(0xFFE0A100), size: 30),
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      setState(() => _busy = true);
+                      final ok = await attempt(context, () => context.read<AppState>().rateCustomer(j.id, n));
+                      if (!context.mounted) return;
+                      setState(() => _busy = false);
+                      if (ok) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Thanks. You rated the customer $n out of 5.')));
+                    },
+            ),
+        ]),
+      ]),
+    );
   }
 }
 

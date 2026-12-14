@@ -28,13 +28,17 @@
  *   POST /api/jobs                { trade, lat, lng, landmark, urgency, note, providerId? }
  *   GET  /api/jobs                my jobs (customer or provider view)
  *   POST /api/jobs/:id/cancel | /rate { stars, text }
+ *   POST /api/jobs/:id/share      -> { url }   "Share my trip" link for family, valid until the job ends
+ *   GET  /api/jobs/:id/photo      -> { photo } the problem photo (customer; provider only after accepting)
  * Provider
  *   POST /api/provider/register   { name, trade, idNumber, fee, bio, lat, lng }
  *   PUT  /api/provider/profile    { bio, fee, years, languages }
  *   POST /api/provider/online     { online }
- *   POST /api/jobs/:id/accept | /decline | /arrived | /done
+ *   POST /api/jobs/:id/accept | /decline | /arrived | /done | /rate-customer { stars }
+ * Public (no login)
+ *   GET  /t/:token                the shared-trip page     GET /api/shared/:token   its live data
  * Admin (X-Admin-Token)
- *   GET  /admin/providers   POST /admin/providers/:id/verify   GET /admin/state
+ *   GET  /admin/providers   POST /admin/providers/:id/verify   GET /admin/reviews   GET /admin/state
  */
 'use strict';
 const http = require('http');
@@ -94,7 +98,8 @@ function jobView(j, phone) {
   const me = providerByPhone(phone);
   const base = {
     id: j.id, trade: j.trade, status: j.status, label: A.label(j.status), area: j.area, urgency: j.urgency, note: j.note,
-    distKm: j.distKm, etaMin: j.etaMin, offerExpires: j.offerExpires, rating: j.rating, createdAt: j.createdAt
+    distKm: j.distKm, etaMin: j.etaMin, offerExpires: j.offerExpires, rating: j.rating, createdAt: j.createdAt,
+    customerRating: j.customerRating == null ? null : j.customerRating
   };
   if (me) { // provider's view
     const accepted = j.providerId === me.id && ACTIVE.includes(j.status) && j.status !== 'offered';
@@ -102,6 +107,7 @@ function jobView(j, phone) {
       customerName: first(j.customerName),
       // Exact pin, landmark and number only after acceptance. Replace the number with masked calling before launch.
       loc: accepted ? j.loc : null, landmark: accepted ? j.landmark : null, customerPhone: accepted ? j.customerPhone : null,
+      hasPhoto: accepted && !!j.photo,
       track: A.track(j.id, me.id)
     });
   }
@@ -109,7 +115,7 @@ function jobView(j, phone) {
   const p = pid ? A.findProvider(pid) : null;
   const accepted = j.providerId && ['onway', 'arrived'].includes(j.status);
   return Object.assign(base, {
-    loc: j.loc, landmark: j.landmark,
+    loc: j.loc, landmark: j.landmark, hasPhoto: !!j.photo, shared: !!j.shareToken,
     provider: p ? { id: p.id, name: A.short(p.name), trade: p.trade, rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(p.trade).price, phone: accepted ? p.phone : null } : null,
     track: A.track(j.id, phone)
   });
@@ -139,6 +145,7 @@ function push(to, msg) {
   // Production: also send through Firebase Cloud Messaging so it reaches phones with the app closed.
 }
 
+const SHARE_PAGE = fs.readFileSync(path_.join(__dirname, 'share.html'), 'utf8');
 const engine = createEngine({ state, push, log: (e) => console.log(`[${e.type}] ${e.message}`), onChange: broadcast });
 setInterval(() => engine.api.expireOffers(), 2000);
 
@@ -168,7 +175,7 @@ function who(req, url) {
 function readBody(req) {
   return new Promise((resolve) => {
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 1e5) req.destroy(); });
+    req.on('data', (c) => { raw += c; if (raw.length > 1.2e6) req.destroy(); }); // room for one compressed problem photo
     req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve({}); } });
   });
 }
@@ -196,10 +203,22 @@ http.createServer(async (req, res) => {
       if (!providerByPhone(phone)) A.consent(phone, String(body.name || '').trim().slice(0, 60) || null, body.locationConsent === 'while-using' ? 'while-using' : 'manual');
       return send(res, 200, { token, me: meView(phone) });
     }
+    if ((m = path.match(/^\/t\/([\w-]{10,64})$/)) && req.method === 'GET') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      return res.end(SHARE_PAGE);
+    }
+    if ((m = path.match(/^\/api\/shared\/([\w-]{10,64})$/)) && req.method === 'GET') {
+      const t = A.sharedTrip(m[1]);
+      return t ? send(res, 200, t) : send(res, 404, { error: 'This link has expired.' });
+    }
     if (path.startsWith('/admin/')) {
       if (req.headers['x-admin-token'] !== ADMIN_TOKEN) return send(res, 403, { error: 'forbidden' });
       if (path === '/admin/providers') return send(res, 200, state.providers.map(({ id, name, phone, trade, verified, online, idMasked }) => ({ id, name, phone, trade, verified, online, idMasked })));
       if ((m = path.match(/^\/admin\/providers\/([\w-]+)\/verify$/))) return send(res, 200, { ok: A.verifyProvider(m[1]) });
+      if (path === '/admin/reviews') return send(res, 200, {
+        providers: state.providers.filter((p) => p.underReview).map(({ id, name, phone, trade, rating, lowRatings }) => ({ id, name, phone, trade, rating, lowRatings })),
+        customers: Object.values(state.users).filter((u) => u.underReview).map(({ phone, name, lowRatings }) => ({ phone, name, lowRatings }))
+      });
       if (path === '/admin/state') return send(res, 200, state);
       return send(res, 404, { error: 'not found' });
     }
@@ -253,14 +272,14 @@ http.createServer(async (req, res) => {
       const lat = Number(body.lat), lng = Number(body.lng);
       if (prov) return send(res, 403, { error: 'Provider accounts cannot book jobs.' });
       if (!engine.TRADES.includes(body.trade) || !coord(lat, lng)) return send(res, 400, { error: 'Choose a service and set your location.' });
-      const j = A.createJob({ phone, trade: body.trade, lat, lng, landmark: String(body.landmark || '').slice(0, 120), urgency: body.urgency, note: String(body.note || '').slice(0, 280), providerId: body.providerId || null });
+      const j = A.createJob({ phone, trade: body.trade, lat, lng, landmark: String(body.landmark || '').slice(0, 120), urgency: body.urgency, note: String(body.note || '').slice(0, 280), providerId: body.providerId || null, photo: body.photo || null });
       return send(res, 201, jobView(j, phone));
     }
     if (req.method === 'GET' && path === '/api/jobs') return send(res, 200, jobsFor(phone));
 
     if (req.method === 'POST' && path === '/api/provider/register') {
       if (prov) return send(res, 400, { error: 'Already registered as a provider.' });
-      const r = A.registerProvider({ phone, name: body.name, trade: body.trade, lat: body.lat, lng: body.lng, idNumber: body.idNumber, fee: body.fee, bio: body.bio });
+      const r = A.registerProvider({ phone, name: body.name, trade: body.trade, lat: body.lat, lng: body.lng, idNumber: body.idNumber, licenceNo: body.licenceNo, fee: body.fee, bio: body.bio });
       return r.ok ? send(res, 201, meView(phone)) : send(res, 400, { error: r.msg });
     }
     if (req.method === 'PUT' && path === '/api/provider/profile' && prov) { A.updateProviderProfile(prov.id, body); return send(res, 200, meView(phone)); }
@@ -268,7 +287,18 @@ http.createServer(async (req, res) => {
       if (!prov.verified) return send(res, 403, { error: 'You can go online once you are verified.' });
       A.setOnline(prov.id, !!body.online); return send(res, 200, meView(phone));
     }
-    if ((m = path.match(/^\/api\/jobs\/(\d+)\/(cancel|rate|accept|decline|arrived|done)$/)) && req.method === 'POST') {
+    if ((m = path.match(/^\/api\/jobs\/(\d+)\/photo$/)) && req.method === 'GET') {
+      const j = A.findJob(m[1]);
+      const mine = j && (j.customerPhone === phone || (prov && j.providerId === prov.id && ['onway', 'arrived', 'done', 'rated'].includes(j.status)));
+      return mine && j.photo ? send(res, 200, { photo: j.photo }) : send(res, 404, { error: 'No photo.' });
+    }
+    if ((m = path.match(/^\/api\/jobs\/(\d+)\/share$/)) && req.method === 'POST') {
+      const r = A.shareTrip(m[1], phone, crypto.randomBytes(12).toString('base64url'));
+      if (!r.ok) return send(res, 409, { error: r.msg });
+      const base = process.env.PUBLIC_URL || `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers['x-forwarded-host'] || req.headers.host}`;
+      return send(res, 200, { url: `${base.replace(/\/$/, '')}/t/${r.token}` });
+    }
+    if ((m = path.match(/^\/api\/jobs\/(\d+)\/(cancel|rate|rate-customer|accept|decline|arrived|done)$/)) && req.method === 'POST') {
       const [, id, action] = m;
       let r;
       if (action === 'cancel') r = A.cancel(id, phone);
@@ -276,6 +306,7 @@ http.createServer(async (req, res) => {
       else if (!prov) return send(res, 403, { error: 'Providers only.' });
       else if (action === 'accept') r = A.accept(id, prov.id);
       else if (action === 'decline') r = A.decline(id, prov.id);
+      else if (action === 'rate-customer') r = A.rateCustomer(id, prov.id, body.stars);
       else if (action === 'arrived') r = A.arrive(id, prov.id, false);
       else r = A.markDone(id, prov.id);
       const j = A.findJob(id);

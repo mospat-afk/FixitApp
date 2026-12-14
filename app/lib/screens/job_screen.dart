@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
@@ -69,6 +70,32 @@ class _JobScreenState extends State<JobScreen> {
     if (!ok && mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Call $phone')));
   }
 
+  /// A link a family member can open to see who is coming and where they are, until the job ends.
+  Future<void> _share(Job j) async {
+    String? url;
+    await attempt(context, () async => url = await context.read<AppState>().shareTrip(j.id));
+    if (url == null || !mounted) return;
+    var copied = true;
+    try {
+      await Clipboard.setData(ClipboardData(text: url!));
+    } catch (_) {
+      copied = false; // some browsers refuse clipboard access: the link is shown below to copy by hand
+    }
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Share my trip'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${copied ? 'Link copied. Paste it' : 'Copy this link and send it'} in WhatsApp or a message to someone you trust. They see who is coming and where they are, until the job ends.'),
+          const SizedBox(height: 10),
+          SelectableText(url!, style: const TextStyle(fontSize: 13, color: Brand.navy)),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Done'))],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.watch<AppState>();
@@ -130,6 +157,8 @@ class _JobScreenState extends State<JobScreen> {
             if (j.status == 'onway')
               Expanded(child: OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: Brand.red, side: const BorderSide(color: Brand.red)), onPressed: () => _cancel(j), child: const Text('Cancel'))),
           ]),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(onPressed: () => _share(j), icon: const Icon(Icons.share_location), label: Text(j.shared ? 'Trip shared · copy link again' : 'Share my trip with family')),
         ],
         if (j.status == 'offered' || j.status == 'unmatched') ...[
           const SizedBox(height: 12),

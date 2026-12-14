@@ -32,6 +32,7 @@
   const OFFER_SECONDS = 30;
   const ARRIVE_KM = 0.08;
   const CITY_KMH = 28;
+  const LOW_RATINGS_FOR_REVIEW = 3; // three ratings of 2 or below trigger a review, both ways
 
   // ---------- sample profiles and reviews (demo data) ----------
   const REVIEWS = {
@@ -212,14 +213,18 @@
     }
 
     // ---------- jobs ----------
-    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId }) {
+    // A problem photo, kept small: a JPEG or PNG data URL from the phone's camera or gallery.
+    const cleanPhoto = (ph) => (typeof ph === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ph) && ph.length <= 900000 ? ph : null);
+
+    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId, photo }) {
       phone = norm(phone);
       const u = ensureUser(phone, name);
       const job = {
         id: state.nextJobId++, customerPhone: phone, customerName: u.name, trade, urgency: urgency || 'Now', note: note || '',
         loc: { lat, lng }, landmark: landmark || '', area: placeName({ lat, lng }),
         status: 'new', offeredTo: null, offerExpires: null, providerId: null, declined: [], rating: null,
-        distKm: null, etaMin: null, trail: [], createdAt: now(), history: []
+        distKm: null, etaMin: null, trail: [], createdAt: now(), history: [],
+        photo: cleanPhoto(photo), customerRating: null, shareToken: null
       };
       state.jobs.push(job);
       log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}` });
@@ -303,6 +308,14 @@
       if (p.reviews) p.reviews.unshift({ stars, text: String(text || '').trim().slice(0, 300), by: short(job.customerName || 'Customer'), daysAgo: 0, jobId: job.id });
       job.rating = stars;
       job.trail = []; // trip trail deleted once the job is closed
+      job.shareToken = null; // "Share my trip" links stop working when the job ends
+      if (stars <= 2) {
+        p.lowRatings = (p.lowRatings || 0) + 1;
+        if (p.lowRatings >= LOW_RATINGS_FOR_REVIEW && !p.underReview) {
+          p.underReview = true;
+          log({ type: 'review', message: `${short(p.name)} has ${p.lowRatings} ratings of 2 or below: review by the operations team` });
+        }
+      }
       touch(job, 'rated');
       push(p.phone, 'New rating', `${stars} star${stars > 1 ? 's' : ''} for job #${job.id}. You're now at ${p.rating.toFixed(1)}.`, { jobId: job.id });
       onChange();
@@ -313,11 +326,55 @@
       const job = findJob(jobId);
       if (!job || job.customerPhone !== norm(phone) || !['offered', 'onway', 'unmatched'].includes(job.status)) return { ok: false };
       const pid = job.providerId || job.offeredTo;
-      job.offeredTo = null; job.trail = [];
+      job.offeredTo = null; job.trail = []; job.shareToken = null;
       touch(job, 'cancelled');
       if (pid) push(findProvider(pid).phone, 'Job cancelled', `The customer cancelled #${job.id}.`, { jobId: job.id });
       onChange();
       return { ok: true };
+    }
+
+    // Ratings both ways: the provider rates the customer once the job is done.
+    function rateCustomer(jobId, providerId, stars) {
+      const job = findJob(jobId); stars = Number(stars);
+      if (!job || job.providerId !== providerId || !['done', 'rated'].includes(job.status) || job.customerRating != null || !(stars >= 1 && stars <= 5)) return { ok: false, msg: 'This job cannot be rated.' };
+      job.customerRating = stars;
+      const u = state.users[job.customerPhone];
+      if (u) {
+        u.ratings = (u.ratings || []).concat(stars);
+        u.lowRatings = u.ratings.filter((x) => x <= 2).length;
+        if (u.lowRatings >= LOW_RATINGS_FOR_REVIEW && !u.underReview) {
+          u.underReview = true;
+          log({ type: 'review', message: `Customer ${short(u.name || 'customer')} has ${u.lowRatings} ratings of 2 or below: review by the operations team` });
+        }
+      }
+      log({ type: 'engine', message: `#${job.id}: ${short(findProvider(providerId).name)} rated the customer ${stars} star${stars > 1 ? 's' : ''}` });
+      onChange();
+      return { ok: true };
+    }
+
+    // Share my trip: a link for a family member, showing who is coming and where they are, until the job ends.
+    function shareTrip(jobId, phone, token) {
+      const job = findJob(jobId);
+      if (!job || job.customerPhone !== norm(phone) || !['offered', 'onway', 'arrived'].includes(job.status)) return { ok: false, msg: 'You can share a trip while a job is active.' };
+      job.shareToken = job.shareToken || token;
+      log({ type: 'engine', message: `#${job.id}: customer shared the trip with family` });
+      onChange();
+      return { ok: true, token: job.shareToken };
+    }
+    function sharedTrip(token) {
+      const job = token ? state.jobs.find((j) => j.shareToken === token) : null;
+      if (!job) return null;
+      const prov = findProvider(job.providerId || job.offeredTo);
+      const live = ['onway', 'arrived'].includes(job.status) && prov && job.providerId;
+      return {
+        id: job.id, trade: job.trade, status: job.status, label: label(job.status), area: job.area,
+        ended: !['offered', 'onway', 'arrived'].includes(job.status),
+        provider: job.providerId && prov ? { name: short(prov.name), trade: prov.trade, rating: prov.rating, verified: prov.verified, checks: prov.checks || [] } : null,
+        // The family member sees the provider live and the destination only to about 500 m.
+        position: live ? { lat: prov.lat, lng: prov.lng } : null,
+        destination: { lat: coarse(job.loc.lat), lng: coarse(job.loc.lng) },
+        etaMin: live ? job.etaMin : null, distKm: live ? job.distKm : null
+      };
     }
 
     // Live tracking, filtered by who is asking.
@@ -352,17 +409,20 @@
     }
 
     // A provider signs up in the app; they get no jobs until the team verifies them in person.
-    function registerProvider({ phone, name, trade, lat, lng, idNumber, fee, bio }) {
+    function registerProvider({ phone, name, trade, lat, lng, idNumber, licenceNo, fee, bio }) {
       phone = norm(phone);
       if (state.providers.some((x) => x.phone === phone)) return { ok: false, msg: 'This number is already registered as a provider.' };
       if (!TRADES.includes(trade)) return { ok: false, msg: 'Unknown service.' };
       if (!/^\d{9}$/.test(String(idNumber || ''))) return { ok: false, msg: 'Omang number must be 9 digits.' };
+      const licence = String(licenceNo || '').trim().slice(0, 40);
+      if (LICENSED.includes(trade) && licence.length < 3) return { ok: false, msg: `A trade licence number is required for ${noun(trade)} work.` };
       const p = {
         id: 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4), name: String(name).trim().slice(0, 60), phone, trade,
         rating: 0, ratingCount: 0, fee: Number(fee) > 0 ? Math.round(Number(fee)) : null, verified: false, online: false,
         lat: Number(lat) || -24.655, lng: Number(lng) || 25.910, locAt: now(),
         idMasked: '*****' + String(idNumber).slice(-4), // full ID never stored here: keep it encrypted, for the verification team only
-        dist: [0, 0, 0, 0, 0], years: 0, languages: ['English', 'Setswana'], bio: String(bio || '').slice(0, 300), checks: ['Phone verified'], reviews: []
+        dist: [0, 0, 0, 0, 0], years: 0, languages: ['English', 'Setswana'], bio: String(bio || '').slice(0, 300), checks: ['Phone verified'], reviews: [],
+        licenceNo: licence || null // checked in person with the original document for regulated trades
       };
       state.providers.push(p);
       log({ type: 'engine', message: `Provider application: ${short(p.name)}, ${trade}` });
@@ -386,7 +446,7 @@
       const p = findProvider(id);
       if (!p || p.verified) return false;
       p.verified = true;
-      p.checks = Array.from(new Set((p.checks || []).concat(['ID checked', 'Met in person'])));
+      p.checks = Array.from(new Set((p.checks || []).concat(['ID checked'], LICENSED.includes(p.trade) ? ['Licence checked'] : [], ['Met in person'])));
       push(p.phone, "You're verified", 'Go online to start receiving nearby jobs.');
       onChange();
       return true;
@@ -407,7 +467,7 @@
         if (j.customerPhone === phone) {
           if (['offered', 'onway', 'unmatched'].includes(j.status)) touch(j, 'cancelled');
           j.customerPhone = 'deleted'; j.customerName = null; j.note = ''; j.landmark = '';
-          j.loc = { lat: coarse(j.loc.lat), lng: coarse(j.loc.lng) }; j.trail = [];
+          j.loc = { lat: coarse(j.loc.lat), lng: coarse(j.loc.lng) }; j.trail = []; j.photo = null; j.shareToken = null;
         }
       });
       delete state.users[phone];
@@ -416,10 +476,10 @@
     }
 
     return {
-      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS,
+      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED,
       api: {
         consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, createJob, accept, decline, expireOffers,
-        arrive, markDone, rate, cancel, track, verifyProvider, exportData, deleteAccount,
+        arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, exportData, deleteAccount,
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
         findProvider, findJob, label, short, norm, km, etaMin, placeName, noun
@@ -427,7 +487,7 @@
     };
   }
 
-  const exported = { createEngine, seed, TRADES, SERVICES, CATEGORIES, URGENCY, km };
+  const exported = { createEngine, seed, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, PLACES, km };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   else root.FixItCore = exported;
 })(typeof window !== 'undefined' ? window : this);

@@ -346,7 +346,7 @@ class AppState extends ChangeNotifier {
     return Profile.fromJson(j as Map<String, dynamic>);
   }
 
-  Future<Job> book({required String trade, String? providerId, String landmark = '', String urgency = 'Now', String note = ''}) async {
+  Future<Job> book({required String trade, String? providerId, String landmark = '', String urgency = 'Now', String note = '', String? photo}) async {
     final j = await api.post('/api/jobs', {
       'trade': trade,
       'lat': myLocation.latitude,
@@ -355,6 +355,7 @@ class AppState extends ChangeNotifier {
       'urgency': urgency,
       'note': note,
       'providerId': providerId,
+      if (photo != null) 'photo': photo,
     });
     final job = Job.fromJson(j as Map<String, dynamic>);
     _putJob(job);
@@ -366,13 +367,36 @@ class AppState extends ChangeNotifier {
   Future<void> rate(int jobId, int stars, String text) async =>
       _putJob(Job.fromJson(await api.post('/api/jobs/$jobId/rate', {'stars': stars, 'text': text}) as Map<String, dynamic>));
 
+  /// "Share my trip": a link a family member can open to see who is coming, until the job ends.
+  Future<String> shareTrip(int jobId) async {
+    final r = await api.post('/api/jobs/$jobId/share') as Map<String, dynamic>;
+    return r['url'] as String;
+  }
+
+  /// The problem photo as a data URL, or null.
+  Future<String?> jobPhoto(int jobId) async {
+    try {
+      final r = await api.get('/api/jobs/$jobId/photo') as Map<String, dynamic>;
+      return r['photo'] as String?;
+    } on ApiException {
+      return null;
+    }
+  }
+
   // ---------------------------------------------------------------- provider actions
 
-  Future<void> registerAsProvider({required String name, required String trade, required String idNumber, int? fee, String bio = ''}) async {
+  /// Ratings both ways: the provider rates the customer after the job.
+  Future<void> rateCustomer(int jobId, int stars) async {
+    final j = await api.post('/api/jobs/$jobId/rate-customer', {'stars': stars});
+    if (j is Map<String, dynamic> && j['id'] != null) _putJob(Job.fromJson(j));
+  }
+
+  Future<void> registerAsProvider({required String name, required String trade, required String idNumber, String licenceNo = '', int? fee, String bio = ''}) async {
     final m = await api.post('/api/provider/register', {
       'name': name,
       'trade': trade,
       'idNumber': idNumber,
+      'licenceNo': licenceNo,
       'fee': fee,
       'bio': bio,
       'lat': myLocation.latitude,
