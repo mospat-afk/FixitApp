@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FixIt Connect: provider verification</title>
+<style>
+:root{color-scheme:light;--acc:#f26b21;--ink:#0f1b2a;--mute:#5b6876;--ok:#1f8a4c;--bad:#c62828;--line:#e4e9ee}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:#f6f8fa}
+header{display:flex;align-items:center;gap:10px;padding:12px 20px;background:#fff;border-bottom:1px solid var(--line)}
+header i{width:32px;height:32px;border-radius:9px;background:var(--acc);color:#fff;display:grid;place-items:center;font-style:normal;font-weight:800}
+header b{font-size:17px}
+header span{margin-left:auto}
+main{max-width:980px;margin:0 auto;padding:20px}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:17px;margin:28px 0 10px}
+.mute{color:var(--mute);font-size:13.5px}
+button{font:inherit;font-weight:650;border-radius:9px;border:1px solid var(--line);background:#fff;padding:7px 12px;cursor:pointer;color:var(--ink)}
+button:hover{border-color:#b8c2cc}
+button.go{background:var(--ok);border-color:var(--ok);color:#fff}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button.bad{color:var(--bad);border-color:#efc4c4}
+button:disabled{opacity:.45;cursor:default}
+input,textarea{font:inherit;border:1px solid #c9d2db;border-radius:9px;padding:8px 10px;width:100%}
+.login{max-width:380px;margin:12vh auto;background:#fff;border:1px solid var(--line);border-radius:16px;padding:24px}
+.login form{display:grid;gap:12px;margin-top:14px}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.filters button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
+.top{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.top .who{flex:1;min-width:220px}
+.who b{font-size:17px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.tag.pending{background:#fff1e6;color:#a6460f}.tag.rejected{background:#fdecec;color:var(--bad)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:10px 0 0;font-size:14px}
+dt{color:var(--mute)}dd{margin:0}
+.steps{display:flex;gap:0;margin:14px 0 4px;font-size:12.5px}
+.steps div{flex:1;border-top:4px solid #dde3e9;padding-top:5px;color:var(--mute)}
+.steps div.done{border-color:var(--ok);color:var(--ink);font-weight:650}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.docs{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.docs img{max-width:220px;max-height:180px;border-radius:10px;border:1px solid var(--line);display:block}
+.docs figure{margin:0}.docs figcaption{font-size:12px;color:var(--mute)}
+.reject{display:grid;gap:8px;margin-top:10px}
+.empty{background:#fff;border:1px dashed #c9d2db;border-radius:14px;padding:20px;color:var(--mute);margin-top:12px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:600}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;display:none}
+</style>
+</head>
+<body>
+<header><i>F</i><b>FixIt Connect · Verification</b><span id="hdr"></span></header>
+<div id="app"></div>
+<div id="toast" role="status"></div>
+<script>
+{
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = (id) => document.getElementById(id);
+  const DOC_NAMES = { idPhoto: 'Omang photo', selfie: 'Selfie', licencePhoto: 'Licence photo' };
+  let token = sessionStorage.getItem('fixit-admin') || '';
+  let apps = [], reviews = { providers: [], customers: [] }, filter = 'pending', rejecting = null;
+  const shown = {}; // id -> { doc: dataUrl }
+
+  const toast = (t) => { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), 2600); };
+
+  async function call(path, opts = {}) {
+    const r = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token } });
+    if (r.status === 403) { sessionStorage.removeItem('fixit-admin'); token = ''; login('That admin token is not right.'); throw new Error('forbidden'); }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Request failed');
+    return r.json();
+  }
+
+  function login(msg) {
+    $('hdr').innerHTML = '';
+    $('app').innerHTML = `<div class="login"><h1>Sign in</h1>
+      <div class="mute">For the FixIt verification team. Use the server's ADMIN_TOKEN (on Render: the service's Environment tab).</div>
+      <form id="f"><label>Admin token<input id="tok" type="password" autocomplete="current-password" required></label>
+      ${msg ? `<div style="color:var(--bad)">${esc(msg)}</div>` : ''}<button class="pri">Continue</button></form></div>`;
+    $('f').onsubmit = (e) => { e.preventDefault(); token = $('tok').value.trim(); sessionStorage.setItem('fixit-admin', token); load(); };
+    $('tok').focus();
+  }
+
+  async function load() {
+    try {
+      [apps, reviews] = await Promise.all([call('/admin/applications'), call('/admin/reviews')]);
+      render();
+    } catch (e) { if (e.message !== 'forbidden') toast(e.message); }
+  }
+
+  function card(a) {
+    const steps = a.steps.map((s) => `<div class="${s.done ? 'done' : ''}">${esc(s.label)}</div>`).join('');
+    const progress = a.steps.filter((s) => s.done).length;
+    const docs = a.docs.length ? a.docs.map((d) => shown[a.id]?.[d]
+      ? `<figure><img src="${esc(shown[a.id][d])}" alt="${esc(DOC_NAMES[d])}"><figcaption>${esc(DOC_NAMES[d])}</figcaption></figure>`
+      : `<button data-doc="${esc(d)}" data-id="${esc(a.id)}">View ${esc(DOC_NAMES[d])}</button>`).join('')
+      : `<span class="mute">${a.status === 'pending' ? 'No document photos sent: check the originals in person.' : 'Document photos deleted after the decision.'}</span>`;
+    const acts = a.status !== 'pending' ? '' : rejecting === a.id
+      ? `<form class="reject" data-reject="${esc(a.id)}"><label>Reason the applicant will see
+          <textarea name="reason" rows="2" maxlength="200" required placeholder="e.g. The licence number does not match our records."></textarea></label>
+          <div class="acts"><button class="bad">Decline application</button><button type="button" data-cancel>Cancel</button></div></form>`
+      : `<div class="acts">
+          ${progress < 3 ? `<button data-act="advance" data-id="${esc(a.id)}">${progress === 1 ? 'Documents checked' : 'Met in person'}</button>` : ''}
+          <button class="go" data-act="verify" data-id="${esc(a.id)}">Approve</button>
+          <button class="bad" data-act="reject" data-id="${esc(a.id)}">Decline…</button></div>`;
+    return `<article class="card"><div class="top"><div class="who"><b>${esc(a.name)}</b><span class="tag ${esc(a.status)}">${esc(a.status)}</span>
+      <div class="mute">${esc(a.trade)} · applied ${a.appliedAt ? esc(new Date(a.appliedAt).toLocaleString()) : '-'}</div></div></div>
+      <dl><dt>Phone</dt><dd>${esc(a.phone)}</dd><dt>Omang</dt><dd>${esc(a.idMasked)}</dd>
+      ${a.licensed ? `<dt>Trade licence</dt><dd>${esc(a.licenceNo || 'missing')}</dd>` : ''}
+      <dt>Experience</dt><dd>${a.years ? esc(a.years) + '+ years' : 'Under a year'} · ${esc((a.languages || []).join(', '))}</dd>
+      <dt>Fee</dt><dd>${a.fee ? 'P ' + esc(a.fee) : 'not set'}</dd><dt>Base</dt><dd>${esc(a.area)}</dd>
+      ${a.bio ? `<dt>About</dt><dd>${esc(a.bio)}</dd>` : ''}
+      ${a.rejectReason ? `<dt>Declined</dt><dd>${esc(a.rejectReason)}</dd>` : ''}</dl>
+      ${a.status === 'pending' ? `<div class="steps">${steps}</div>` : ''}
+      <div class="docs">${docs}</div>${acts}</article>`;
+  }
+
+  function render() {
+    $('hdr').innerHTML = '<button id="refresh">Refresh</button> <button id="out">Sign out</button>';
+    $('refresh').onclick = load;
+    $('out').onclick = () => { sessionStorage.removeItem('fixit-admin'); token = ''; login(); };
+    const counts = { pending: apps.filter((a) => a.status === 'pending').length, rejected: apps.filter((a) => a.status === 'rejected').length };
+    const list = apps.filter((a) => a.status === filter);
+    const rows = (xs, f) => xs.map(f).join('');
+    $('app').innerHTML = `<main><h1>Provider applications</h1>
+      <div class="mute">Check the Omang and, for electricians, plumbers and pest control, the trade licence. Meet every provider in person before approving. Document photos are deleted when you approve or decline.</div>
+      <div class="filters" role="group" aria-label="Filter">
+        <button data-f="pending" aria-pressed="${filter === 'pending'}">Waiting (${counts.pending})</button>
+        <button data-f="rejected" aria-pressed="${filter === 'rejected'}">Declined (${counts.rejected})</button></div>
+      ${list.length ? list.map(card).join('') : `<div class="empty">${filter === 'pending' ? 'No applications waiting.' : 'No declined applications.'}</div>`}
+      <h2>Under review after low ratings</h2>
+      ${reviews.providers.length + reviews.customers.length ? `<table><tr><th>Who</th><th>Name</th><th>Phone</th><th>Ratings of 2 or less</th></tr>
+        ${rows(reviews.providers, (p) => `<tr><td>Provider · ${esc(p.trade)}</td><td>${esc(p.name)}</td><td>${esc(p.phone)}</td><td>${esc(p.lowRatings)}</td></tr>`)}
+        ${rows(reviews.customers, (u) => `<tr><td>Customer</td><td>${esc(u.name || '-')}</td><td>${esc(u.phone)}</td><td>${esc(u.lowRatings)}</td></tr>`)}</table>`
+      : '<div class="empty">Nobody is under review.</div>'}</main>`;
+  }
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.f) { filter = b.dataset.f; rejecting = null; return render(); }
+    if (b.hasAttribute('data-cancel')) { rejecting = null; return render(); }
+    if (b.dataset.doc) {
+      try { const r = await call(`/admin/applications/${encodeURIComponent(b.dataset.id)}/docs/${b.dataset.doc}`); (shown[b.dataset.id] ||= {})[b.dataset.doc] = r.photo; render(); }
+      catch (err) { if (err.message !== 'forbidden') toast(err.message); }
+      return;
+    }
+    const { act, id } = b.dataset;
+    if (!act) return;
+    if (act === 'reject') { rejecting = id; render(); document.querySelector('textarea[name=reason]')?.focus(); return; }
+    b.disabled = true;
+    try {
+      const r = await call(`/admin/providers/${encodeURIComponent(id)}/${act}`, { method: 'POST', body: '{}' });
+      toast(r.ok ? (act === 'verify' ? 'Approved. The provider can go online now.' : 'Step recorded. The applicant was notified.') : 'Nothing changed.');
+      if (act === 'verify') delete shown[id];
+      await load();
+    } catch (err) { if (err.message !== 'forbidden') toast(err.message); b.disabled = false; }
+  });
+
+  document.addEventListener('submit', async (e) => {
+    const f = e.target.closest('form[data-reject]');
+    if (!f) return;
+    e.preventDefault();
+    const id = f.dataset.reject;
+    try {
+      await call(`/admin/providers/${encodeURIComponent(id)}/reject`, { method: 'POST', body: JSON.stringify({ reason: f.reason.value }) });
+      rejecting = null; delete shown[id]; toast('Declined. The applicant was told why.'); await load();
+    } catch (err) { if (err.message !== 'forbidden') toast(err.message); }
+  });
+
+  token ? load() : login();
+}
+</script>
+</body>
+</html>

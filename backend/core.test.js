@@ -64,3 +64,29 @@ test('share links only work while the job is active', () => {
   A.cancel(j.id, '74000050');
   assert.strictEqual(A.sharedTrip('tok-1234567890'), null);
 });
+
+test('provider applications move through checks, can be declined and re-applied', () => {
+  const e = createEngine();
+  const A = e.api;
+  const PHOTO = 'data:image/png;base64,iVBORw0KGgo=';
+  assert.ok(!A.registerProvider({ phone: '74000060', name: 'Neo K', trade: 'Electrician', idNumber: '123456789' }).ok, 'licence required');
+  const r = A.registerProvider({ phone: '74000060', name: 'Neo K', trade: 'Electrician', idNumber: '123456789', licenceNo: 'EL-1', years: 6, idPhoto: PHOTO, licencePhoto: PHOTO });
+  assert.ok(r.ok);
+  const p = r.provider;
+  assert.strictEqual(A.applicationStatus(p).status, 'pending');
+  assert.ok(p.docs.idPhoto && p.docs.licencePhoto && !p.docs.selfie);
+  assert.ok(!A.match('Electrician', -24.655, 25.91).some((x) => x.p.id === p.id), 'not matched before verification');
+  assert.ok(A.advanceApplication(p.id));
+  assert.ok(p.checks.includes('Licence checked'));
+  assert.ok(A.rejectProvider(p.id, 'Licence expired'));
+  assert.strictEqual(p.docs, null, 'documents deleted after the decision');
+  assert.ok(!A.verifyProvider(p.id), 'a declined application cannot be approved');
+  const again = A.registerProvider({ phone: '74000060', name: 'Neo K', trade: 'Electrician', idNumber: '123456789', licenceNo: 'EL-2' });
+  assert.ok(again.ok);
+  assert.strictEqual(again.provider.id, p.id);
+  assert.ok(A.verifyProvider(p.id));
+  const now = A.findProvider(p.id);
+  assert.strictEqual(A.applicationStatus(now).status, 'verified');
+  assert.ok(A.applicationStatus(now).steps.every((s) => s.done));
+  assert.ok(!A.registerProvider({ phone: '74000060', name: 'Neo K', trade: 'Plumber', idNumber: '123456789', licenceNo: 'x12' }).ok, 'verified providers cannot re-apply');
+});

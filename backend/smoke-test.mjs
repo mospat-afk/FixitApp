@@ -39,7 +39,36 @@ ok((await call('POST', `/api/jobs/${job.json.id}/rate`, { stars: 5, text: 'Great
 ok((await call('GET', '/api/shared/' + tok)).status === 404, 'share link expires when the job ends');
 const E = await login('74000009', 'New Electrician');
 ok((await call('POST', '/api/provider/register', { name: 'Test Sparky', trade: 'Electrician', idNumber: '123456789', ...loc }, E)).status === 400, 'licence required for electricians');
-ok((await call('POST', '/api/provider/register', { name: 'Test Sparky', trade: 'Electrician', idNumber: '123456789', licenceNo: 'EL-2231', ...loc }, E)).status === 201, 'register with licence');
+const reg = await call('POST', '/api/provider/register', { name: 'Test Sparky', trade: 'Electrician', idNumber: '123456789', licenceNo: 'EL-2231', years: 4, languages: ['English'], idPhoto: PHOTO, selfie: PHOTO, licencePhoto: PHOTO, ...loc }, E);
+ok(reg.status === 201 && reg.json.role === 'provider' && reg.json.provider.application.status === 'pending', 'register with licence and document photos');
+ok(reg.json.provider.application.steps.filter((s) => s.done).length === 1, 'application tracker: received');
+ok((await call('POST', '/api/provider/online', { online: true }, E)).status === 403, 'cannot go online before verification');
+ok((await call('POST', '/api/provider/register', { name: 'Test Sparky', trade: 'Electrician', idNumber: '123456789', licenceNo: 'EL-2231', ...loc }, E)).status === 400, 'cannot apply twice while pending');
+ok((await fetch(B + '/admin')).headers.get('content-type').startsWith('text/html'), 'admin page');
+ok((await call('GET', '/admin/applications', null, null)).status === 403, 'admin API needs the token');
+const ADMIN = process.argv[3] || process.env.ADMIN_TOKEN;
+if (ADMIN) {
+  const admin = async (method, path, body) => {
+    const r = await fetch(B + path, { method, headers: { 'Content-Type': 'application/json', 'X-Admin-Token': ADMIN }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, json: await r.json().catch(() => null) };
+  };
+  const apps = await admin('GET', '/admin/applications');
+  const app = apps.json.find((a) => a.phone === '+26774000009');
+  ok(app && app.docs.length === 3 && !JSON.stringify(app).includes('base64'), 'application listed without inline photos');
+  ok((await admin('GET', `/admin/applications/${app.id}/docs/idPhoto`)).json.photo === PHOTO, 'admin sees the Omang photo');
+  ok((await admin('GET', `/admin/providers/${app.id}/verify`)).status === 404, 'decisions need POST');
+  ok((await admin('POST', `/admin/providers/${app.id}/advance`)).json.ok, 'documents checked');
+  ok((await admin('POST', `/admin/providers/${app.id}/reject`, { reason: 'Licence number does not match.' })).json.ok, 'decline with a reason');
+  let em = await call('GET', '/api/me', null, E);
+  ok(em.json.provider.application.status === 'rejected' && em.json.provider.application.rejectReason === 'Licence number does not match.', 'applicant sees the reason');
+  ok((await admin('GET', `/admin/applications/${app.id}/docs/idPhoto`)).status === 404, 'document photos deleted after the decision');
+  const again = await call('POST', '/api/provider/register', { name: 'Test Sparky', trade: 'Electrician', idNumber: '123456789', licenceNo: 'EL-2232', ...loc }, E);
+  ok(again.status === 201 && again.json.provider.application.status === 'pending', 're-apply after a decline');
+  ok((await admin('POST', `/admin/providers/${app.id}/verify`)).json.ok, 'approve');
+  em = await call('GET', '/api/me', null, E);
+  ok(em.json.provider.verified && em.json.provider.checks.includes('Licence checked'), 'verified with checks');
+  ok((await call('POST', '/api/provider/online', { online: true }, E)).status === 200, 'goes online after approval');
+} else console.log('skip - admin flow (pass the ADMIN_TOKEN as the second argument)');
 const exp = await call('GET', '/api/me/export', null, C); ok(exp.status === 200, 'export data');
 const web = await fetch(B + '/'); ok(web.status === 200, 'root responds ' + web.headers.get('content-type'));
 console.log('ALL PASSED');

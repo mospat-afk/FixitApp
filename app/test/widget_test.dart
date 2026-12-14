@@ -1,3 +1,4 @@
+import 'package:fixit_connect/models.dart';
 import 'package:fixit_connect/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,5 +14,25 @@ void main() {
     expect(Brand.categoryColors.length, 4);
     expect(Brand.forCategory('Beauty and grooming'), isNot(Brand.forCategory('Home repairs')));
     expect(Brand.forCategory('unknown'), isA<Color>());
+  });
+
+  test('provider application status is read from the server', () {
+    final p = ProviderMe.fromJson({
+      'id': 'p9', 'name': 'Neo K', 'trade': 'Electrician', 'verified': false, 'licenceNo': 'EL-1',
+      'application': {
+        'status': 'pending',
+        'steps': [
+          {'label': 'Application received', 'done': true},
+          {'label': 'Documents checked', 'done': false},
+        ],
+      },
+    });
+    expect(p.application.status, 'pending');
+    expect(p.application.steps.first.done, isTrue);
+    expect(p.licenceNo, 'EL-1');
+    final r = ProviderMe.fromJson({'id': 'p9', 'name': 'Neo', 'trade': 'Cleaner', 'application': {'status': 'rejected', 'rejectReason': 'Blurry photo'}});
+    expect(r.application.rejected, isTrue);
+    expect(r.application.rejectReason, 'Blurry photo');
+    expect(ProviderMe.fromJson({'id': 'p1', 'name': 'Kabo', 'trade': 'Plumber', 'verified': true}).application.status, 'verified');
   });
 }

@@ -39,6 +39,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _codeSent = false;
   bool _terms = false;
   bool _busy = false;
+  bool _asProvider = false; // "Join as a provider": the application follows the login
   String? _devCode;
 
   @override
@@ -71,7 +72,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _verify() async {
     setState(() => _busy = true);
     final digits = _phone.text.replaceAll(RegExp(r'\D'), '');
-    await attempt(context, () => context.read<AppState>().verifyCode(phone: digits, code: _code.text.trim(), name: _name.text.trim()));
+    await attempt(context, () => context.read<AppState>().verifyCode(phone: digits, code: _code.text.trim(), name: _name.text.trim(), asProvider: _asProvider));
     if (mounted) setState(() => _busy = false);
   }
 
@@ -82,12 +83,19 @@ class _LoginScreenState extends State<LoginScreen> {
         child: ListView(padding: const EdgeInsets.fromLTRB(24, 28, 24, 24), children: [
           const Logo(),
           const SizedBox(height: 36),
-          Text(_codeSent ? 'Enter your code' : 'Trusted pros near you, tracked to your door',
+          Text(
+              _codeSent
+                  ? 'Enter your code'
+                  : _asProvider
+                      ? 'Get nearby jobs on your phone'
+                      : 'Trusted pros near you, tracked to your door',
               style: const TextStyle(fontSize: 28, height: 1.1, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           Muted(_codeSent
               ? 'We sent a 6-digit code to +267 ${_phone.text.trim()}.'
-              : 'Plumbers, cleaners, fridge technicians, hairdressers and more, all verified.'),
+              : _asProvider
+                  ? 'Sign up with your mobile number, then apply in 3 short steps. We check every provider in person before their first job.'
+                  : 'Plumbers, cleaners, fridge technicians, hairdressers and more, all verified.'),
           const SizedBox(height: 24),
           if (!_codeSent) ...[
             TextField(controller: _name, textCapitalization: TextCapitalization.words, decoration: const InputDecoration(labelText: 'Your name'), autofillHints: const [AutofillHints.name]),
@@ -101,6 +109,14 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 20),
             FilledButton(onPressed: _busy ? null : _send, child: Text(_busy ? 'Sending…' : 'Send me a login code')),
+            const SizedBox(height: 22),
+            const Divider(height: 1),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => setState(() => _asProvider = !_asProvider),
+              icon: Icon(_asProvider ? Icons.search : Icons.handyman_outlined),
+              label: Text(_asProvider ? 'I need a service instead' : 'Join as a service provider'),
+            ),
           ] else ...[
             TextField(
               controller: _code,

@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config.dart';
 import '../models.dart';
 import '../services/location_service.dart';
 import '../state/app_state.dart';
@@ -13,6 +14,7 @@ import '../ui/map_view.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'account.dart';
+import 'provider_apply.dart';
 import 'auth.dart';
 
 class ProviderShell extends StatefulWidget {
@@ -79,22 +81,90 @@ class _Pending extends StatelessWidget {
   final ProviderMe p;
 
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(24), children: [
+  Widget build(BuildContext context) {
+    final app = p.application;
+    final first = p.name.split(' ').first;
+    if (app.rejected) {
+      return ListView(padding: const EdgeInsets.all(24), children: [
         const Logo(size: 18),
         const SizedBox(height: 32),
-        const Icon(Icons.verified_user_outlined, size: 56, color: Brand.orange),
+        const Icon(Icons.report_gmailerrorred_outlined, size: 56, color: Brand.red),
         const SizedBox(height: 16),
-        Text('Thanks, ${p.name.split(' ').first}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        Text(
-          'Your application as a ${p.trade.toLowerCase()} is in. Our team will call you to check your Omang'
-          '${p.trade == 'Electrician' || p.trade == 'Plumber' || p.trade == 'Pest control' ? ' and trade licence' : ''} in person. '
-          'You can go online and get jobs once you are verified.',
-          style: const TextStyle(fontSize: 16, height: 1.45),
+        const Text('Your application was not approved', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        Panel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Reason from our team', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(app.rejectReason ?? 'We could not verify your details.', style: const TextStyle(fontSize: 16, height: 1.4)),
+        ])),
+        const SizedBox(height: 16),
+        Muted('$first, you can fix this and apply again. Your documents from the last application were deleted.'),
+        const SizedBox(height: 20),
+        FilledButton(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProviderApplicationScreen())),
+          child: const Text('Apply again'),
         ),
-        const SizedBox(height: 16),
-        const Muted('Meanwhile, complete your profile in the Profile tab: customers read it before they book.'),
+        const SizedBox(height: 8),
+        TextButton(onPressed: context.read<AppState>().logout, child: const Text('Log out')),
       ]);
+    }
+    final steps = app.steps.isNotEmpty
+        ? app.steps
+        : const [(label: 'Application received', done: true), (label: 'Documents checked', done: false), (label: 'Met in person', done: false), (label: 'Verified', done: false)];
+    final current = steps.indexWhere((x) => !x.done);
+    return ListView(padding: const EdgeInsets.all(24), children: [
+      const Logo(size: 18),
+      const SizedBox(height: 32),
+      const Icon(Icons.verified_user_outlined, size: 56, color: Brand.orange),
+      const SizedBox(height: 16),
+      Text('Thanks, $first', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 10),
+      Text(
+        'Your application as ${RegExp(r'^[aeiou]', caseSensitive: false).hasMatch(p.trade) ? 'an' : 'a'} ${p.trade.toLowerCase()} is in. Our team checks your Omang'
+        '${AppConfig.licensedTrades.contains(p.trade) ? ' and trade licence' : ''}, then calls you to meet in person. '
+        'You can go online and get jobs once you are verified.',
+        style: const TextStyle(fontSize: 16, height: 1.45),
+      ),
+      const SectionTitle('Your application'),
+      for (var i = 0; i < steps.length; i++)
+        _TrackerRow(label: steps[i].label, done: steps[i].done, current: i == current, last: i == steps.length - 1),
+      const SizedBox(height: 12),
+      const Muted('We will notify you at each step. Meanwhile, complete your profile in the Profile tab: customers read it before they book.'),
+    ]);
+  }
+}
+
+class _TrackerRow extends StatelessWidget {
+  const _TrackerRow({required this.label, required this.done, required this.current, required this.last});
+  final String label;
+  final bool done, current, last;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = done ? Brand.green : current ? Brand.orange : const Color(0xFFC5CED7);
+    return Semantics(
+      label: '$label: ${done ? 'done' : current ? 'in progress' : 'to do'}',
+      excludeSemantics: true,
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Column(children: [
+            Icon(done ? Icons.check_circle : current ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: color, size: 24),
+            if (!last) Expanded(child: Container(width: 2, color: done ? Brand.green : const Color(0xFFE1E7ED))),
+          ]),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: TextStyle(fontWeight: done || current ? FontWeight.w700 : FontWeight.w500, color: done || current ? Brand.navy : Brand.mute)),
+                if (current) const Text('In progress', style: TextStyle(color: Brand.orange, fontSize: 13)),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 }
 
 class _Home extends StatelessWidget {

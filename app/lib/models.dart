@@ -52,15 +52,45 @@ class ProviderMe {
         years = _i(j['years']) ?? 0,
         languages = _strings(j['languages']),
         checks = _strings(j['checks']),
-        location = parseLatLng(j);
+        location = parseLatLng(j),
+        licenceNo = j['licenceNo'] as String?,
+        application = j['application'] is Map<String, dynamic>
+            ? Application.fromJson(j['application'] as Map<String, dynamic>)
+            : Application.fallback(j['verified'] == true);
 
   final String id, name, trade, price, bio;
+  final String? licenceNo;
+  final Application application;
   final bool verified, online;
   final double rating;
   final int ratingCount, years;
   final int? fee;
   final List<String> languages, checks;
   final LatLng? location;
+}
+
+/// Where a provider's application stands: pending (with its steps), verified or rejected.
+class Application {
+  Application.fromJson(Map<String, dynamic> j)
+      : status = _s(j['status'], 'pending'),
+        rejectReason = j['rejectReason'] as String?,
+        appliedAt = _i(j['appliedAt']),
+        steps = j['steps'] is List
+            ? [for (final x in (j['steps'] as List).whereType<Map<String, dynamic>>()) (label: _s(x['label']), done: x['done'] == true)]
+            : const [];
+
+  Application.fallback(bool verified)
+      : status = verified ? 'verified' : 'pending',
+        rejectReason = null,
+        appliedAt = null,
+        steps = const [];
+
+  final String status;
+  final String? rejectReason;
+  final int? appliedAt;
+  final List<({String label, bool done})> steps;
+
+  bool get rejected => status == 'rejected';
 }
 
 class Me {

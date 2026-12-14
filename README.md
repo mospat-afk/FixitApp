@@ -12,6 +12,12 @@ The prototype: customer app, provider app and operations map side by side, on si
 
 ![Prototype with Kabo driving to the customer's pin](docs/screenshots/prototype.png)
 
+Provider registration: "Join as a service provider" on the login screen, the 3-step application, the application tracker, and a declined application with the team's reason.
+
+![Join as a provider, step 1 About you, step 2 Your work, step 3 Check and send, the application tracker, a declined application](docs/screenshots/provider-registration.png)
+
+![The /admin verification page with one application](docs/screenshots/admin-verification.png)
+
 ## Go live
 
 | What | How |
@@ -54,10 +60,14 @@ CI runs the engine rules, the API test, `flutter analyze`, `flutter test`, the A
 - Live job screen: 30-second countdown while the provider decides, automatic hand-over to the next nearest, then the provider moving on the map with ETA and distance, arrival detected by GPS, call, cancel.
 - Share my trip: a link for a family member showing who is coming and where they are (destination only to about 500 m), valid until the job ends.
 - Rate 1 to 5 stars with a written review, which appears on the provider's profile.
-- Jobs history; account with GPS switch, download my data, delete my account; "Offer your services" to apply as a provider.
+- Jobs history; account with GPS switch, download my data, delete my account; "Become a provider" to apply.
 
 **Provider mode**
-- Apply with name, service, Omang number, trade licence number (required for electricians, plumbers and pest control), price and bio; wait for in-person verification.
+- **Provider registration**: "Join as a service provider" on the login screen (or "Become a provider" from a customer account) opens a 3-step application:
+  1. *About you*: full name, Omang number, and optional photos of the Omang and a selfie for the verification team.
+  2. *Your work*: service, trade licence number and optional licence photo (required for electricians, plumbers and pest control), years of experience, languages, fee, about, and a base pin on the map.
+  3. *Check and send*: a summary with tap-to-edit lines, what happens next, and the provider agreement.
+- Application tracker: received, documents checked, met in person, verified, with a notification at each step. A declined application shows the team's reason and an "Apply again" button with the details filled in.
 - Online switch. Location is shared only while online with the app open.
 - Incoming request card: service, area, distance, drive time and note, but not the exact address, with a 30-second countdown; Accept or Decline.
 - Trip screen after accepting: the customer's exact pin and landmark, Navigate (opens Google Maps), Call, "I've arrived" (also detected automatically within 80 m), Job done. Location keeps updating with the screen off, through a foreground service with a visible notification.
@@ -105,12 +115,7 @@ Emulators start in California, so first set each one's location to Gaborone (abo
 4. **Provider:** accept within 30 seconds. Then walk or drive toward the pin, or change the emulator's location, and watch the customer's map.
 5. **Finish:** tap Job done as Kabo, then rate the job as the customer.
 
-**To test a new provider:** apply from a customer account (Account, then Offer your services), then verify them:
-
-```bash
-curl -H "X-Admin-Token: change-me" localhost:3000/admin/providers
-curl -X POST -H "X-Admin-Token: change-me" localhost:3000/admin/providers/<id>/verify
-```
+**To test a new provider:** on the login screen tap "Join as a service provider" and apply. Then open the verification page at `/admin` (for example `localhost:3000/admin`), sign in with the `ADMIN_TOKEN` (`change-me` locally; on Render it is in the service's Environment tab), and move the application along: Documents checked, Met in person, then Approve or Decline with a reason. Document photos are shown only on this page and are deleted when you approve or decline.
 
 ## Before you publish to the app stores
 
@@ -122,7 +127,7 @@ curl -X POST -H "X-Admin-Token: change-me" localhost:3000/admin/providers/<id>/v
 | Map tiles | Switch from OpenStreetMap's own servers to a tile provider with a key (`TILE_URL`) |
 | Data | Move from `data.json` to PostgreSQL with PostGIS, keep live positions in Redis, encrypt Omang numbers |
 | Security | HTTPS only; remove `usesCleartextTraffic` and `NSAllowsLocalNetworking`; rate limits; login codes by SMS (`NODE_ENV=production`) |
-| Admin | A web dashboard for verification, disputes and support, in place of the curl commands |
+| Admin | The `/admin` page covers provider verification and the review list; add staff accounts, disputes and support. Move document photos to encrypted storage |
 | Store review | Location explanation screen (built in), privacy labels matching the privacy notice, Google Play's foreground-service declaration for the trip notification |
 | Testing | Low-cost Android phones on slow data, battery use during trips, Setswana text |
 

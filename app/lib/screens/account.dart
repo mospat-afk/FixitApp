@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
-import '../config.dart';
 import '../models.dart';
 import '../services/location_service.dart';
 import '../state/app_state.dart';
@@ -12,6 +11,7 @@ import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'job_screen.dart';
 import 'provider.dart';
+import 'provider_apply.dart';
 
 // ---------------------------------------------------------------- jobs list
 
@@ -162,11 +162,16 @@ class AccountTab extends StatelessWidget {
       ),
       const SectionTitle('Earn with FixIt'),
       Outlined(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BecomeProviderScreen())),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProviderApplicationScreen())),
         child: const Row(children: [
           Icon(Icons.handyman, color: Brand.orange),
           SizedBox(width: 12),
-          Expanded(child: Text('Offer your services', style: TextStyle(fontWeight: FontWeight.w700))),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Become a provider', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text('Apply in 3 steps. We meet every provider in person.', style: TextStyle(color: Brand.mute, fontSize: 13)),
+            ]),
+          ),
           Icon(Icons.chevron_right),
         ]),
       ),
@@ -184,126 +189,3 @@ class AccountTab extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------- become a provider
-
-class BecomeProviderScreen extends StatefulWidget {
-  const BecomeProviderScreen({super.key});
-  @override
-  State<BecomeProviderScreen> createState() => _BecomeProviderScreenState();
-}
-
-class _BecomeProviderScreenState extends State<BecomeProviderScreen> {
-  final _form = GlobalKey<FormState>();
-  late final TextEditingController _name;
-  final _id = TextEditingController();
-  final _licence = TextEditingController();
-  final _fee = TextEditingController();
-  final _bio = TextEditingController();
-  String? _trade;
-  bool _agree = false;
-  bool _busy = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _name = TextEditingController(text: context.read<AppState>().me?.name ?? '');
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _id.dispose();
-    _licence.dispose();
-    _fee.dispose();
-    _bio.dispose();
-    super.dispose();
-  }
-
-  bool get _needsLicence => AppConfig.licensedTrades.contains(_trade);
-
-  Future<void> _submit() async {
-    if (!_form.currentState!.validate() || !_agree) return;
-    setState(() => _busy = true);
-    final ok = await attempt(
-      context,
-      () => context.read<AppState>().registerAsProvider(
-            name: _name.text.trim(),
-            trade: _trade!,
-            idNumber: _id.text.trim(),
-            licenceNo: _needsLicence ? _licence.text.trim() : '',
-            fee: int.tryParse(_fee.text.trim()),
-            bio: _bio.text.trim(),
-          ),
-    );
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok) Navigator.of(context).popUntil((r) => r.isFirst);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = context.watch<AppState>();
-    return Scaffold(
-      appBar: AppBar(title: const Text('Offer your services')),
-      body: Form(
-        key: _form,
-        child: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-          const Muted('Get nearby jobs on your phone. We check every provider in person before their first job.'),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Full name'),
-            validator: (v) => (v ?? '').trim().length < 3 ? 'Enter your full name' : null,
-          ),
-          const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            initialValue: _trade,
-            decoration: const InputDecoration(labelText: 'Your service'),
-            items: [for (final sv in s.services) DropdownMenuItem(value: sv.name, child: Text('${sv.name}  ·  ${sv.category}'))],
-            onChanged: (v) => setState(() => _trade = v),
-            validator: (v) => v == null ? 'Choose your service' : null,
-          ),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _id,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(9)],
-            decoration: const InputDecoration(labelText: 'Omang number', helperText: 'Used only to verify you. Stored encrypted.'),
-            validator: (v) => (v ?? '').length != 9 ? 'Omang number has 9 digits' : null,
-          ),
-          if (_needsLicence) ...[
-            const SizedBox(height: 14),
-            TextFormField(
-              controller: _licence,
-              textCapitalization: TextCapitalization.characters,
-              decoration: const InputDecoration(labelText: 'Trade licence number', helperText: 'Required for this trade. Bring the original when we meet you.'),
-              validator: (v) => (v ?? '').trim().length < 3 ? 'Enter your licence number' : null,
-            ),
-          ],
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: _fee,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
-            decoration: const InputDecoration(labelText: 'Call-out fee or starting price', prefixText: 'P '),
-          ),
-          const SizedBox(height: 14),
-          TextFormField(controller: _bio, maxLength: 300, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'About you', hintText: 'Experience, tools, what you specialise in')),
-          CheckboxListTile(
-            value: _agree,
-            onChanged: (v) => setState(() => _agree = v ?? false),
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('I agree to the Provider agreement', style: TextStyle(fontSize: 14)),
-            subtitle: const Text('While I am online, FixIt uses my location to send me nearby jobs. During a job, the customer sees my live position.', style: TextStyle(fontSize: 12.5)),
-          ),
-          const SizedBox(height: 10),
-          FilledButton(onPressed: _busy || !_agree ? null : _submit, child: Text(_busy ? 'Sending…' : 'Apply')),
-          const SizedBox(height: 8),
-          const Muted('This turns this account into a provider account. Use another number to keep booking as a customer.', size: 12.5),
-        ]),
-      ),
-    );
-  }
-}

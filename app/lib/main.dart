@@ -7,6 +7,7 @@ import 'screens/auth.dart';
 import 'screens/customer_home.dart';
 import 'screens/job_screen.dart';
 import 'screens/provider.dart';
+import 'screens/provider_apply.dart';
 import 'state/app_state.dart';
 import 'ui/theme.dart';
 import 'ui/widgets.dart';
@@ -89,6 +90,7 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     if (s.startupError != null && !s.loggedIn) return _Offline(message: s.startupError!, onRetry: s.retryStartup);
     if (!s.loggedIn) return const LoginScreen();
     if (s.isProvider) return const ProviderShell();
+    if (s.joinAsProvider) return const ProviderApplicationScreen(fromLogin: true);
     if (s.needsLocationChoice) return const LocationChoiceScreen();
     return const CustomerShell();
   }

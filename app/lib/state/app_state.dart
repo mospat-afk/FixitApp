@@ -48,6 +48,9 @@ class AppState extends ChangeNotifier {
   /// True right after a customer's first login, until they choose GPS or a hand-set pin.
   bool needsLocationChoice = false;
 
+  /// Set when someone signs up from "Join as a provider": they go straight to the application.
+  bool joinAsProvider = false;
+
   final _pushes = StreamController<PushMessage>.broadcast();
   Stream<PushMessage> get pushes => _pushes.stream;
 
@@ -113,11 +116,13 @@ class AppState extends ChangeNotifier {
     return r is Map ? r['devCode'] as String? : null;
   }
 
-  Future<void> verifyCode({required String phone, required String code, required String name}) async {
+  Future<void> verifyCode({required String phone, required String code, required String name, bool asProvider = false}) async {
     final r = await api.post('/api/otp/verify', {'phone': phone, 'code': code, 'name': name, 'locationConsent': 'manual'});
     api.token = (r as Map)['token'] as String;
     await _storage.write(key: 'token', value: api.token);
     await _afterLogin(fresh: true);
+    joinAsProvider = asProvider && !isProvider;
+    if (joinAsProvider) needsLocationChoice = false;
     notifyListeners();
   }
 
@@ -158,6 +163,7 @@ class AppState extends ChangeNotifier {
     usingGps = false;
     hasLocation = false;
     needsLocationChoice = false;
+    joinAsProvider = false;
     try {
       await _storage.delete(key: 'token');
     } catch (_) {}
@@ -391,7 +397,28 @@ class AppState extends ChangeNotifier {
     if (j is Map<String, dynamic> && j['id'] != null) _putJob(Job.fromJson(j));
   }
 
-  Future<void> registerAsProvider({required String name, required String trade, required String idNumber, String licenceNo = '', int? fee, String bio = ''}) async {
+  /// Leaves the provider application started from the login screen and books as a customer instead.
+  void skipProviderApplication() {
+    joinAsProvider = false;
+    needsLocationChoice = true;
+    notifyListeners();
+  }
+
+  /// Applies to work as a provider. Document photos are data URLs, seen only by the verification team.
+  Future<void> registerAsProvider({
+    required String name,
+    required String trade,
+    required String idNumber,
+    required LatLng base,
+    String licenceNo = '',
+    int? fee,
+    String bio = '',
+    int years = 0,
+    List<String> languages = const [],
+    String? idPhoto,
+    String? selfie,
+    String? licencePhoto,
+  }) async {
     final m = await api.post('/api/provider/register', {
       'name': name,
       'trade': trade,
@@ -399,10 +426,18 @@ class AppState extends ChangeNotifier {
       'licenceNo': licenceNo,
       'fee': fee,
       'bio': bio,
-      'lat': myLocation.latitude,
-      'lng': myLocation.longitude,
+      'years': years,
+      'languages': languages,
+      'idPhoto': idPhoto,
+      'selfie': selfie,
+      'licencePhoto': licencePhoto,
+      'lat': base.latitude,
+      'lng': base.longitude,
     });
     me = Me.fromJson(m as Map<String, dynamic>);
+    joinAsProvider = false;
+    needsLocationChoice = false;
+    myLocation = base;
     activeJobs = [];
     history = [];
     await _setTracking(_Tracking.off);

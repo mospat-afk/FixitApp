@@ -408,27 +408,71 @@
       };
     }
 
-    // A provider signs up in the app; they get no jobs until the team verifies them in person.
-    function registerProvider({ phone, name, trade, lat, lng, idNumber, licenceNo, fee, bio }) {
+    // A provider signs up in the app; they get no jobs until the team checks them in person.
+    // Document photos are for the verification team only and are deleted once a decision is made.
+    const APPLICATION_STEPS = ['Application received', 'Documents checked', 'Met in person', 'Verified'];
+    function registerProvider({ phone, name, trade, lat, lng, idNumber, licenceNo, fee, bio, years, languages, idPhoto, selfie, licencePhoto }) {
       phone = norm(phone);
-      if (state.providers.some((x) => x.phone === phone)) return { ok: false, msg: 'This number is already registered as a provider.' };
+      const prev = state.providers.find((x) => x.phone === phone);
+      if (prev && prev.status !== 'rejected') return { ok: false, msg: 'This number is already registered as a provider.' };
+      if (String(name || '').trim().length < 3) return { ok: false, msg: 'Enter your full name.' };
       if (!TRADES.includes(trade)) return { ok: false, msg: 'Unknown service.' };
       if (!/^\d{9}$/.test(String(idNumber || ''))) return { ok: false, msg: 'Omang number must be 9 digits.' };
       const licence = String(licenceNo || '').trim().slice(0, 40);
       if (LICENSED.includes(trade) && licence.length < 3) return { ok: false, msg: `A trade licence number is required for ${noun(trade)} work.` };
+      const docs = { idPhoto: cleanPhoto(idPhoto), selfie: cleanPhoto(selfie), licencePhoto: LICENSED.includes(trade) ? cleanPhoto(licencePhoto) : null };
+      if (idPhoto && !docs.idPhoto) return { ok: false, msg: 'The Omang photo could not be read. Try another photo.' };
+      if (selfie && !docs.selfie) return { ok: false, msg: 'The selfie could not be read. Try another photo.' };
       const p = {
-        id: 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4), name: String(name).trim().slice(0, 60), phone, trade,
+        id: prev ? prev.id : 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4), name: String(name).trim().slice(0, 60), phone, trade,
         rating: 0, ratingCount: 0, fee: Number(fee) > 0 ? Math.round(Number(fee)) : null, verified: false, online: false,
         lat: Number(lat) || -24.655, lng: Number(lng) || 25.910, locAt: now(),
         idMasked: '*****' + String(idNumber).slice(-4), // full ID never stored here: keep it encrypted, for the verification team only
-        dist: [0, 0, 0, 0, 0], years: 0, languages: ['English', 'Setswana'], bio: String(bio || '').slice(0, 300), checks: ['Phone verified'], reviews: [],
-        licenceNo: licence || null // checked in person with the original document for regulated trades
+        dist: [0, 0, 0, 0, 0], years: Math.max(0, Math.min(60, Math.round(Number(years) || 0))),
+        languages: Array.isArray(languages) && languages.length ? languages.map((l) => String(l).slice(0, 20)).slice(0, 6) : ['English', 'Setswana'],
+        bio: String(bio || '').slice(0, 300), checks: ['Phone verified'], reviews: [],
+        licenceNo: licence || null, // checked in person with the original document for regulated trades
+        status: 'pending', appliedAt: now(), progress: 1, rejectReason: null, docs
       };
-      state.providers.push(p);
-      log({ type: 'engine', message: `Provider application: ${short(p.name)}, ${trade}` });
-      push(phone, 'Application received', 'We will contact you to check your ID in person. You can get jobs once verified.');
+      if (prev) state.providers[state.providers.indexOf(prev)] = p; else state.providers.push(p);
+      log({ type: 'engine', message: `Provider application: ${short(p.name)}, ${trade}${prev ? ' (re-applied)' : ''}` });
+      push(phone, 'Application received', 'We will check your documents, then call you to meet in person. You can get jobs once verified.');
       onChange();
       return { ok: true, provider: p };
+    }
+
+    // The verification team moves an application along: documents checked (2), then met in person (3).
+    function advanceApplication(id) {
+      const p = findProvider(id);
+      if (!p || p.status !== 'pending' || (p.progress || 1) >= 3) return false;
+      p.progress = (p.progress || 1) + 1;
+      if (p.progress === 2) {
+        p.checks = Array.from(new Set(p.checks.concat(['ID checked'], LICENSED.includes(p.trade) ? ['Licence checked'] : [])));
+        push(p.phone, 'Documents checked', 'Thanks. Our team will call you to arrange a short meeting in person.');
+      } else {
+        p.checks = Array.from(new Set(p.checks.concat(['Met in person'])));
+        push(p.phone, 'Meeting done', 'Thanks for meeting us. Your final approval is on its way.');
+      }
+      onChange();
+      return true;
+    }
+
+    function rejectProvider(id, reason) {
+      const p = findProvider(id);
+      if (!p || p.status !== 'pending') return false;
+      p.status = 'rejected';
+      p.rejectReason = String(reason || '').trim().slice(0, 200) || 'We could not verify your details.';
+      p.docs = null; p.online = false;
+      push(p.phone, 'Application not approved', p.rejectReason + ' You can fix this and apply again in the app.');
+      log({ type: 'engine', message: `Provider application declined: ${short(p.name)}` });
+      onChange();
+      return true;
+    }
+
+    function applicationStatus(p) {
+      const status = p.status || (p.verified ? 'verified' : 'pending');
+      const done = status === 'verified' ? 4 : status === 'pending' ? (p.progress || 1) : 0;
+      return { status, rejectReason: p.rejectReason || null, appliedAt: p.appliedAt || null, steps: APPLICATION_STEPS.map((label, i) => ({ label, done: i < done })) };
     }
 
     function updateProviderProfile(providerId, { bio, fee, years, languages }) {
@@ -444,8 +488,8 @@
 
     function verifyProvider(id) {
       const p = findProvider(id);
-      if (!p || p.verified) return false;
-      p.verified = true;
+      if (!p || p.verified || p.status === 'rejected') return false;
+      p.verified = true; p.status = 'verified'; p.progress = 4; p.docs = null; p.rejectReason = null;
       p.checks = Array.from(new Set((p.checks || []).concat(['ID checked'], LICENSED.includes(p.trade) ? ['Licence checked'] : [], ['Met in person'])));
       push(p.phone, "You're verified", 'Go online to start receiving nearby jobs.');
       onChange();
@@ -479,7 +523,7 @@
       state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED,
       api: {
         consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, createJob, accept, decline, expireOffers,
-        arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, exportData, deleteAccount,
+        arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, advanceApplication, rejectProvider, applicationStatus, exportData, deleteAccount,
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
         findProvider, findJob, label, short, norm, km, etaMin, placeName, noun

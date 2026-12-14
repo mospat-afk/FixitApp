@@ -31,14 +31,15 @@
  *   POST /api/jobs/:id/share      -> { url }   "Share my trip" link for family, valid until the job ends
  *   GET  /api/jobs/:id/photo      -> { photo } the problem photo (customer; provider only after accepting)
  * Provider
- *   POST /api/provider/register   { name, trade, idNumber, fee, bio, lat, lng }
+ *   POST /api/provider/register   { name, trade, idNumber, licenceNo, years, languages, fee, bio, lat, lng, idPhoto, selfie, licencePhoto }
  *   PUT  /api/provider/profile    { bio, fee, years, languages }
  *   POST /api/provider/online     { online }
  *   POST /api/jobs/:id/accept | /decline | /arrived | /done | /rate-customer { stars }
  * Public (no login)
  *   GET  /t/:token                the shared-trip page     GET /api/shared/:token   its live data
  * Admin (X-Admin-Token)
- *   GET  /admin/providers   POST /admin/providers/:id/verify   GET /admin/reviews   GET /admin/state
+ *   GET  /admin/providers   POST /admin/providers/:id/(advance|verify|reject)   GET /admin/applications   GET /admin/reviews   GET /admin/state
+ *   GET  /admin                 the verification team's web page (asks for ADMIN_TOKEN)
  */
 'use strict';
 const http = require('http');
@@ -88,7 +89,8 @@ function meView(phone) {
     phone, name: p ? p.name : u.name || null, role: p ? 'provider' : 'customer', locationConsent: u.locationConsent || null,
     provider: p ? {
       id: p.id, name: p.name, trade: p.trade, verified: p.verified, online: p.online, rating: p.rating, ratingCount: p.ratingCount,
-      fee: p.fee, price: svc(p.trade).price, bio: p.bio, years: p.years, languages: p.languages, checks: p.checks, lat: p.lat, lng: p.lng
+      fee: p.fee, price: svc(p.trade).price, bio: p.bio, years: p.years, languages: p.languages, checks: p.checks, lat: p.lat, lng: p.lng,
+      licenceNo: p.licenceNo || null, application: engine.api.applicationStatus(p)
     } : null
   };
 }
@@ -146,6 +148,11 @@ function push(to, msg) {
 }
 
 const SHARE_PAGE = fs.readFileSync(path_.join(__dirname, 'share.html'), 'utf8');
+const ADMIN_PAGE = fs.readFileSync(path_.join(__dirname, 'admin.html'), 'utf8');
+const adminOk = (req) => {
+  const a = Buffer.from(String(req.headers['x-admin-token'] || '')), b = Buffer.from(ADMIN_TOKEN);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+};
 const engine = createEngine({ state, push, log: (e) => console.log(`[${e.type}] ${e.message}`), onChange: broadcast });
 setInterval(() => engine.api.expireOffers(), 2000);
 
@@ -175,7 +182,7 @@ function who(req, url) {
 function readBody(req) {
   return new Promise((resolve) => {
     let raw = '';
-    req.on('data', (c) => { raw += c; if (raw.length > 1.2e6) req.destroy(); }); // room for one compressed problem photo
+    req.on('data', (c) => { raw += c; if (raw.length > 3e6) req.destroy(); }); // room for a provider application's three compressed document photos
     req.on('end', () => { try { resolve(JSON.parse(raw || '{}')); } catch { resolve({}); } });
   });
 }
@@ -211,10 +218,29 @@ http.createServer(async (req, res) => {
       const t = A.sharedTrip(m[1]);
       return t ? send(res, 200, t) : send(res, 404, { error: 'This link has expired.' });
     }
+    if (path === '/admin' || path === '/admin/') {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY' });
+      return res.end(ADMIN_PAGE);
+    }
     if (path.startsWith('/admin/')) {
-      if (req.headers['x-admin-token'] !== ADMIN_TOKEN) return send(res, 403, { error: 'forbidden' });
+      if (!adminOk(req)) return send(res, 403, { error: 'forbidden' });
+      const post = req.method === 'POST';
       if (path === '/admin/providers') return send(res, 200, state.providers.map(({ id, name, phone, trade, verified, online, idMasked }) => ({ id, name, phone, trade, verified, online, idMasked })));
-      if ((m = path.match(/^\/admin\/providers\/([\w-]+)\/verify$/))) return send(res, 200, { ok: A.verifyProvider(m[1]) });
+      if (path === '/admin/applications') return send(res, 200, state.providers
+        .filter((p) => p.status === 'pending' || p.status === 'rejected')
+        .sort((a, b) => (b.appliedAt || 0) - (a.appliedAt || 0))
+        .map((p) => ({
+          id: p.id, name: p.name, phone: p.phone, trade: p.trade, idMasked: p.idMasked, licenceNo: p.licenceNo, years: p.years, languages: p.languages,
+          fee: p.fee, bio: p.bio, lat: p.lat, lng: p.lng, area: A.placeName(p), licensed: engine.LICENSED.includes(p.trade),
+          docs: Object.keys(p.docs || {}).filter((k) => p.docs[k]), ...A.applicationStatus(p)
+        })));
+      if ((m = path.match(/^\/admin\/applications\/([\w-]+)\/docs\/(idPhoto|selfie|licencePhoto)$/))) {
+        const p = A.findProvider(m[1]);
+        return p && p.docs && p.docs[m[2]] ? send(res, 200, { photo: p.docs[m[2]] }) : send(res, 404, { error: 'No photo.' });
+      }
+      if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/verify$/))) return send(res, 200, { ok: A.verifyProvider(m[1]) });
+      if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/advance$/))) return send(res, 200, { ok: A.advanceApplication(m[1]) });
+      if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/reject$/))) return send(res, 200, { ok: A.rejectProvider(m[1], body.reason) });
       if (path === '/admin/reviews') return send(res, 200, {
         providers: state.providers.filter((p) => p.underReview).map(({ id, name, phone, trade, rating, lowRatings }) => ({ id, name, phone, trade, rating, lowRatings })),
         customers: Object.values(state.users).filter((u) => u.underReview).map(({ phone, name, lowRatings }) => ({ phone, name, lowRatings }))
@@ -278,8 +304,11 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET' && path === '/api/jobs') return send(res, 200, jobsFor(phone));
 
     if (req.method === 'POST' && path === '/api/provider/register') {
-      if (prov) return send(res, 400, { error: 'Already registered as a provider.' });
-      const r = A.registerProvider({ phone, name: body.name, trade: body.trade, lat: body.lat, lng: body.lng, idNumber: body.idNumber, licenceNo: body.licenceNo, fee: body.fee, bio: body.bio });
+      if (prov && prov.status !== 'rejected') return send(res, 400, { error: 'Already registered as a provider.' });
+      const r = A.registerProvider({
+        phone, name: body.name, trade: body.trade, lat: body.lat, lng: body.lng, idNumber: body.idNumber, licenceNo: body.licenceNo, fee: body.fee, bio: body.bio,
+        years: body.years, languages: body.languages, idPhoto: body.idPhoto, selfie: body.selfie, licencePhoto: body.licencePhoto
+      });
       return r.ok ? send(res, 201, meView(phone)) : send(res, 400, { error: r.msg });
     }
     if (req.method === 'PUT' && path === '/api/provider/profile' && prov) { A.updateProviderProfile(prov.id, body); return send(res, 200, meView(phone)); }

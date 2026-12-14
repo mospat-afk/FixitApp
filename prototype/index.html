@@ -156,6 +156,10 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
 .empty{color:var(--mute);font-size:14px;padding:8px 0}
 .scroll{overflow-x:auto}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:12px}.stack td:empty{display:none}}
+.track{list-style:none;padding:0;margin:8px 0 0}.track li{padding:3px 0 3px 24px;position:relative;color:#5b6876}
+.track li::before{content:'';position:absolute;left:4px;top:8px;width:10px;height:10px;border-radius:50%;border:2px solid #c5ced7}
+.track li.done{color:#0f1b2a;font-weight:650}.track li.done::before{background:#1f8a4c;border-color:#1f8a4c}
+.track li.now{color:#0f1b2a;font-weight:650}.track li.now::before{border-color:#f26b21}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -630,27 +634,71 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       };
     }
 
-    // A provider signs up in the app; they get no jobs until the team verifies them in person.
-    function registerProvider({ phone, name, trade, lat, lng, idNumber, licenceNo, fee, bio }) {
+    // A provider signs up in the app; they get no jobs until the team checks them in person.
+    // Document photos are for the verification team only and are deleted once a decision is made.
+    const APPLICATION_STEPS = ['Application received', 'Documents checked', 'Met in person', 'Verified'];
+    function registerProvider({ phone, name, trade, lat, lng, idNumber, licenceNo, fee, bio, years, languages, idPhoto, selfie, licencePhoto }) {
       phone = norm(phone);
-      if (state.providers.some((x) => x.phone === phone)) return { ok: false, msg: 'This number is already registered as a provider.' };
+      const prev = state.providers.find((x) => x.phone === phone);
+      if (prev && prev.status !== 'rejected') return { ok: false, msg: 'This number is already registered as a provider.' };
+      if (String(name || '').trim().length < 3) return { ok: false, msg: 'Enter your full name.' };
       if (!TRADES.includes(trade)) return { ok: false, msg: 'Unknown service.' };
       if (!/^\d{9}$/.test(String(idNumber || ''))) return { ok: false, msg: 'Omang number must be 9 digits.' };
       const licence = String(licenceNo || '').trim().slice(0, 40);
       if (LICENSED.includes(trade) && licence.length < 3) return { ok: false, msg: `A trade licence number is required for ${noun(trade)} work.` };
+      const docs = { idPhoto: cleanPhoto(idPhoto), selfie: cleanPhoto(selfie), licencePhoto: LICENSED.includes(trade) ? cleanPhoto(licencePhoto) : null };
+      if (idPhoto && !docs.idPhoto) return { ok: false, msg: 'The Omang photo could not be read. Try another photo.' };
+      if (selfie && !docs.selfie) return { ok: false, msg: 'The selfie could not be read. Try another photo.' };
       const p = {
-        id: 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4), name: String(name).trim().slice(0, 60), phone, trade,
+        id: prev ? prev.id : 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4), name: String(name).trim().slice(0, 60), phone, trade,
         rating: 0, ratingCount: 0, fee: Number(fee) > 0 ? Math.round(Number(fee)) : null, verified: false, online: false,
         lat: Number(lat) || -24.655, lng: Number(lng) || 25.910, locAt: now(),
         idMasked: '*****' + String(idNumber).slice(-4), // full ID never stored here: keep it encrypted, for the verification team only
-        dist: [0, 0, 0, 0, 0], years: 0, languages: ['English', 'Setswana'], bio: String(bio || '').slice(0, 300), checks: ['Phone verified'], reviews: [],
-        licenceNo: licence || null // checked in person with the original document for regulated trades
+        dist: [0, 0, 0, 0, 0], years: Math.max(0, Math.min(60, Math.round(Number(years) || 0))),
+        languages: Array.isArray(languages) && languages.length ? languages.map((l) => String(l).slice(0, 20)).slice(0, 6) : ['English', 'Setswana'],
+        bio: String(bio || '').slice(0, 300), checks: ['Phone verified'], reviews: [],
+        licenceNo: licence || null, // checked in person with the original document for regulated trades
+        status: 'pending', appliedAt: now(), progress: 1, rejectReason: null, docs
       };
-      state.providers.push(p);
-      log({ type: 'engine', message: `Provider application: ${short(p.name)}, ${trade}` });
-      push(phone, 'Application received', 'We will contact you to check your ID in person. You can get jobs once verified.');
+      if (prev) state.providers[state.providers.indexOf(prev)] = p; else state.providers.push(p);
+      log({ type: 'engine', message: `Provider application: ${short(p.name)}, ${trade}${prev ? ' (re-applied)' : ''}` });
+      push(phone, 'Application received', 'We will check your documents, then call you to meet in person. You can get jobs once verified.');
       onChange();
       return { ok: true, provider: p };
+    }
+
+    // The verification team moves an application along: documents checked (2), then met in person (3).
+    function advanceApplication(id) {
+      const p = findProvider(id);
+      if (!p || p.status !== 'pending' || (p.progress || 1) >= 3) return false;
+      p.progress = (p.progress || 1) + 1;
+      if (p.progress === 2) {
+        p.checks = Array.from(new Set(p.checks.concat(['ID checked'], LICENSED.includes(p.trade) ? ['Licence checked'] : [])));
+        push(p.phone, 'Documents checked', 'Thanks. Our team will call you to arrange a short meeting in person.');
+      } else {
+        p.checks = Array.from(new Set(p.checks.concat(['Met in person'])));
+        push(p.phone, 'Meeting done', 'Thanks for meeting us. Your final approval is on its way.');
+      }
+      onChange();
+      return true;
+    }
+
+    function rejectProvider(id, reason) {
+      const p = findProvider(id);
+      if (!p || p.status !== 'pending') return false;
+      p.status = 'rejected';
+      p.rejectReason = String(reason || '').trim().slice(0, 200) || 'We could not verify your details.';
+      p.docs = null; p.online = false;
+      push(p.phone, 'Application not approved', p.rejectReason + ' You can fix this and apply again in the app.');
+      log({ type: 'engine', message: `Provider application declined: ${short(p.name)}` });
+      onChange();
+      return true;
+    }
+
+    function applicationStatus(p) {
+      const status = p.status || (p.verified ? 'verified' : 'pending');
+      const done = status === 'verified' ? 4 : status === 'pending' ? (p.progress || 1) : 0;
+      return { status, rejectReason: p.rejectReason || null, appliedAt: p.appliedAt || null, steps: APPLICATION_STEPS.map((label, i) => ({ label, done: i < done })) };
     }
 
     function updateProviderProfile(providerId, { bio, fee, years, languages }) {
@@ -666,8 +714,8 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
 
     function verifyProvider(id) {
       const p = findProvider(id);
-      if (!p || p.verified) return false;
-      p.verified = true;
+      if (!p || p.verified || p.status === 'rejected') return false;
+      p.verified = true; p.status = 'verified'; p.progress = 4; p.docs = null; p.rejectReason = null;
       p.checks = Array.from(new Set((p.checks || []).concat(['ID checked'], LICENSED.includes(p.trade) ? ['Licence checked'] : [], ['Met in person'])));
       push(p.phone, "You're verified", 'Go online to start receiving nearby jobs.');
       onChange();
@@ -701,7 +749,7 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED,
       api: {
         consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, createJob, accept, decline, expireOffers,
-        arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, exportData, deleteAccount,
+        arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, advanceApplication, rejectProvider, applicationStatus, exportData, deleteAccount,
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
         findProvider, findJob, label, short, norm, km, etaMin, placeName, noun
@@ -718,6 +766,14 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
 {
 const C = FixItCore;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// The provider application as the applicant sees it: a step tracker, or the reason it was declined.
+function appCard(p) {
+  const a = engine.api.applicationStatus(p);
+  if (a.status === 'rejected') return `<div class="card"><b>Your provider application was not approved</b><p class="meta">Reason: ${esc(a.rejectReason)}</p><button class="cta" data-a="reapply">Apply again</button></div>`;
+  if (a.status === 'verified') return '<div class="card"><b>You are a verified provider.</b><p class="meta">In the real app this phone now opens in provider mode.</p></div>';
+  const cur = a.steps.findIndex((x) => !x.done);
+  return `<div class="card"><b>Your provider application</b><ol class="track">${a.steps.map((x, i) => `<li class="${x.done ? 'done' : i === cur ? 'now' : ''}">${esc(x.label)}${i === cur ? ' <span class="meta">in progress</span>' : ''}</li>`).join('')}</ol><p class="meta">Move it along on the operations panel.</p></div>`;
+}
 const clock = () => { const d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const initials = (n) => String(n || '?').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 const CAT_COLOR = { 'Home repairs': '#2a6f9e', 'Cleaning and garden': '#1f8a4c', 'Appliances and cars': '#c98a00', 'Beauty and grooming': '#c74b8a' };
@@ -915,18 +971,25 @@ const cust = {
         <div class="row"><span>Use live GPS<br><span class="meta">${s.gps ? 'Sent every 8 s while the app is open' : 'Off: you set your pin by hand'}</span></span><button class="sw ${s.gps ? 'on' : ''}" data-a="gpsswitch" aria-label="Use live GPS" aria-pressed="${!!s.gps}"></button></div>
         <h4>Your data</h4><p class="meta">See everything FixIt holds about you, or delete it, at any time.</p>
         <button class="cta line" data-a="export">Download my data</button>
-        ${pr ? `<div class="card">Provider application: <b>${pr.verified ? 'verified' : 'waiting for an in-person check'}</b>${pr.verified ? '. In the real app this phone now opens in provider mode.' : '. Verify it on the operations panel.'}</div>` : '<button class="cta line" data-a="offer">Offer your services</button>'}
+        ${pr ? appCard(pr) : '<h4>Earn with FixIt</h4><button class="cta line" data-a="offer">Become a provider: apply in 3 steps</button>'}
         <button class="cta danger" data-a="del">Delete my account</button><button class="cta line" data-a="logout">Log out</button>`;
     } else if (s.screen === 'register') {
       const r = s.reg, lic = C.LICENSED.includes(r.trade);
-      main = `<button class="back" data-a="account">&larr; Back</button><h3>Offer your services</h3><p class="meta">Get nearby jobs on your phone. We check every provider in person before their first job.</p>
-        <label class="f" for="r-name">Full name</label><input id="r-name" value="${esc(r.name ?? s.name)}">
-        <label class="f" for="r-trade">Your service</label><select id="r-trade">${C.SERVICES.map((x) => `<option ${x.name === r.trade ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      main = `<button class="back" data-a="account">&larr; Back</button><h3>Become a FixIt provider</h3><p class="meta">Get nearby jobs on your phone. We check every provider in person before their first job.</p>
+        <h4>1. About you</h4>
+        <label class="f" for="r-name">Full name, as on your Omang</label><input id="r-name" value="${esc(r.name ?? s.name)}">
         <label class="f" for="r-id">Omang number</label><input id="r-id" inputmode="numeric" maxlength="9" placeholder="9 digits" value="${esc(r.id || '')}">
-        ${lic ? `<label class="f" for="r-lic">Trade licence number</label><input id="r-lic" value="${esc(r.lic || '')}" placeholder="Required for this trade">` : ''}
+        <p class="meta">Only the last 4 digits are kept on your profile. In the app you can add a photo of your Omang and a selfie for the verification team.</p>
+        <h4>2. Your work</h4>
+        <label class="f" for="r-trade">Your service</label><select id="r-trade">${C.SERVICES.map((x) => `<option ${x.name === r.trade ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+        ${lic ? `<label class="f" for="r-lic">Trade licence number</label><input id="r-lic" value="${esc(r.lic || '')}" placeholder="Required for ${esc(r.trade.toLowerCase())} work">` : ''}
+        <label class="f" for="r-years">Years of experience</label><select id="r-years">${[0, 1, 2, 3, 5, 8, 10, 15, 20].map((y) => `<option value="${y}" ${String(y) === String(r.years || 0) ? 'selected' : ''}>${y === 0 ? 'Less than a year' : y + '+ years'}</option>`).join('')}</select>
         <label class="f" for="r-fee">Call-out fee or starting price (P)</label><input id="r-fee" inputmode="numeric" value="${esc(r.fee || '')}">
+        <p class="meta">Your base is your current pin (${esc(A.placeName(this.here))}). While online, jobs come from near your live position.</p>
+        <h4>3. What happens next</h4>
+        <p class="meta">We check your Omang${lic ? ' and licence' : ''}, call you to meet in person, then approve you. You are notified at each step.</p>
         ${r.err ? `<div class="card" style="color:#9b211d">${esc(r.err)}</div>` : ''}
-        <button class="cta" data-a="register">Apply</button>`;
+        <button class="cta" data-a="register">Send my application</button>`;
     }
     const tabOn = (n) => s.screen === n || (n === 'home' && ['request', 'results', 'profile'].includes(s.screen)) || (n === 'jobs' && s.screen === 'job') || (n === 'account' && s.screen === 'register');
     this.host.innerHTML = `<div class="notch"><span>${clock()}</span><span>${s.gps ? '<span class="gps">&#9679; GPS</span> ' : ''}4G</span></div>
@@ -991,9 +1054,10 @@ const cust = {
       case 'logout': return this.reset();
       case 'close': return this.set({ modal: null });
       case 'offer': return this.go('register', { reg: { trade: 'Plumber' } });
+      case 'reapply': { const pr = engine.state.providers.find((p) => p.phone === CUST); return this.go('register', { reg: { name: pr.name, trade: pr.trade, lic: pr.licenceNo || '', fee: pr.fee || '', years: pr.years } }); }
       case 'register': {
-        const r = { name: val('r-name'), trade: val('r-trade'), id: val('r-id'), lic: val('r-lic'), fee: val('r-fee') };
-        const res = A.registerProvider({ phone: CUST, name: r.name, trade: r.trade, idNumber: r.id, licenceNo: r.lic, fee: r.fee, lat: this.here.lat, lng: this.here.lng });
+        const r = { name: val('r-name'), trade: val('r-trade'), id: val('r-id'), lic: val('r-lic'), fee: val('r-fee'), years: val('r-years') };
+        const res = A.registerProvider({ phone: CUST, name: r.name, trade: r.trade, idNumber: r.id, licenceNo: r.lic, fee: r.fee, years: r.years, lat: this.here.lat, lng: this.here.lng });
         if (!res.ok) return this.set({ reg: Object.assign(r, { err: res.msg }) });
         return this.go('account', { reg: {} });
       }
@@ -1053,7 +1117,7 @@ cust.host.addEventListener('input', (e) => {
 cust.host.addEventListener('change', (e) => {
   const s = cust.s;
   if (e.target.id === 'c-consent') { s.consent = e.target.checked; const btn = cust.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
-  if (e.target.id === 'r-trade') { const v = (id) => cust.host.querySelector('#' + id)?.value ?? ''; cust.set({ reg: { name: v('r-name'), trade: v('r-trade'), id: v('r-id'), lic: v('r-lic'), fee: v('r-fee') } }); }
+  if (e.target.id === 'r-trade') { const v = (id) => cust.host.querySelector('#' + id)?.value ?? ''; cust.set({ reg: { name: v('r-name'), trade: v('r-trade'), id: v('r-id'), lic: v('r-lic'), fee: v('r-fee'), years: v('r-years') } }); }
   if (e.target.id === 'c-photo' && e.target.files[0]) {
     s.note = cust.host.querySelector('#c-note').value; s.landmark = cust.host.querySelector('#c-lm').value;
     const img = new Image(), url = URL.createObjectURL(e.target.files[0]);
@@ -1163,8 +1227,13 @@ function renderOps() {
       : j.status === 'arrived' && other ? `<button data-o="done" data-j="${j.id}">Job done</button>` : '';
     return `<tr><td>#${j.id}</td><td>${esc(j.trade)}, ${esc(j.area)}</td><td>${p ? esc(A.short(p.name)) : ''}</td><td><span class="st s-${j.status}">${esc(A.label(j.status))}</span>${j.status === 'onway' ? ` ${j.etaMin} min` : ''}</td><td>${btns}</td></tr>`;
   }).join('')}</tbody></table></div>` : '<p class="empty">No jobs yet. Book one in the customer app.</p>';
-  const pend = st.providers.filter((p) => !p.verified);
-  document.getElementById('pending').innerHTML = pend.length ? `<table class="stack"><thead><tr><th>Name</th><th>Service</th><th>ID</th><th>Licence</th><th></th></tr></thead><tbody>${pend.map((p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.trade)}</td><td>${esc(p.idMasked)}</td><td>${esc(p.licenceNo || 'not needed')}</td><td><button data-ver="${esc(p.id)}">Verify in person</button></td></tr>`).join('')}</tbody></table>` : '<p class="empty">Nobody waiting. Apply from the customer app: Account, Offer your services.</p>';
+  const pend = st.providers.filter((p) => p.status === 'pending');
+  document.getElementById('pending').innerHTML = pend.length ? `<table class="stack"><thead><tr><th>Name</th><th>Service</th><th>ID</th><th>Licence</th><th>Progress</th><th></th></tr></thead><tbody>${pend.map((p) => {
+    const steps = A.applicationStatus(p).steps, n = steps.filter((x) => x.done).length;
+    return `<tr><td>${esc(p.name)}</td><td>${esc(p.trade)}</td><td>${esc(p.idMasked)}</td><td>${esc(p.licenceNo || 'not needed')}</td><td>${esc(steps[n - 1].label)}</td>
+      <td>${n < 3 ? `<button class="ghost" data-adv="${esc(p.id)}">${n === 1 ? 'Documents checked' : 'Met in person'}</button>` : ''}<button data-ver="${esc(p.id)}">Approve</button>
+      <button class="ghost" data-rej="${esc(p.id)}">Decline</button></td></tr>`;
+  }).join('')}</tbody></table>` : '<p class="empty">Nobody waiting. Apply from the customer app: Account, Become a provider.</p>';
   const rp = st.providers.filter((p) => p.underReview), rc = Object.values(st.users).filter((u) => u.underReview);
   document.getElementById('reviews').innerHTML = rp.length || rc.length ? [...rp.map((p) => `<div class="kpi" style="margin-bottom:6px">Provider ${esc(p.name)}: ${p.lowRatings} ratings of 2 or below</div>`), ...rc.map((u) => `<div class="kpi" style="margin-bottom:6px">Customer ${esc(u.name || 'unknown')}: ${u.lowRatings} ratings of 2 or below</div>`)].join('') : '<p class="empty">No one. Three ratings of 2 or below, either way, put a person here.</p>';
   const TAG = { push: 'Push', engine: 'Engine', review: 'Review' };
@@ -1172,6 +1241,8 @@ function renderOps() {
 }
 document.querySelector('.ops').addEventListener('click', (e) => {
   const v = e.target.closest('[data-ver]'); if (v) return A.verifyProvider(v.dataset.ver);
+  const adv = e.target.closest('[data-adv]'); if (adv) return A.advanceApplication(adv.dataset.adv);
+  const rej = e.target.closest('[data-rej]'); if (rej) return A.rejectProvider(rej.dataset.rej, 'We could not match your licence number to the register. Please check it.');
   const o = e.target.closest('[data-o]'); if (!o) return;
   const j = A.findJob(o.dataset.j);
   if (o.dataset.o === 'accept') A.accept(j.id, j.offeredTo);
