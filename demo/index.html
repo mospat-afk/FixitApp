@@ -383,7 +383,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     // map
     const dots = state.providers.filter((p) => p.verified).map((p) => {
       const color = p.id === KABO ? '#f26b21' : p.online ? '#1a73e8' : '#9aa5b1';
-      return `<circle cx="${X(p.lng).toFixed(3)}" cy="${Y(p.lat).toFixed(3)}" r="${p.id === KABO ? .32 : .2}" fill="${color}" stroke="#fff" stroke-width=".07"><title>${esc(A.short(p.name))}, ${esc(p.trade)}</title></circle>`;
+      return `<circle cx="${X(p.lng).toFixed(3)}" cy="${Y(p.lat).toFixed(3)}" r="${p.id === KABO ? .32 : .2}" fill="${color}" stroke="#fff" stroke-width=".07"><title>${esc(A.short(p.name))}, ${esc((p.trades && p.trades.length ? p.trades : [p.trade]).join(", "))}</title></circle>`;
     }).join('');
     const pins = live.concat(state.jobs.filter((j) => j.status === 'done')).map((j) => {
       const p = j.providerId && A.findProvider(j.providerId);
@@ -407,7 +407,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const apps = state.providers.filter((p) => p.status === 'pending' || p.status === 'rejected').slice().reverse();
     const ah = apps.length ? apps.map((p) => {
       const st = A.applicationStatus(p), n = st.steps.filter((x) => x.done).length;
-      return `<div class="app"><div><b>${esc(p.name)}</b> · ${esc(p.trade)} <span class="mute">${esc(p.phone)} · Omang ${esc(p.idMasked)}${p.licenceNo ? ' · licence ' + esc(p.licenceNo) : ''}</span></div>
+      return `<div class="app"><div><b>${esc(p.name)}</b> · ${esc((p.trades && p.trades.length ? p.trades : [p.trade]).join(', '))} <span class="mute">${esc(p.phone)} · Omang ${esc(p.idMasked)}${p.licenceNo ? ' · licence ' + esc(p.licenceNo) : ''}</span></div>
         ${st.status === 'pending' ? `<div class="steps" aria-label="${n} of 4 steps done">${st.steps.map((x) => `<i class="${x.done ? 'on' : ''}"></i>`).join('')}</div>
         <div class="row">${n < 3 ? `<button data-a="advance" data-id="${esc(p.id)}">${n === 1 ? 'Documents checked' : 'Met in person'}</button>` : ''}<button class="go" data-a="verify" data-id="${esc(p.id)}">Approve</button><button class="bad" data-a="reject" data-id="${esc(p.id)}">Decline</button></div>`
         : `<div class="mute">Declined: ${esc(st.rejectReason)}</div>`}</div>`;

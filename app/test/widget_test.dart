@@ -35,4 +35,15 @@ void main() {
     expect(r.application.rejectReason, 'Blurry photo');
     expect(ProviderMe.fromJson({'id': 'p1', 'name': 'Kabo', 'trade': 'Plumber', 'verified': true}).application.status, 'verified');
   });
+
+  test('a provider can offer several trades', () {
+    final p = ProviderMe.fromJson({'id': 'p1', 'name': 'Kabo', 'trade': 'Plumber', 'trades': ['Plumber', 'Tiler', 'Painter'], 'verified': true});
+    expect(p.trades, ['Plumber', 'Tiler', 'Painter']);
+    expect(p.tradesText, 'Plumber, Tiler and Painter');
+    final old = ProviderMe.fromJson({'id': 'p2', 'name': 'Tumelo', 'trade': 'Plumber'});
+    expect(old.trades, ['Plumber'], reason: 'older servers send one trade');
+    expect(old.tradesText, 'Plumber');
+    final m = MatchItem.fromJson({'id': 'p1', 'name': 'Kabo M', 'trade': 'Tiler', 'trades': ['Plumber', 'Tiler']});
+    expect(m.alsoDoes, ['Plumber']);
+  });
 }

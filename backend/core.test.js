@@ -90,3 +90,30 @@ test('provider applications move through checks, can be declined and re-applied'
   assert.ok(A.applicationStatus(now).steps.every((s) => s.done));
   assert.ok(!A.registerProvider({ phone: '74000060', name: 'Neo K', trade: 'Plumber', idNumber: '123456789', licenceNo: 'x12' }).ok, 'verified providers cannot re-apply');
 });
+
+test('a provider can offer more than one trade', () => {
+  const e = createEngine();
+  const A = e.api;
+  assert.ok(!A.registerProvider({ phone: '74000070', name: 'Kago M', trades: [], idNumber: '123456780' }).ok, 'at least one trade');
+  assert.ok(!A.registerProvider({ phone: '74000070', name: 'Kago M', trades: ['Painter', 'Astronaut'], idNumber: '123456780' }).ok, 'only known trades');
+  assert.ok(!A.registerProvider({ phone: '74000070', name: 'Kago M', trades: ['Painter', 'Tiler', 'Gardener', 'Handyman', 'Carpenter', 'Locksmith'], idNumber: '123456780' }).ok, 'five at most');
+  const noLic = A.registerProvider({ phone: '74000070', name: 'Kago M', trades: ['Painter', 'Electrician'], idNumber: '123456780' });
+  assert.ok(!noLic.ok && /electrician/.test(noLic.msg), 'any licensed trade needs the licence');
+  const r = A.registerProvider({ phone: '74000070', name: 'Kago M', trades: ['Painter', 'Electrician', 'Painter'], idNumber: '123456780', licenceNo: 'EL-9' });
+  assert.ok(r.ok);
+  assert.deepStrictEqual(r.provider.trades, ['Painter', 'Electrician'], 'duplicates dropped, order kept');
+  assert.strictEqual(r.provider.trade, 'Painter', 'first trade is the main one');
+  A.verifyProvider(r.provider.id);
+  assert.ok(r.provider.checks.includes('Licence checked'));
+  A.setOnline(r.provider.id, true);
+  A.updateLocation(r.provider.id, -24.655, 25.91);
+  assert.ok(A.match('Painter', -24.655, 25.91).some((x) => x.p.id === r.provider.id), 'matched as a painter');
+  assert.ok(A.match('Electrician', -24.655, 25.91).some((x) => x.p.id === r.provider.id), 'matched as an electrician');
+  assert.ok(!A.match('Plumber', -24.655, 25.91).some((x) => x.p.id === r.provider.id), 'not for trades not chosen');
+  assert.strictEqual(A.profile(r.provider.id, null, null, 'Electrician').trade, 'Electrician');
+  assert.deepStrictEqual(A.profile(r.provider.id, null, null).trades, ['Painter', 'Electrician']);
+  // older clients still send one trade
+  assert.deepStrictEqual(A.registerProvider({ phone: '74000071', name: 'Old App', trade: 'Gardener', idNumber: '123456781' }).provider.trades, ['Gardener']);
+  // seeded providers with a second trade
+  assert.ok(A.match('Tiler', -24.669, 25.971).some((x) => x.p.id === 'p1'), 'Kabo also tiles');
+});

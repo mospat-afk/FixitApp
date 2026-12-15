@@ -137,7 +137,7 @@ class _JobScreenState extends State<JobScreen> {
         if (p != null && j.isLive) ...[
           const SizedBox(height: 12),
           Outlined(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(providerId: p.id))),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(providerId: p.id, trade: j.trade))),
             child: Row(children: [
               Avatar(name: p.name, color: color),
               const SizedBox(width: 12),

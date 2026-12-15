@@ -388,8 +388,8 @@ class AppState extends ChangeNotifier {
     return (list as List).whereType<Map<String, dynamic>>().map(MatchItem.fromJson).toList();
   }
 
-  Future<Profile> profile(String providerId) async {
-    final j = await api.get('/api/providers/$providerId/profile', {'lat': myLocation.latitude, 'lng': myLocation.longitude});
+  Future<Profile> profile(String providerId, {String? trade}) async {
+    final j = await api.get('/api/providers/$providerId/profile', {'lat': myLocation.latitude, 'lng': myLocation.longitude, 'trade': trade});
     return Profile.fromJson(j as Map<String, dynamic>);
   }
 
@@ -449,7 +449,7 @@ class AppState extends ChangeNotifier {
   /// Applies to work as a provider. Document photos are data URLs, seen only by the verification team.
   Future<void> registerAsProvider({
     required String name,
-    required String trade,
+    required List<String> trades,
     required String idNumber,
     required LatLng base,
     String licenceNo = '',
@@ -463,7 +463,8 @@ class AppState extends ChangeNotifier {
   }) async {
     final m = await api.post('/api/provider/register', {
       'name': name,
-      'trade': trade,
+      'trades': trades,
+      'trade': trades.first, // for servers that know only one trade
       'idNumber': idNumber,
       'licenceNo': licenceNo,
       'fee': fee,

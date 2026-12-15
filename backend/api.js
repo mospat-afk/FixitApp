@@ -44,7 +44,7 @@
       return {
         phone, name: p ? p.name : u.name || null, role: p ? 'provider' : 'customer', locationConsent: u.locationConsent || null,
         provider: p ? {
-          id: p.id, name: p.name, trade: p.trade, verified: p.verified, online: p.online, rating: p.rating, ratingCount: p.ratingCount,
+          id: p.id, name: p.name, trade: p.trade, trades: engine.tradesOf(p), verified: p.verified, online: p.online, rating: p.rating, ratingCount: p.ratingCount,
           fee: p.fee, price: svc(p.trade).price, bio: p.bio, years: p.years, languages: p.languages, checks: p.checks, lat: p.lat, lng: p.lng,
           licenceNo: p.licenceNo || null, application: engine.api.applicationStatus(p)
         } : null
@@ -74,7 +74,7 @@
       const accepted = j.providerId && ['onway', 'arrived'].includes(j.status);
       return Object.assign(base, {
         loc: j.loc, landmark: j.landmark, hasPhoto: !!j.photo, shared: !!j.shareToken,
-        provider: p ? { id: p.id, name: A.short(p.name), trade: p.trade, rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(p.trade).price, phone: accepted ? p.phone : null } : null,
+        provider: p ? { id: p.id, name: A.short(p.name), trade: j.trade, trades: engine.tradesOf(p), rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(j.trade).price, phone: accepted ? p.phone : null } : null,
         track: A.track(j.id, phone)
       });
     }
@@ -188,13 +188,14 @@
       if (path.startsWith('/admin/')) {
         if (!adminOk(headers)) return ok(403, { error: 'forbidden' });
         const post = method === 'POST';
-        if (path === '/admin/providers') return ok(200, state.providers.map(({ id, name, phone, trade, verified, online, idMasked }) => ({ id, name, phone, trade, verified, online, idMasked })));
+        if (path === '/admin/providers') return ok(200, state.providers.map((p) => ({ id: p.id, name: p.name, phone: p.phone, trade: p.trade, trades: engine.tradesOf(p), verified: p.verified, online: p.online, idMasked: p.idMasked })));
         if (path === '/admin/applications') return ok(200, state.providers
           .filter((p) => p.status === 'pending' || p.status === 'rejected')
           .sort((a, b) => (b.appliedAt || 0) - (a.appliedAt || 0))
           .map((p) => Object.assign({
-            id: p.id, name: p.name, phone: p.phone, trade: p.trade, idMasked: p.idMasked, licenceNo: p.licenceNo, years: p.years, languages: p.languages,
-            fee: p.fee, bio: p.bio, lat: p.lat, lng: p.lng, area: A.placeName(p), licensed: engine.LICENSED.includes(p.trade),
+            id: p.id, name: p.name, phone: p.phone, trade: p.trade, trades: engine.tradesOf(p), idMasked: p.idMasked, licenceNo: p.licenceNo, years: p.years, languages: p.languages,
+            fee: p.fee, bio: p.bio, lat: p.lat, lng: p.lng, area: A.placeName(p), licensed: engine.tradesOf(p).some((t) => engine.LICENSED.includes(t)),
+            licensedTrades: engine.tradesOf(p).filter((t) => engine.LICENSED.includes(t)),
             docs: Object.keys(p.docs || {}).filter((k) => p.docs[k])
           }, A.applicationStatus(p))));
         if ((m = path.match(/^\/admin\/applications\/([\w-]+)\/docs\/(idPhoto|selfie|licencePhoto)$/))) {
@@ -238,13 +239,13 @@
         if (q('sort') === 'top') list.sort((a, b) => b.p.rating - a.p.rating || a.km - b.km);
         if (q('sort') === 'price') list.sort((a, b) => a.p.fee - b.p.fee || a.km - b.km);
         return ok(200, list.slice(0, 10).map(({ p, km, eta }) => ({
-          id: p.id, name: A.short(p.name), trade: p.trade, rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(p.trade).price,
+          id: p.id, name: A.short(p.name), trade: q('trade'), trades: engine.tradesOf(p), rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(q('trade')).price,
           verified: p.verified, km, eta, latestReview: (p.reviews || []).find((r) => r.text) || null
         })));
       }
       if (method === 'GET' && (m = path.match(/^\/api\/providers\/([\w-]+)\/profile$/))) {
         const lat = q('lat') == null ? null : Number(q('lat')), lng = q('lng') == null ? null : Number(q('lng'));
-        const pr = A.profile(m[1], lat, lng);
+        const pr = A.profile(m[1], lat, lng, q('trade') || null);
         return pr ? ok(200, pr) : ok(404, { error: 'not found' });
       }
       if (method === 'POST' && path === '/api/jobs') {
@@ -259,7 +260,7 @@
       if (method === 'POST' && path === '/api/provider/register') {
         if (prov && prov.status !== 'rejected') return ok(400, { error: 'Already registered as a provider.' });
         const r = A.registerProvider({
-          phone, name: body.name, trade: body.trade, lat: body.lat, lng: body.lng, idNumber: body.idNumber, licenceNo: body.licenceNo, fee: body.fee, bio: body.bio,
+          phone, name: body.name, trade: body.trade, trades: body.trades, lat: body.lat, lng: body.lng, idNumber: body.idNumber, licenceNo: body.licenceNo, fee: body.fee, bio: body.bio,
           years: body.years, languages: body.languages, idPhoto: body.idPhoto, selfie: body.selfie, licencePhoto: body.licencePhoto
         });
         return r.ok ? ok(201, meView(phone)) : ok(400, { error: r.msg });

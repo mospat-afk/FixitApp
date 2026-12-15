@@ -8,8 +8,11 @@ import '../ui/widgets.dart';
 
 /// A provider's public profile: checks, ratings and reviews, before or during a booking.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.providerId, this.onBook});
+  const ProfileScreen({super.key, required this.providerId, this.trade, this.onBook});
   final String providerId;
+
+  /// The trade the customer is booking for: prices and labels follow it when the provider offers several.
+  final String? trade;
 
   /// Shown as a Book button when the profile is opened from search results.
   final VoidCallback? onBook;
@@ -24,7 +27,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<AppState>().profile(widget.providerId);
+    _future = context.read<AppState>().profile(widget.providerId, trade: widget.trade);
   }
 
   @override
@@ -50,7 +53,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(p.name, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-                      Muted('${p.trade} · based in ${p.areas.isEmpty ? 'Gaborone' : p.areas.first}'),
+                      Muted('${joinTrades(p.trades.isEmpty ? [p.trade] : p.trades)} · based in ${p.areas.isEmpty ? 'Gaborone' : p.areas.first}'),
                     ]),
                   ),
                 ]),

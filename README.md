@@ -14,7 +14,7 @@ The prototype: customer app, provider app and operations map side by side, on si
 
 Provider registration: "Join as a service provider" on the login screen, the 3-step application, the application tracker, and a declined application with the team's reason.
 
-![Join as a provider, step 1 About you, step 2 Your service, step 3 Check and send, the application tracker, a declined application](docs/screenshots/provider-registration.png)
+![Join as a provider, step 1 About you, step 2 Your trade, step 3 Check and send, the application tracker, a declined application](docs/screenshots/provider-registration.png)
 
 ![The /admin verification page with one application](docs/screenshots/admin-verification.png)
 
@@ -105,7 +105,7 @@ CI runs the engine rules, the API test, `flutter analyze`, `flutter test`, the A
 **Provider mode**
 - **Provider registration**: "Join as a service provider" on the login screen (or "Become a provider" from a customer account) opens a 3-step application:
   1. *About you*: full name, Omang number, and optional photos of the Omang and a selfie for the verification team.
-  2. *Your service*: what you do, trade licence number and optional licence photo (required for electricians, plumbers and pest control), years of experience, languages, fee, about, and a base pin on the map.
+  2. *Your trade*: every trade you do, up to five (the first is your main trade; customers searching for any of them can find you), trade licence number and optional licence photo (required if any chosen trade is electrician, plumber or pest control), years of experience, languages, fee, about, and a base pin on the map.
   3. *Check and send*: a summary with tap-to-edit lines, what happens next, and the provider agreement.
 - Application tracker: received, documents checked, met in person, verified, with a notification at each step. A declined application shows the team's reason and an "Apply again" button with the details filled in.
 - Online switch. Location is shared only while online with the app open.

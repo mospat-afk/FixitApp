@@ -227,6 +227,13 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
 <script>
 {
 const C = FixItCore;
+// Trades picked in the registration list, keeping the order they were first chosen (the first is the main trade).
+function pickedTrades() {
+  const el = cust.host.querySelector("#r-trade");
+  if (!el) return [];
+  const now = [...el.selectedOptions].map((o) => o.value), prev = (cust.s.reg && cust.s.reg.trades) || [];
+  return prev.filter((t) => now.includes(t)).concat(now.filter((t) => !prev.includes(t))).slice(0, 5);
+}
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // The provider application as the applicant sees it: a step tracker, or the reason it was declined.
 function appCard(p) {
@@ -436,15 +443,15 @@ const cust = {
         ${pr ? appCard(pr) : '<h4>Earn with FixIt</h4><button class="cta line" data-a="offer">Become a provider: apply in 3 steps</button>'}
         <button class="cta danger" data-a="del">Delete my account</button><button class="cta line" data-a="logout">Log out</button>`;
     } else if (s.screen === 'register') {
-      const r = s.reg, lic = C.LICENSED.includes(r.trade);
+      const r = s.reg, rt = r.trades || (r.trade ? [r.trade] : []), licT = rt.filter((t) => C.LICENSED.includes(t)), lic = licT.length > 0;
       main = `<button class="back" data-a="account">&larr; Back</button><h3>Become a FixIt provider</h3><p class="meta">Get nearby jobs on your phone. We check every provider in person before their first job.</p>
         <h4>1. About you</h4>
         <label class="f" for="r-name">Full name, as on your Omang</label><input id="r-name" value="${esc(r.name ?? s.name)}">
         <label class="f" for="r-id">Omang number</label><input id="r-id" inputmode="numeric" maxlength="9" placeholder="9 digits" value="${esc(r.id || '')}">
         <p class="meta">Only the last 4 digits are kept on your profile. In the app you can add a photo of your Omang and a selfie for the verification team.</p>
         <h4>2. Your work</h4>
-        <label class="f" for="r-trade">Your service</label><select id="r-trade">${C.SERVICES.map((x) => `<option ${x.name === r.trade ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
-        ${lic ? `<label class="f" for="r-lic">Trade licence number</label><input id="r-lic" value="${esc(r.lic || '')}" placeholder="Required for ${esc(r.trade.toLowerCase())} work">` : ''}
+        <label class="f" for="r-trade">Your trade <span style="font-weight:400">(choose one or more, up to 5; the first is your main trade)</span></label><select id="r-trade" multiple size="6">${C.SERVICES.map((x) => `<option ${rt.includes(x.name) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+        ${lic ? `<label class="f" for="r-lic">Trade licence number</label><input id="r-lic" value="${esc(r.lic || '')}" placeholder="Required for ${esc(licT.join(', ').toLowerCase())} work">` : ''}
         <label class="f" for="r-years">Years of experience</label><select id="r-years">${[0, 1, 2, 3, 5, 8, 10, 15, 20].map((y) => `<option value="${y}" ${String(y) === String(r.years || 0) ? 'selected' : ''}>${y === 0 ? 'Less than a year' : y + '+ years'}</option>`).join('')}</select>
         <label class="f" for="r-fee">Call-out fee or starting price (P)</label><input id="r-fee" inputmode="numeric" value="${esc(r.fee || '')}">
         <p class="meta">Your base is your current pin (${esc(A.placeName(this.here))}). While online, jobs come from near your live position.</p>
@@ -515,11 +522,11 @@ const cust = {
       case 'delyes': A.deleteAccount(CUST); return this.reset();
       case 'logout': return this.reset();
       case 'close': return this.set({ modal: null });
-      case 'offer': return this.go('register', { reg: { trade: 'Plumber' } });
-      case 'reapply': { const pr = engine.state.providers.find((p) => p.phone === CUST); return this.go('register', { reg: { name: pr.name, trade: pr.trade, lic: pr.licenceNo || '', fee: pr.fee || '', years: pr.years } }); }
+      case 'offer': return this.go('register', { reg: { trades: ['Plumber'] } });
+      case 'reapply': { const pr = engine.state.providers.find((p) => p.phone === CUST); return this.go('register', { reg: { name: pr.name, trades: pr.trades || [pr.trade], lic: pr.licenceNo || '', fee: pr.fee || '', years: pr.years } }); }
       case 'register': {
-        const r = { name: val('r-name'), trade: val('r-trade'), id: val('r-id'), lic: val('r-lic'), fee: val('r-fee'), years: val('r-years') };
-        const res = A.registerProvider({ phone: CUST, name: r.name, trade: r.trade, idNumber: r.id, licenceNo: r.lic, fee: r.fee, years: r.years, lat: this.here.lat, lng: this.here.lng });
+        const r = { name: val('r-name'), trades: pickedTrades(), id: val('r-id'), lic: val('r-lic'), fee: val('r-fee'), years: val('r-years') };
+        const res = A.registerProvider({ phone: CUST, name: r.name, trades: r.trades, idNumber: r.id, licenceNo: r.lic, fee: r.fee, years: r.years, lat: this.here.lat, lng: this.here.lng });
         if (!res.ok) return this.set({ reg: Object.assign(r, { err: res.msg }) });
         return this.go('account', { reg: {} });
       }
@@ -579,7 +586,7 @@ cust.host.addEventListener('input', (e) => {
 cust.host.addEventListener('change', (e) => {
   const s = cust.s;
   if (e.target.id === 'c-consent') { s.consent = e.target.checked; const btn = cust.host.querySelector('[data-a=verify]'); if (btn) btn.disabled = !(s.consent && s.code === s.sent); }
-  if (e.target.id === 'r-trade') { const v = (id) => cust.host.querySelector('#' + id)?.value ?? ''; cust.set({ reg: { name: v('r-name'), trade: v('r-trade'), id: v('r-id'), lic: v('r-lic'), fee: v('r-fee'), years: v('r-years') } }); }
+  if (e.target.id === 'r-trade') { const v = (id) => cust.host.querySelector('#' + id)?.value ?? ''; cust.set({ reg: { name: v('r-name'), trades: pickedTrades(), id: v('r-id'), lic: v('r-lic'), fee: v('r-fee'), years: v('r-years') } }); }
   if (e.target.id === 'c-photo' && e.target.files[0]) {
     s.note = cust.host.querySelector('#c-note').value; s.landmark = cust.host.querySelector('#c-lm').value;
     const img = new Image(), url = URL.createObjectURL(e.target.files[0]);

@@ -387,7 +387,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 item: item,
                 color: color,
                 onProfile: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ProfileScreen(providerId: item.id, onBook: () => _book(item.id)),
+                  builder: (_) => ProfileScreen(providerId: item.id, trade: item.trade, onBook: () => _book(item.id)),
                 )),
                 onBook: _booking ? () {} : () => _book(item.id),
               ),
