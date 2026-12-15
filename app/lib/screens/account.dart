@@ -10,6 +10,7 @@ import '../state/app_state.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'job_screen.dart';
+import 'report_screen.dart';
 import 'provider.dart';
 import 'provider_apply.dart';
 
@@ -53,6 +54,8 @@ class JobsTab extends StatelessWidget {
             ]),
           ),
           if (s.isProvider && (j.status == 'done' || j.status == 'rated') && j.customerRating == null) ...[const SizedBox(height: 6), RateCustomer(job: j)],
+          if (s.isProvider && j.query != null) ...[const SizedBox(height: 6), QueryCard(query: j.query!, forProvider: true)],
+          if (!s.isProvider && j.query != null && j.query!.open) ...[const SizedBox(height: 4), const Muted('Problem reported: our team is looking into it.', size: 13)],
           const SizedBox(height: 8),
         ],
       ]),

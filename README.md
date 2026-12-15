@@ -100,6 +100,8 @@ CI runs the engine rules, the API test, `flutter analyze`, `flutter test`, the A
 - Live job screen: 30-second countdown while the provider decides, automatic hand-over to the next nearest, then the provider moving on the map with ETA and distance, arrival detected by GPS, call, cancel.
 - Share my trip: a link for a family member showing who is coming and where they are (destination only to about 500 m), valid until the job ends.
 - Rate 1 to 5 stars with a written review, which appears on the provider's profile.
+- **FixIt Protect**: a switch on the booking form, on by default. It covers damage to the customer's property during the job and work that fails within 7 days, up to a limit. The name, fee, limit, number of days and insurer are server settings (`COVER_NAME`, `COVER_FEE`, `COVER_LIMIT`, `COVER_DAYS`, `COVER_INSURER`); the defaults (included free, up to P5,000, 7 days) are example figures to replace with what your insurer partner agrees. The terms are fixed on each job when it is booked.
+- **Report a problem**: from the job, from the provider's arrival until 7 days after it ends (or a no-show once a provider accepted). The customer picks what went wrong (not fixed, poor work, damage, no-show, overcharged, behaviour or safety, something else), describes it, adds an optional photo and, on a protected job, a claim amount (capped at the limit). The provider is notified, sees the report (not the amount) and replies from their Jobs tab. The operations team decides in `/admin`, under *Customer queries*: send another provider free (a follow-up job goes to the nearest other provider), the provider refunds the call-out, pay the claim, or not upheld. Both sides are notified. An upheld query counts against the provider: two, or one upheld safety report, put them on the review list. A rating of 2 or less suggests reporting a problem.
 - Jobs history; account with GPS switch, download my data, delete my account; "Become a provider" to apply.
 
 **Provider mode**
@@ -168,7 +170,8 @@ Emulators start in California, so first set each one's location to Gaborone (abo
 | Map tiles | Switch from OpenStreetMap's own servers to a tile provider with a key (`TILE_URL`) |
 | Data | Move from `data.json` to PostgreSQL with PostGIS, keep live positions in Redis, encrypt Omang numbers |
 | Security | HTTPS only; remove `usesCleartextTraffic` and `NSAllowsLocalNetworking`; rate limits; login codes by SMS (`NODE_ENV=production`) |
-| Admin | The `/admin` page covers provider verification and the review list; add staff accounts, disputes and support. Move document photos to encrypted storage |
+| Admin | The `/admin` page covers provider verification, trade licence checks, customer queries and the review list; add staff accounts and a support line. Move document and problem photos to encrypted storage |
+| FixIt Protect | Sign with a licensed insurer, set `COVER_*` to the agreed terms, publish the policy wording in the app, and pay claims outside the app (the app records the decision, it does not move money) |
 | Store review | Location explanation screen (built in), privacy labels matching the privacy notice, Google Play's foreground-service declaration for the trip notification |
 | Testing | Low-cost Android phones on slow data, battery use during trips, Setswana text |
 

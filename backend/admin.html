@@ -33,7 +33,7 @@ input,textarea{font:inherit;border:1px solid #c9d2db;border-radius:9px;padding:8
 .top .who{flex:1;min-width:220px}
 .who b{font-size:17px}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;margin-left:6px;vertical-align:2px}
-.tag.pending{background:#fff1e6;color:#a6460f}.tag.rejected{background:#fdecec;color:var(--bad)}
+.tag.pending{background:#fff1e6;color:#a6460f}.tag.rejected{background:#fdecec;color:var(--bad)}.tag.verified{background:#e7f5ec;color:#1f6f3f}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:10px 0 0;font-size:14px}
 dt{color:var(--mute)}dd{margin:0}
 .steps{display:flex;gap:0;margin:14px 0 4px;font-size:12.5px}
@@ -60,7 +60,7 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
   const $ = (id) => document.getElementById(id);
   const DOC_NAMES = { idPhoto: 'Omang photo', selfie: 'Selfie', licencePhoto: 'Licence photo' };
   let token = sessionStorage.getItem('fixit-admin') || '';
-  let apps = [], tradeReqs = [], reviews = { providers: [], customers: [] }, filter = 'pending', rejecting = null;
+  let apps = [], tradeReqs = [], queries = [], reviews = { providers: [], customers: [] }, filter = 'pending', rejecting = null;
   const shown = {}; // id -> { doc: dataUrl }
 
   const toast = (t) => { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), 2600); };
@@ -84,7 +84,7 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
 
   async function load() {
     try {
-      [apps, tradeReqs, reviews] = await Promise.all([call('/admin/applications'), call('/admin/trade-requests'), call('/admin/reviews')]);
+      [apps, tradeReqs, queries, reviews] = await Promise.all([call('/admin/applications'), call('/admin/trade-requests'), call('/admin/queries'), call('/admin/reviews')]);
       render();
     } catch (e) { if (e.message !== 'forbidden') toast(e.message); }
   }
@@ -116,6 +116,24 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
       <div class="docs">${docs}</div>${acts}</article>`;
   }
 
+  const OUTCOMES = { redo: 'Send another provider, free', refund: 'Provider refunds the call-out', claim_paid: 'Pay the claim', not_upheld: 'Not upheld' };
+  function queryCard(q) {
+    const when = (t) => t ? esc(new Date(t).toLocaleString()) : '-';
+    const tl = q.timeline.map((e) => `<dt>${esc(e.by === 'team' ? 'FixIt team' : e.by === 'provider' ? 'Provider' : 'Customer')}</dt><dd>${esc(e.text)} <span class="mute">${when(e.at)}</span></dd>`).join('');
+    const acts = q.status !== 'open' ? `<div class="mute">Decided ${when(q.resolvedAt)}: ${esc(q.outcomeLabel)}${q.followUpJobId ? ` · follow-up job #${esc(q.followUpJobId)}` : ''}</div>`
+      : `<div class="acts">${Object.entries(OUTCOMES).filter(([k]) => k !== 'claim_paid' || q.claim).map(([k, l]) => `<button class="${k === 'not_upheld' ? 'bad' : k === 'claim_paid' ? 'go' : ''}" data-qact="${k}" data-id="${esc(q.id)}">${esc(l)}${k === 'claim_paid' ? ' (P' + esc(q.claim.amount) + ')' : ''}</button>`).join('')}</div>`;
+    return `<article class="card"><div class="who"><b>${esc(q.id)} · job #${esc(q.jobId)} · ${esc(q.reasonLabel)}</b>
+      <span class="tag ${q.status === 'open' ? 'pending' : 'verified'}">${q.urgent && q.status === 'open' ? 'urgent' : esc(q.status)}</span>
+      <div class="mute">${esc(q.trade)} · ${esc(q.area || '')} · reported ${when(q.createdAt)}</div></div>
+      <dl><dt>Customer</dt><dd>${esc(q.customerName || '-')} · ${esc(q.customerPhone)}</dd>
+      <dt>Provider</dt><dd>${q.provider ? esc(q.provider.name) + ' · ' + esc(q.provider.phone) + ' · upheld before: ' + esc(q.provider.upheldCases) : '-'}</dd>
+      <dt>Cover</dt><dd>${q.cover ? esc(q.cover.name) + ', up to P' + esc(q.cover.limit) : 'Booked without cover'}</dd>
+      ${q.claim ? `<dt>Claim</dt><dd>P${esc(q.claim.amount)}${q.claim.asked > q.claim.amount ? ' (asked P' + esc(q.claim.asked) + ', capped at the limit)' : ''} · ${esc(q.claim.status)}</dd>` : ''}
+      ${tl}</dl>
+      ${q.hasPhoto ? (shown[q.id]?.photo ? `<div class="docs"><figure><img src="${esc(shown[q.id].photo)}" alt="Photo from the customer"><figcaption>Customer's photo</figcaption></figure></div>` : `<div class="docs"><button data-qphoto="${esc(q.id)}">View the customer's photo</button></div>`) : ''}
+      ${acts}</article>`;
+  }
+
   function render() {
     $('hdr').innerHTML = '<button id="refresh">Refresh</button> <button id="out">Sign out</button>';
     $('refresh').onclick = load;
@@ -129,6 +147,9 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
         <button data-f="pending" aria-pressed="${filter === 'pending'}">Waiting (${counts.pending})</button>
         <button data-f="rejected" aria-pressed="${filter === 'rejected'}">Declined (${counts.rejected})</button></div>
       ${list.length ? list.map(card).join('') : `<div class="empty">${filter === 'pending' ? 'No applications waiting.' : 'No declined applications.'}</div>`}
+      <h2>Customer queries (${queries.filter((q) => q.status === 'open').length} open)</h2>
+      <div class="mute">Problems customers reported, with any FixIt Protect claim. Read the provider's reply before deciding. A decision other than "not upheld" counts against the provider; two, or one upheld safety report, put them under review.</div>
+      ${queries.length ? queries.map(queryCard).join('') : '<div class="empty">No customer queries.</div>'}
       <h2>New trades to check (${tradeReqs.length})</h2>
       <div class="mute">Verified providers asking to add a trade that needs a licence. Check the licence before approving. Trades without a licence are added at once.</div>
       ${tradeReqs.length ? tradeReqs.map((t) => `<article class="card"><div class="who"><b>${esc(t.name)}</b> asks to add <b>${esc(t.trade)}</b>
@@ -152,6 +173,23 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
     if (b.dataset.doc) {
       try { const r = await call(`/admin/applications/${encodeURIComponent(b.dataset.id)}/docs/${b.dataset.doc}`); (shown[b.dataset.id] ||= {})[b.dataset.doc] = r.photo; render(); }
       catch (err) { if (err.message !== 'forbidden') toast(err.message); }
+      return;
+    }
+    if (b.dataset.qphoto) {
+      try { const r = await call(`/admin/queries/${encodeURIComponent(b.dataset.qphoto)}/photo`); (shown[b.dataset.qphoto] ||= {}).photo = r.photo; render(); }
+      catch (err) { if (err.message !== 'forbidden') toast(err.message); }
+      return;
+    }
+    if (b.dataset.qact) {
+      const { qact, id } = b.dataset;
+      const note = prompt(`${OUTCOMES[qact]}. A note the customer and provider will see (optional)`, '');
+      if (note === null) return;
+      b.disabled = true;
+      try {
+        await call(`/admin/queries/${encodeURIComponent(id)}/resolve`, { method: 'POST', body: JSON.stringify({ outcome: qact, note }) });
+        toast('Decided. The customer and the provider were notified.');
+        await load();
+      } catch (err) { if (err.message !== 'forbidden') toast(err.message); b.disabled = false; }
       return;
     }
     if (b.dataset.tact) {

@@ -33,6 +33,26 @@
   const ARRIVE_KM = 0.08;
   const CITY_KMH = 28;
   const LOW_RATINGS_FOR_REVIEW = 3; // three ratings of 2 or below trigger a review, both ways
+  const UPHELD_FOR_REVIEW = 2; // two upheld customer queries put a provider under review
+
+  // FixIt Protect: cover a customer can keep on for a booking. The figures are settings, agreed with the insurer partner.
+  const COVER_DEFAULTS = { name: 'FixIt Protect', fee: 0, limit: 5000, days: 7, insurer: '' };
+  // What a customer can report about a job. `claim` reasons can carry a claim under FixIt Protect.
+  const CASE_REASONS = [
+    { id: 'not_fixed', label: "The problem isn't fixed", claim: true },
+    { id: 'poor_work', label: 'Poor quality work', claim: true },
+    { id: 'damage', label: 'Damage to my property', claim: true },
+    { id: 'no_show', label: "The provider didn't come", claim: false },
+    { id: 'overcharged', label: 'Charged more than agreed', claim: false },
+    { id: 'conduct', label: 'Behaviour or safety', claim: false, urgent: true },
+    { id: 'other', label: 'Something else', claim: false }
+  ];
+  const CASE_OUTCOMES = {
+    redo: 'Another provider sent to fix it, free of charge',
+    refund: 'Call-out fee refunded by the provider',
+    claim_paid: 'Claim paid under FixIt Protect',
+    not_upheld: 'Not upheld'
+  };
 
   // ---------- sample profiles and reviews (demo data) ----------
   const REVIEWS = {
@@ -134,6 +154,9 @@
     const log = opts.log || (() => {});
     const onChange = opts.onChange || (() => {});
     const pushOut = opts.push || (() => {});
+    const COVER = Object.assign({}, COVER_DEFAULTS, opts.cover || {});
+    state.cases = state.cases || [];
+    state.nextCaseId = state.nextCaseId || 101;
 
     const norm = (ph) => {
       let s = String(ph || '').replace(/[^\d+]/g, '');
@@ -220,7 +243,7 @@
     // A problem photo, kept small: a JPEG or PNG data URL from the phone's camera or gallery.
     const cleanPhoto = (ph) => (typeof ph === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ph) && ph.length <= 900000 ? ph : null);
 
-    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId, photo }) {
+    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId, photo, protect, followUpOf, exclude }) {
       phone = norm(phone);
       const u = ensureUser(phone, name);
       const job = {
@@ -228,11 +251,14 @@
         loc: { lat, lng }, landmark: landmark || '', area: placeName({ lat, lng }),
         status: 'new', offeredTo: null, offerExpires: null, providerId: null, declined: [], rating: null,
         distKm: null, etaMin: null, trail: [], createdAt: now(), history: [],
-        photo: cleanPhoto(photo), customerRating: null, shareToken: null
+        photo: cleanPhoto(photo), customerRating: null, shareToken: null,
+        // FixIt Protect is on unless the customer turned it off; the terms are fixed at booking time.
+        cover: protect === false ? null : { name: COVER.name, fee: COVER.fee, limit: COVER.limit, days: COVER.days },
+        followUpOf: followUpOf || null
       };
       state.jobs.push(job);
-      log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}` });
-      const first = providerId ? findProvider(providerId) : (match(trade, lat, lng)[0] || {}).p;
+      log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}${job.cover ? ' (protected)' : ''}${followUpOf ? `, free follow-up for #${followUpOf}` : ''}` });
+      const first = providerId ? findProvider(providerId) : (match(trade, lat, lng, exclude)[0] || {}).p;
       if (first) offer(job, first); else noneFree(job);
       onChange();
       return job;
@@ -569,12 +595,101 @@
       return true;
     }
 
+    // ---------- customer queries and FixIt Protect claims ----------
+    const reasonOf = (id) => CASE_REASONS.find((r) => r.id === id);
+    const findCase = (id) => state.cases.find((c) => c.id === id);
+    const caseFor = (jobId) => state.cases.slice().reverse().find((c) => String(c.jobId) === String(jobId)) || null;
+    const jobEndedAt = (job) => { const h = job.history.filter((x) => ['done', 'rated', 'cancelled'].includes(x.status)); return h.length ? h[0].at : null; };
+    // A customer can report a problem from the provider's arrival until COVER.days after the job ended,
+    // and a no-show once a provider accepted.
+    function canReport(job) {
+      if (!job.providerId) return false;
+      if (caseFor(job.id) && caseFor(job.id).status === 'open') return false;
+      if (['onway', 'arrived'].includes(job.status)) return true;
+      const ended = jobEndedAt(job);
+      return ['done', 'rated', 'cancelled'].includes(job.status) && ended != null && now() - ended <= COVER.days * 86400000;
+    }
+
+    function openCase({ jobId, phone, reason, details, photo, claimAmount }) {
+      const job = findJob(jobId);
+      if (!job || job.customerPhone !== norm(phone)) return { ok: false, msg: 'Job not found.' };
+      if (!canReport(job)) return { ok: false, msg: caseFor(job.id) && caseFor(job.id).status === 'open' ? 'You already reported a problem with this job. We will be in touch.' : `Problems can be reported up to ${COVER.days} days after a job.` };
+      const r = reasonOf(reason);
+      if (!r) return { ok: false, msg: 'Choose what went wrong.' };
+      details = String(details || '').trim().slice(0, 1000);
+      if (details.length < 10) return { ok: false, msg: 'Tell us a little more about what happened.' };
+      if (r.id === 'no_show' && !['onway', 'cancelled'].includes(job.status)) return { ok: false, msg: 'This provider arrived at your pin. Choose another reason.' };
+      let claim = null;
+      const amount = Math.round(Number(claimAmount) || 0);
+      if (amount > 0) {
+        if (!job.cover) return { ok: false, msg: 'This job was booked without FixIt Protect, so there is no claim to make. We will still look into it.' };
+        if (!r.claim) return { ok: false, msg: 'A claim can be made for damage, poor work or a problem that is not fixed.' };
+        claim = { amount: Math.min(amount, job.cover.limit), asked: amount, status: 'pending' };
+      }
+      const prov = findProvider(job.providerId);
+      const c = {
+        id: 'Q' + state.nextCaseId++, jobId: job.id, trade: job.trade, customerPhone: job.customerPhone, customerName: job.customerName,
+        providerId: job.providerId, reason: r.id, details, photo: cleanPhoto(photo), claim, urgent: !!r.urgent,
+        status: 'open', outcome: null, note: null, createdAt: now(), resolvedAt: null, followUpJobId: null,
+        timeline: [{ at: now(), by: 'customer', text: `${r.label}: ${details}` }]
+      };
+      state.cases.push(c);
+      log({ type: r.urgent ? 'review' : 'engine', message: `Query ${c.id} on #${job.id}: ${r.label}${claim ? `, claim P${claim.amount}` : ''}${r.urgent ? ' (urgent)' : ''}` });
+      push(job.customerPhone, 'We got your report', `Our team will look into job #${job.id} and get back to you${claim ? ' about your claim' : ''}.`, { jobId: job.id, caseId: c.id });
+      push(prov.phone, 'A customer reported a problem', `Job #${job.id}: ${r.label}. Reply in the app so our team hears your side.`, { jobId: job.id, caseId: c.id });
+      onChange();
+      return { ok: true, case: c };
+    }
+
+    function replyToCase(caseId, providerId, text) {
+      const c = findCase(caseId);
+      text = String(text || '').trim().slice(0, 1000);
+      if (!c || c.providerId !== providerId || c.status !== 'open') return { ok: false, msg: 'This query is closed.' };
+      if (text.length < 5) return { ok: false, msg: 'Write a short reply.' };
+      c.timeline.push({ at: now(), by: 'provider', text });
+      push(c.customerPhone, 'The provider replied', `About job #${c.jobId}: our team has their side and will decide.`, { jobId: c.jobId, caseId: c.id });
+      onChange();
+      return { ok: true };
+    }
+
+    // The operations team decides. Anything but "not upheld" counts against the provider.
+    function resolveCase(caseId, { outcome, note, amount }) {
+      const c = findCase(caseId);
+      if (!c || c.status !== 'open' || !CASE_OUTCOMES[outcome]) return { ok: false, msg: 'Nothing to resolve.' };
+      if (outcome === 'claim_paid' && !c.claim) return { ok: false, msg: 'This query has no claim.' };
+      const job = findJob(c.jobId), prov = findProvider(c.providerId);
+      c.status = 'resolved'; c.outcome = outcome; c.resolvedAt = now();
+      c.note = String(note || '').trim().slice(0, 300) || null;
+      if (c.claim) {
+        if (outcome === 'claim_paid') { c.claim.status = 'paid'; c.claim.amount = Math.min(Math.round(Number(amount) || c.claim.amount), job.cover.limit); } else c.claim.status = 'declined';
+      }
+      if (outcome === 'redo' && job) {
+        const f = createJob({ phone: job.customerPhone, trade: job.trade, lat: job.loc.lat, lng: job.loc.lng, landmark: job.landmark, urgency: 'Today', note: `Free follow-up for #${job.id}: ${c.details}`.slice(0, 280), protect: true, followUpOf: job.id, exclude: [c.providerId] });
+        c.followUpJobId = f.id;
+      }
+      const words = CASE_OUTCOMES[outcome] + (outcome === 'claim_paid' ? ` (P${c.claim.amount})` : '');
+      c.timeline.push({ at: now(), by: 'team', text: words + (c.note ? `. ${c.note}` : '') });
+      if (outcome !== 'not_upheld' && prov) {
+        prov.upheldCases = (prov.upheldCases || 0) + 1;
+        if ((c.urgent || prov.upheldCases >= UPHELD_FOR_REVIEW) && !prov.underReview) {
+          prov.underReview = true;
+          log({ type: 'review', message: `${short(prov.name)}: ${c.urgent ? 'a safety report was upheld' : `${prov.upheldCases} upheld customer queries`}, review by the operations team` });
+        }
+      }
+      log({ type: 'engine', message: `Query ${c.id} resolved: ${words}` });
+      push(c.customerPhone, 'Your report is resolved', words + '.' + (c.note ? ' ' + c.note : ''), { jobId: c.jobId, caseId: c.id });
+      if (prov) push(prov.phone, `Query on job #${c.jobId} resolved`, words + '.' + (c.note ? ' ' + c.note : ''), { jobId: c.jobId, caseId: c.id });
+      onChange();
+      return { ok: true, case: c };
+    }
+
     function exportData(phone) {
       phone = norm(phone);
       return {
         exportedAt: new Date(now()).toISOString(),
         user: state.users[phone] || null,
-        jobs: state.jobs.filter((j) => j.customerPhone === phone).map((j) => Object.assign({}, j, { provider: j.providerId ? short(findProvider(j.providerId).name) : null }))
+        jobs: state.jobs.filter((j) => j.customerPhone === phone).map((j) => Object.assign({}, j, { provider: j.providerId ? short(findProvider(j.providerId).name) : null })),
+        queries: state.cases.filter((c) => c.customerPhone === phone)
       };
     }
 
@@ -587,24 +702,26 @@
           j.loc = { lat: coarse(j.loc.lat), lng: coarse(j.loc.lng) }; j.trail = []; j.photo = null; j.shareToken = null;
         }
       });
+      state.cases.forEach((c) => { if (c.customerPhone === phone) { c.customerPhone = 'deleted'; c.customerName = null; c.photo = null; } });
       delete state.users[phone];
       log({ type: 'engine', message: 'Account deleted; job pins blurred to 500 m, trails removed' });
       onChange();
     }
 
     return {
-      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED, MAX_TRADES, tradesOf,
+      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED, MAX_TRADES, tradesOf, COVER, CASE_REASONS, CASE_OUTCOMES,
       api: {
         consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, updateTrades, approveTrade, declineTrade, createJob, accept, decline, expireOffers,
         arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, advanceApplication, rejectProvider, applicationStatus, exportData, deleteAccount,
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
+        openCase, replyToCase, resolveCase, canReport, caseFor, findCase,
         findProvider, findJob, label, short, norm, km, etaMin, placeName, noun
       }
     };
   }
 
-  const exported = { createEngine, seed, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, MAX_TRADES, tradesOf, PLACES, km };
+  const exported = { createEngine, seed, COVER_DEFAULTS, CASE_REASONS, CASE_OUTCOMES, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, MAX_TRADES, tradesOf, PLACES, km };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   else root.FixItCore = exported;
 })(typeof window !== 'undefined' ? window : this);

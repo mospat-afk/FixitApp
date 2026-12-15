@@ -237,7 +237,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
           const SectionTitle('Photos for the verification team'),
           const Muted('Optional, but they make the check faster. They are deleted as soon as we decide.', size: 13),
           const SizedBox(height: 10),
-          _PhotoSlot(
+          PhotoSlot(
             label: 'Front of your Omang',
             icon: Icons.badge_outlined,
             photo: _idPhoto,
@@ -248,7 +248,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
             onClear: () => setState(() => _idPhoto = null),
           ),
           const SizedBox(height: 10),
-          _PhotoSlot(
+          PhotoSlot(
             label: 'A selfie, face clearly visible',
             icon: Icons.face_outlined,
             photo: _selfie,
@@ -290,7 +290,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
               validator: (v) => (v ?? '').trim().length < 3 ? 'Enter your licence number' : null,
             ),
             const SizedBox(height: 10),
-            _PhotoSlot(
+            PhotoSlot(
               label: 'Photo of your licence (optional)',
               icon: Icons.workspace_premium_outlined,
               photo: _licencePhoto,
@@ -459,8 +459,8 @@ class _StepHeader extends StatelessWidget {
       );
 }
 
-class _PhotoSlot extends StatelessWidget {
-  const _PhotoSlot({required this.label, required this.icon, required this.photo, required this.onPick, required this.onClear, this.camera = false});
+class PhotoSlot extends StatelessWidget {
+  const PhotoSlot({super.key, required this.label, required this.icon, required this.photo, required this.onPick, required this.onClear, this.camera = false});
   final String label;
   final IconData icon;
   final PickedPhoto? photo;

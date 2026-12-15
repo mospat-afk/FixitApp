@@ -204,6 +204,7 @@ class _RequestScreenState extends State<RequestScreen> {
   String _urgency = 'Now';
   Uint8List? _photoBytes;
   String? _photo; // data URL sent with the request
+  bool _protect = true; // FixIt Protect, on unless the customer turns it off
 
   Future<void> _pickPhoto(ImageSource source) async {
     try {
@@ -291,10 +292,14 @@ class _RequestScreenState extends State<RequestScreen> {
         ]),
         const SizedBox(height: 8),
         const Muted('Your exact pin, landmark and photo go only to the provider who accepts.', size: 13),
+        if (context.read<AppState>().cover case final cover?) ...[
+          const SizedBox(height: 14),
+          ProtectCard(cover: cover, value: _protect, onChanged: (v) => setState(() => _protect = v)),
+        ],
         const SizedBox(height: 16),
         FilledButton(
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ResultsScreen(service: sv, landmark: _landmark.text.trim(), urgency: _urgency, note: _note.text.trim(), photo: _photo),
+            builder: (_) => ResultsScreen(service: sv, landmark: _landmark.text.trim(), urgency: _urgency, note: _note.text.trim(), photo: _photo, protect: _protect),
           )),
           child: Text('Find nearest ${sv.plural}'),
         ),
@@ -306,8 +311,9 @@ class _RequestScreenState extends State<RequestScreen> {
 // ---------------------------------------------------------------- results
 
 class ResultsScreen extends StatefulWidget {
-  const ResultsScreen({super.key, required this.service, required this.landmark, required this.urgency, required this.note, this.photo});
+  const ResultsScreen({super.key, required this.service, required this.landmark, required this.urgency, required this.note, this.photo, this.protect = true});
   final Service service;
+  final bool protect;
   final String landmark, urgency, note;
   final String? photo;
   @override
@@ -338,7 +344,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
     final s = context.read<AppState>();
     Job? job;
     await attempt(context, () async {
-      job = await s.book(trade: widget.service.name, providerId: providerId, landmark: widget.landmark, urgency: widget.urgency, note: widget.note, photo: widget.photo);
+      job = await s.book(trade: widget.service.name, providerId: providerId, landmark: widget.landmark, urgency: widget.urgency, note: widget.note, photo: widget.photo, protect: widget.protect);
     });
     if (!mounted) return;
     setState(() => _booking = false);
@@ -404,4 +410,29 @@ class _ResultsScreenState extends State<ResultsScreen> {
       ),
     );
   }
+}
+
+/// FixIt Protect on the booking form: what it covers, the limit and the fee, with a switch.
+class ProtectCard extends StatelessWidget {
+  const ProtectCard({super.key, required this.cover, required this.value, required this.onChanged});
+  final Cover cover;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Outlined(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.shield_outlined, color: Brand.green)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${cover.name} · ${cover.feeText}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 2),
+              Muted('Covers damage to your property during the job, and work that fails within ${cover.days} days, '
+                  'up to ${cover.limitText}. Report a problem from the job and our team handles it.', size: 13),
+            ]),
+          ),
+          Switch(value: value, onChanged: onChanged),
+        ]),
+      );
 }

@@ -289,7 +289,23 @@ class Job {
         track = j['track'] is Map<String, dynamic> ? Track.fromJson(j['track'] as Map<String, dynamic>) : null,
         hasPhoto = j['hasPhoto'] == true,
         shared = j['shared'] == true,
-        customerRating = _i(j['customerRating']);
+        customerRating = _i(j['customerRating']),
+        cover = j['cover'] is Map<String, dynamic> ? Cover.fromJson(j['cover'] as Map<String, dynamic>) : null,
+        canReport = j['canReport'] == true,
+        followUpOf = _i(j['followUpOf']),
+        query = j['query'] is Map<String, dynamic> ? Query.fromJson(j['query'] as Map<String, dynamic>) : null;
+
+  /// FixIt Protect terms fixed when this job was booked; null if the customer turned it off.
+  final Cover? cover;
+
+  /// The customer may report a problem now (from arrival until the cover window closes).
+  final bool canReport;
+
+  /// Set on a free follow-up job sent after an upheld query.
+  final int? followUpOf;
+
+  /// The latest problem report on this job, if any.
+  final Query? query;
 
   final int id;
   final bool hasPhoto, shared;
@@ -309,4 +325,67 @@ class Job {
 
   /// 0 waiting, 1 on the way, 2 arrived, 3 done, 4 rated
   int get step => const {'offered': 0, 'onway': 1, 'arrived': 2, 'done': 3, 'rated': 4}[status] ?? 0;
+}
+
+/// FixIt Protect: optional cover for a booking. The figures come from the server.
+class Cover {
+  Cover.fromJson(Map<String, dynamic> j)
+      : name = _s(j['name'], 'FixIt Protect'),
+        fee = _i(j['fee']) ?? 0,
+        limit = _i(j['limit']) ?? 0,
+        days = _i(j['days']) ?? 7,
+        insurer = _s(j['insurer']);
+
+  final String name, insurer;
+  final int fee, limit, days;
+
+  String get feeText => fee == 0 ? 'Included' : 'P$fee';
+  String get limitText => 'P${_thousands(limit)}';
+}
+
+String _thousands(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
+
+/// What a customer can report about a job.
+class QueryReason {
+  QueryReason.fromJson(Map<String, dynamic> j)
+      : id = _s(j['id']),
+        label = _s(j['label']),
+        claim = j['claim'] == true,
+        urgent = j['urgent'] == true;
+  final String id, label;
+  final bool claim, urgent;
+}
+
+class QueryEntry {
+  QueryEntry.fromJson(Map<String, dynamic> j)
+      : by = _s(j['by']),
+        text = _s(j['text']),
+        at = DateTime.fromMillisecondsSinceEpoch(_i(j['at']) ?? 0);
+  final String by, text; // by: customer, provider or team
+  final DateTime at;
+}
+
+/// A customer's report of a problem with a job, and the team's decision.
+class Query {
+  Query.fromJson(Map<String, dynamic> j)
+      : id = _s(j['id']),
+        reasonLabel = _s(j['reasonLabel']),
+        details = _s(j['details']),
+        status = _s(j['status'], 'open'),
+        outcomeLabel = j['outcomeLabel'] as String?,
+        note = j['note'] as String?,
+        claimAmount = j['claim'] is Map ? _i((j['claim'] as Map)['amount']) : null,
+        claimStatus = j['claim'] is Map ? _s((j['claim'] as Map)['status']) : null,
+        followUpJobId = _i(j['followUpJobId']),
+        timeline = j['timeline'] is List
+            ? (j['timeline'] as List).whereType<Map<String, dynamic>>().map(QueryEntry.fromJson).toList()
+            : <QueryEntry>[];
+
+  final String id, reasonLabel, details, status;
+  final String? outcomeLabel, note, claimStatus;
+  final int? claimAmount, followUpJobId;
+  final List<QueryEntry> timeline;
+
+  bool get open => status == 'open';
+  bool get providerReplied => timeline.any((e) => e.by == 'provider');
 }

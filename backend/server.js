@@ -142,6 +142,13 @@ const api = createApi({
   isSample: (phone) => SAMPLE_PHONES.has(phone),
   hashToken: (t) => crypto.createHash('sha256').update(t).digest('hex'),
   publicUrl: process.env.PUBLIC_URL || null,
+  // FixIt Protect terms. Set them to what the insurer partner agreed; unset values use the defaults in core.js.
+  cover: Object.fromEntries(Object.entries({
+    name: E.COVER_NAME, insurer: E.COVER_INSURER,
+    fee: E.COVER_FEE != null ? Number(E.COVER_FEE) : undefined,
+    limit: E.COVER_LIMIT != null ? Number(E.COVER_LIMIT) : undefined,
+    days: E.COVER_DAYS != null ? Number(E.COVER_DAYS) : undefined
+  }).filter(([, v]) => v !== undefined && v !== '' && !Number.isNaN(v))),
   randomCode: () => String(crypto.randomInt(100000, 1000000)),
   randomToken: (n) => crypto.randomBytes(n).toString(n === 12 ? 'base64url' : 'hex'),
   safeEqual: (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && crypto.timingSafeEqual(x, y); },

@@ -144,3 +144,43 @@ test('verified providers can add and remove trades; licensed ones wait for a che
   assert.ok(!A.updateTrades('p1', ['Electrician'], 'EL-2').ok, 'must keep one trade they can work in now');
   assert.ok(!A.updateTrades('p1', ['Plumber', 'Painter', 'Tiler', 'Gardener', 'Handyman', 'Carpenter']).ok, 'five at most');
 });
+
+test('customers can report a problem; FixIt Protect claims; the team decides', () => {
+  let t = 1000000;
+  const e = createEngine({ now: () => t, cover: { limit: 3000 } });
+  const A = e.api;
+  const C = '74000080';
+  const job = A.createJob({ phone: C, name: 'Lesedi', trade: 'Plumber', lat: -24.632, lng: 25.932, providerId: 'p1' });
+  assert.deepStrictEqual(job.cover, { name: 'FixIt Protect', fee: 0, limit: 3000, days: 7 });
+  assert.ok(!A.canReport(job), 'nothing to report before anyone accepted');
+  A.accept(job.id, 'p1'); A.arrive(job.id, 'p1'); A.markDone(job.id, 'p1'); A.rate(job.id, C, 1, 'Still leaking');
+  assert.ok(!A.openCase({ jobId: job.id, phone: '74000099', reason: 'damage', details: 'Water on the floor everywhere' }).ok, 'only the customer');
+  assert.ok(!A.openCase({ jobId: job.id, phone: C, reason: 'no_show', details: 'He never came at all to us' }).ok, 'he arrived');
+  assert.ok(!A.openCase({ jobId: job.id, phone: C, reason: 'overcharged', details: 'Charged me P400 not P150', claimAmount: 250 }).ok, 'claims only for damage, poor work, not fixed');
+  const r = A.openCase({ jobId: job.id, phone: C, reason: 'damage', details: 'The pipe burst after he left and flooded the kitchen', claimAmount: 4500 });
+  assert.ok(r.ok);
+  assert.strictEqual(r.case.claim.amount, 3000, 'capped at the cover limit');
+  assert.ok(!A.openCase({ jobId: job.id, phone: C, reason: 'other', details: 'And another thing here' }).ok, 'one open query per job');
+  assert.ok(A.replyToCase(r.case.id, 'p1', 'The pipe was old; I told her it needed replacing.').ok);
+  assert.ok(!A.replyToCase(r.case.id, 'p2', 'Not my job at all').ok, 'only the job\'s provider replies');
+  assert.ok(A.resolveCase(r.case.id, { outcome: 'redo', note: 'A second plumber will replace the pipe.' }).ok);
+  const follow = A.findJob(r.case.followUpJobId);
+  assert.ok(follow && follow.followUpOf === job.id && follow.offeredTo !== 'p1', 'free follow-up goes to another provider');
+  assert.strictEqual(r.case.claim.status, 'declined', 'a redo instead of a payout');
+  assert.strictEqual(A.findProvider('p1').upheldCases, 1);
+  assert.ok(!A.resolveCase(r.case.id, { outcome: 'refund' }).ok, 'decided once');
+  // a booking without cover, then the 7-day window
+  const j2 = A.createJob({ phone: C, trade: 'Plumber', lat: -24.632, lng: 25.932, providerId: 'p1', protect: false });
+  assert.strictEqual(j2.cover, null);
+  A.accept(j2.id, 'p1'); A.arrive(j2.id, 'p1'); A.markDone(j2.id, 'p1');
+  assert.ok(!A.openCase({ jobId: j2.id, phone: C, reason: 'poor_work', details: 'Very messy work left behind', claimAmount: 200 }).ok, 'no claim without cover');
+  t += 8 * 86400000;
+  assert.ok(!A.canReport(j2), 'window closed after 7 days');
+  // a safety report upheld puts the provider under review at once
+  const j3 = A.createJob({ phone: C, trade: 'Electrician', lat: -24.65, lng: 25.925, providerId: 'p3' });
+  A.accept(j3.id, 'p3');
+  const s = A.openCase({ jobId: j3.id, phone: C, reason: 'conduct', details: 'He was rude and threatening at the gate' });
+  assert.ok(s.ok && s.case.urgent);
+  A.resolveCase(s.case.id, { outcome: 'refund' });
+  assert.ok(A.findProvider('p3').underReview);
+});

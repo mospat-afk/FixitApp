@@ -36,6 +36,10 @@ class AppState extends ChangeNotifier {
   String? startupError;
   Me? me;
   List<Service> services = [];
+
+  /// FixIt Protect terms for new bookings, and the reasons a customer can report a problem.
+  Cover? cover;
+  List<QueryReason> queryReasons = [];
   List<String> categories = [];
   List<Job> activeJobs = [];
   List<Job> history = [];
@@ -152,6 +156,10 @@ class AppState extends ChangeNotifier {
     final s = await api.get('/api/services') as Map<String, dynamic>;
     categories = (s['categories'] as List).whereType<String>().toList();
     services = (s['services'] as List).whereType<Map<String, dynamic>>().map(Service.fromJson).toList();
+    cover = s['cover'] is Map<String, dynamic> ? Cover.fromJson(s['cover'] as Map<String, dynamic>) : null;
+    queryReasons = s['queryReasons'] is List
+        ? (s['queryReasons'] as List).whereType<Map<String, dynamic>>().map(QueryReason.fromJson).toList()
+        : <QueryReason>[];
     _eventsSub ??= events.events.listen(_onEvent);
     events.start();
     await refreshJobs();
@@ -217,8 +225,10 @@ class AppState extends ChangeNotifier {
     if (e.name == 'snapshot' && d is Map<String, dynamic>) {
       if (d['me'] is Map<String, dynamic>) me = Me.fromJson(d['me'] as Map<String, dynamic>);
       if (d['jobs'] is List) {
-        activeJobs = (d['jobs'] as List).whereType<Map<String, dynamic>>().map(Job.fromJson).toList();
-        _mergeIntoHistory(activeJobs);
+        // Live jobs, plus finished ones with a problem report, so its progress shows on both phones.
+        final jobs = (d['jobs'] as List).whereType<Map<String, dynamic>>().map(Job.fromJson).toList();
+        activeJobs = jobs.where((j) => j.isActive).toList();
+        _mergeIntoHistory(jobs);
       }
       _syncTracking();
       notifyListeners();
@@ -393,7 +403,7 @@ class AppState extends ChangeNotifier {
     return Profile.fromJson(j as Map<String, dynamic>);
   }
 
-  Future<Job> book({required String trade, String? providerId, String landmark = '', String urgency = 'Now', String note = '', String? photo}) async {
+  Future<Job> book({required String trade, String? providerId, String landmark = '', String urgency = 'Now', String note = '', String? photo, bool protect = true}) async {
     final j = await api.post('/api/jobs', {
       'trade': trade,
       'lat': myLocation.latitude,
@@ -403,8 +413,28 @@ class AppState extends ChangeNotifier {
       'note': note,
       'providerId': providerId,
       if (photo != null) 'photo': photo,
+      'protect': protect,
     });
     final job = Job.fromJson(j as Map<String, dynamic>);
+    _putJob(job);
+    return job;
+  }
+
+  /// Reports a problem with a job; with FixIt Protect, damage, poor work or an unfixed problem can carry a claim.
+  Future<Job> reportProblem(int jobId, {required String reason, required String details, String? photo, int? claimAmount}) async {
+    final job = Job.fromJson(await api.post('/api/jobs/$jobId/report', {
+      'reason': reason,
+      'details': details,
+      if (photo != null) 'photo': photo,
+      if (claimAmount != null && claimAmount > 0) 'claimAmount': claimAmount,
+    }) as Map<String, dynamic>);
+    _putJob(job);
+    return job;
+  }
+
+  /// A provider gives their side of a customer's report.
+  Future<Job> replyToQuery(String queryId, String text) async {
+    final job = Job.fromJson(await api.post('/api/queries/$queryId/reply', {'text': text}) as Map<String, dynamic>);
     _putJob(job);
     return job;
   }

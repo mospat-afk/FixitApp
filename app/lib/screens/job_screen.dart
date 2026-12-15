@@ -12,6 +12,7 @@ import '../state/app_state.dart';
 import '../ui/map_view.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
+import 'report_screen.dart';
 import 'profile_screen.dart';
 
 /// The customer's live view of one job: waiting, provider on the way, arrived, rate.
@@ -163,6 +164,32 @@ class _JobScreenState extends State<JobScreen> {
         if (j.status == 'offered' || j.status == 'unmatched') ...[
           const SizedBox(height: 12),
           OutlinedButton(style: OutlinedButton.styleFrom(foregroundColor: Brand.red, side: const BorderSide(color: Brand.red)), onPressed: () => _cancel(j), child: const Text('Cancel request')),
+        ],
+        if (j.query case final q?) ...[
+          const SizedBox(height: 14),
+          QueryCard(query: q, forProvider: false),
+        ],
+        if (j.canReport) ...[
+          const SizedBox(height: 12),
+          if (j.status == 'rated' && (j.rating ?? 5) <= 2 && j.query == null)
+            const Padding(padding: EdgeInsets.only(bottom: 8), child: Muted('Not happy with this job? Tell us what went wrong and our team will look into it.')),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ReportProblemScreen(jobId: j.id))),
+            icon: const Icon(Icons.report_problem_outlined),
+            label: Text(j.query == null ? 'Report a problem' : 'Report another problem'),
+          ),
+        ],
+        if (j.cover case final c?) ...[
+          const SizedBox(height: 12),
+          Row(children: [
+            const Icon(Icons.shield_outlined, size: 18, color: Brand.green),
+            const SizedBox(width: 6),
+            Expanded(child: Muted('${c.name}: covered up to ${c.limitText} for ${c.days} days after the job.', size: 13)),
+          ]),
+        ],
+        if (j.followUpOf != null) ...[
+          const SizedBox(height: 8),
+          Muted('Free follow-up for job #${j.followUpOf}.', size: 13),
         ],
         const SizedBox(height: 14),
         Muted(['#${j.id}', j.trade, j.area, if ((j.landmark ?? '').isNotEmpty) j.landmark!, if (j.note.isNotEmpty) '“${j.note}”'].join(' · '), size: 13),

@@ -3,7 +3,8 @@
  * in-browser demo (demo/), so both run exactly the same rules.
  *
  *   const api = createApi({ state, adminToken, showCodes, randomCode, randomToken, log, onSave, publicUrl,
- *                           sendCode, hashToken, isSample })
+ *                           sendCode, hashToken, isSample, cover })
+ *   cover: FixIt Protect terms { name, fee, limit, days, insurer }, agreed with the insurer partner.
  *   sendCode(phone, code) -> Promise: texts the login code (real phones). Without it, codes are only logged.
  *   hashToken(token) -> string: how sign-ins are kept in state, so they survive a restart.
  *   api.handle({ method, path, query, headers, body }) -> { status, json } | { status, page: 'share' | 'admin' } | { stream: phone }
@@ -52,13 +53,28 @@
       };
     }
 
+    // A customer query as the customer or the provider sees it. The claim amount is the customer's and the team's business.
+    function caseView(c, forProvider) {
+      if (!c) return null;
+      const r = engine.CASE_REASONS.find((x) => x.id === c.reason) || {};
+      return {
+        id: c.id, reason: c.reason, reasonLabel: r.label || c.reason, details: c.details, status: c.status,
+        outcome: c.outcome, outcomeLabel: c.outcome ? engine.CASE_OUTCOMES[c.outcome] : null, note: c.note,
+        claim: forProvider ? (c.claim ? { status: c.claim.status } : null) : c.claim, followUpJobId: c.followUpJobId,
+        createdAt: c.createdAt, resolvedAt: c.resolvedAt,
+        timeline: c.timeline.map(({ at, by, text }) => ({ at, by, text }))
+      };
+    }
+
     function jobView(j, phone) {
       const A = engine.api;
       const me = providerByPhone(phone);
       const base = {
         id: j.id, trade: j.trade, status: j.status, label: A.label(j.status), area: j.area, urgency: j.urgency, note: j.note,
         distKm: j.distKm, etaMin: j.etaMin, offerExpires: j.offerExpires, rating: j.rating, createdAt: j.createdAt,
-        customerRating: j.customerRating == null ? null : j.customerRating
+        customerRating: j.customerRating == null ? null : j.customerRating,
+        cover: j.cover || null, followUpOf: j.followUpOf || null,
+        query: caseView(A.caseFor(j.id), !!me)
       };
       if (me) { // provider's view
         const accepted = j.providerId === me.id && ACTIVE.includes(j.status) && j.status !== 'offered';
@@ -74,7 +90,7 @@
       const p = pid ? A.findProvider(pid) : null;
       const accepted = j.providerId && ['onway', 'arrived'].includes(j.status);
       return Object.assign(base, {
-        loc: j.loc, landmark: j.landmark, hasPhoto: !!j.photo, shared: !!j.shareToken,
+        loc: j.loc, landmark: j.landmark, hasPhoto: !!j.photo, shared: !!j.shareToken, canReport: A.canReport(j),
         provider: p ? { id: p.id, name: A.short(p.name), trade: j.trade, trades: engine.tradesOf(p), rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(j.trade).price, phone: accepted ? p.phone : null } : null,
         track: A.track(j.id, phone)
       });
@@ -88,7 +104,7 @@
     // ---------- live events ----------
     const listeners = new Map(); // phone -> Set(fn)
     function emit(phone, event, data) { for (const fn of listeners.get(phone) || []) fn(event, data); }
-    const snapshot = (phone) => ({ me: meView(phone), jobs: jobsFor(phone).filter((j) => ACTIVE.includes(j.status) || j.status === 'unmatched') });
+    const snapshot = (phone) => ({ me: meView(phone), jobs: jobsFor(phone).filter((j) => ACTIVE.includes(j.status) || j.status === 'unmatched' || j.query) });
     let queued = false;
     function broadcast() {
       onSave(state);
@@ -107,7 +123,7 @@
       return () => { const s = listeners.get(phone); if (s) { s.delete(fn); if (!s.size) listeners.delete(phone); } };
     }
 
-    const engine = createEngine({ state, push, log, onChange: broadcast });
+    const engine = createEngine({ state, push, log, onChange: broadcast, cover: opts.cover });
 
     // ---------- login by one-time code ----------
     // Sign-ins are kept in state (hashed on the server), so a restart does not log everyone out.
@@ -215,6 +231,19 @@
           providers: state.providers.filter((p) => p.underReview).map(({ id, name, phone, trade, rating, lowRatings }) => ({ id, name, phone, trade, rating, lowRatings })),
           customers: Object.values(state.users).filter((u) => u.underReview).map(({ phone, name, lowRatings }) => ({ phone, name, lowRatings }))
         });
+        if (path === '/admin/queries') return ok(200, state.cases.slice().reverse().map((c) => {
+          const p = A.findProvider(c.providerId), j = A.findJob(c.jobId);
+          return Object.assign(caseView(c, false), {
+            jobId: c.jobId, trade: c.trade, urgent: c.urgent, customerName: c.customerName, customerPhone: c.customerPhone,
+            provider: p ? { id: p.id, name: p.name, phone: p.phone, upheldCases: p.upheldCases || 0 } : null,
+            cover: j ? j.cover : null, hasPhoto: !!c.photo, area: j ? j.area : null
+          });
+        }));
+        if ((m = path.match(/^\/admin\/queries\/(Q\d+)\/photo$/))) { const c = A.findCase(m[1]); return c && c.photo ? ok(200, { photo: c.photo }) : ok(404, { error: 'No photo.' }); }
+        if (post && (m = path.match(/^\/admin\/queries\/(Q\d+)\/resolve$/))) {
+          const r = A.resolveCase(m[1], { outcome: body.outcome, note: body.note, amount: body.amount });
+          return r.ok ? ok(200, { ok: true }) : ok(400, { error: r.msg });
+        }
         if (path === '/admin/state') return ok(200, state);
         return ok(404, { error: 'not found' });
       }
@@ -227,7 +256,7 @@
 
       if (method === 'GET' && path === '/api/stream') return { stream: phone };
       if (method === 'GET' && path === '/api/me') return ok(200, meView(phone));
-      if (method === 'GET' && path === '/api/services') return ok(200, { categories: CATEGORIES, services: SERVICES });
+      if (method === 'GET' && path === '/api/services') return ok(200, { categories: CATEGORIES, services: SERVICES, cover: engine.COVER, queryReasons: engine.CASE_REASONS });
       if (method === 'PUT' && path === '/api/me/consent') { A.consent(phone, null, body.locationConsent === 'while-using' ? 'while-using' : 'manual'); return ok(200, meView(phone)); }
       if (method === 'PUT' && path === '/api/me/location') {
         const lat = Number(body.lat), lng = Number(body.lng);
@@ -258,7 +287,7 @@
         const lat = Number(body.lat), lng = Number(body.lng);
         if (prov) return ok(403, { error: 'Provider accounts cannot book jobs.' });
         if (!engine.TRADES.includes(body.trade) || !coord(lat, lng)) return ok(400, { error: 'Choose a service and set your location.' });
-        const j = A.createJob({ phone, trade: body.trade, lat, lng, landmark: String(body.landmark || '').slice(0, 120), urgency: body.urgency, note: String(body.note || '').slice(0, 280), providerId: body.providerId || null, photo: body.photo || null });
+        const j = A.createJob({ phone, trade: body.trade, lat, lng, landmark: String(body.landmark || '').slice(0, 120), urgency: body.urgency, note: String(body.note || '').slice(0, 280), providerId: body.providerId || null, photo: body.photo || null, protect: body.protect !== false });
         return ok(201, jobView(j, phone));
       }
       if (method === 'GET' && path === '/api/jobs') return ok(200, jobsFor(phone));
@@ -284,6 +313,17 @@
         const j = A.findJob(m[1]);
         const mine = j && (j.customerPhone === phone || (prov && j.providerId === prov.id && ['onway', 'arrived', 'done', 'rated'].includes(j.status)));
         return mine && j.photo ? ok(200, { photo: j.photo }) : ok(404, { error: 'No photo.' });
+      }
+      if ((m = path.match(/^\/api\/jobs\/(\d+)\/report$/)) && method === 'POST') {
+        if (prov) return ok(403, { error: 'Customers only.' });
+        const r = A.openCase({ jobId: m[1], phone, reason: body.reason, details: body.details, photo: body.photo, claimAmount: body.claimAmount });
+        return r.ok ? ok(201, jobView(A.findJob(m[1]), phone)) : ok(400, { error: r.msg });
+      }
+      if ((m = path.match(/^\/api\/queries\/(Q\d+)\/reply$/)) && method === 'POST') {
+        if (!prov) return ok(403, { error: 'Providers only.' });
+        const r = A.replyToCase(m[1], prov.id, body.text);
+        const c = A.findCase(m[1]);
+        return r.ok ? ok(200, jobView(A.findJob(c.jobId), phone)) : ok(400, { error: r.msg });
       }
       if ((m = path.match(/^\/api\/jobs\/(\d+)\/share$/)) && method === 'POST') {
         const r = A.shareTrip(m[1], phone, randomToken(12));

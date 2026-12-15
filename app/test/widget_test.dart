@@ -53,4 +53,23 @@ void main() {
     expect(p.pendingTrades, ['Electrician']);
     expect(ProviderMe.fromJson({'id': 'p2', 'name': 'T', 'trade': 'Plumber'}).pendingTrades, isEmpty);
   });
+
+  test('FixIt Protect and problem reports are read from a job', () {
+    final j = Job.fromJson({
+      'id': 4821, 'trade': 'Plumber', 'status': 'rated', 'canReport': true,
+      'cover': {'name': 'FixIt Protect', 'fee': 0, 'limit': 5000, 'days': 7},
+      'query': {
+        'id': 'Q101', 'reasonLabel': 'Damage to my property', 'details': 'Kitchen flooded', 'status': 'open',
+        'claim': {'amount': 1200, 'status': 'pending'},
+        'timeline': [{'at': 1, 'by': 'customer', 'text': 'Kitchen flooded'}, {'at': 2, 'by': 'provider', 'text': 'Old pipe'}],
+      },
+    });
+    expect(j.cover!.feeText, 'Included');
+    expect(j.cover!.limitText, 'P5,000');
+    expect(j.canReport, isTrue);
+    expect(j.query!.open, isTrue);
+    expect(j.query!.claimAmount, 1200);
+    expect(j.query!.providerReplied, isTrue);
+    expect(Job.fromJson({'id': 1, 'status': 'done'}).cover, isNull);
+  });
 }
