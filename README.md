@@ -25,11 +25,11 @@ Provider registration: "Join as a service provider" on the login screen, the 3-s
 | **Interactive prototype** | Published by GitHub Pages on every push to `main`: `https://mospat-afk.github.io/FixitApp/` (one-time: Settings → Pages → Source: **GitHub Actions**) |
 | **Full app + backend online** | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/mospat-afk/FixitApp) — builds the `Dockerfile`: one service that serves the Flutter web app at `/` and the API at `/api`. Open the URL on any phone or computer. |
 | **Android APK** | Built by GitHub Actions on every push and attached to the [`latest` release](../../releases/tag/latest). Set the repository variable `API_BASE` to your deployed URL first so the APK talks to it. |
-| **Anywhere with Docker** | `docker build -t fixit-connect . && docker run -p 3000:3000 -e SHOW_CODES=1 fixit-connect`, then open http://localhost:3000 |
+| **Anywhere with Docker** | `docker build -t fixit-connect . && docker run -p 3000:3000 fixit-connect`, then open http://localhost:3000 |
 
 Once the backend is deployed, set the repository variable `API_BASE` (Settings → Secrets and variables → Actions → Variables) to its URL, for example `https://fixit-connect.onrender.com`. The next push then also publishes the Flutter app at `https://mospat-afk.github.io/FixitApp/app/` and builds the APK against that server.
 
-`SHOW_CODES=1` shows login codes on screen, because no SMS gateway is connected yet. Remove it once SMS is wired up.
+Login codes are shown on screen until an SMS gateway is set; see *Test in real life with real phone numbers*. `SHOW_CODES=1` or `0` overrides that.
 
 ## Investor demo
 
@@ -40,6 +40,30 @@ It needs no server. `backend/api.js` (the same routes `server.js` uses) and `bac
 Open it at https://claude.ai/artifact/85KSLEFMJKnZb2CBraWP4u, or on GitHub Pages at https://mospat-afk.github.io/FixitApp/demo/ once Pages is on (Settings, Pages, Source: GitHub Actions): the Pages workflow builds and publishes it on every push to `main`.
 
 The "New provider" phone opens the sign-up in provider mode. In the web app, a link ending in `?join=provider` does the same.
+
+## Test in real life with real phone numbers
+
+The app signs people in with their own mobile number and a 6-digit code. On a server with an SMS gateway the code arrives by text message; without one, it is shown on screen (fine for demos, not for real people).
+
+1. **Deploy the backend** with the *Deploy to Render* button above. Its address (for example `https://fixit-connect.onrender.com`) serves both the app and the API. On Render's free plan the service sleeps after 15 minutes and starts empty again, so accounts and providers are lost: for a real test, choose the Starter plan and add the disk shown in `render.yaml` (mounted at `/data`).
+2. **Open an SMS account** with [Africa's Talking](https://africastalking.com) or [Twilio](https://www.twilio.com). Check with them that they deliver to Botswana numbers, their price per message, and whether a sender name such as *FixIt* needs approval.
+3. **Add the keys on Render**, in the service's *Environment* tab (never in git):
+   - Africa's Talking: `SMS_PROVIDER=africastalking`, `AT_USERNAME`, `AT_API_KEY`, optional `AT_SENDER_ID`
+   - Twilio: `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM` or `TWILIO_MESSAGING_SERVICE_SID`
+
+   After the redeploy, the service log says `Login codes: sent by SMS through …`. The codes stop showing on screen.
+4. **Put the app on the phones**, any of these:
+   - open the Render address in the phone's browser;
+   - Android: set the repository variable `API_BASE` to the Render address and rerun CI, then install the APK from Releases;
+   - the one-file demo's *Live on real phones* mode, with the Render address as the server.
+5. **Providers** sign up in the app (*Join as a service provider*). Approve them on `<address>/admin` with the `ADMIN_TOKEN` from Render's Environment tab, after checking their Omang and licence and meeting them, as in the brief.
+
+What the server does once SMS is on:
+
+- **Limits on codes.** Each text message costs money, so a number can ask for one code a minute and five an hour, and one device for twenty an hour. The app offers *Send me a new code* after a minute.
+- **No sample data.** The server starts without the 28 sample providers, whose made-up numbers could belong to real people, and never texts those numbers. Set `SAMPLE_DATA=on` to keep them for a demo.
+- **Sign-ins survive restarts.** Sign-ins are stored only as hashes. Pending changes are written to disk when the host restarts the server.
+- **Stand-in gateway for tests.** `SMS_API_URL` sends the messages to a test gateway instead of the real one.
 
 ### One-file demo, and live on real phones
 

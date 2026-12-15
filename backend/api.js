@@ -2,7 +2,10 @@
  * FixIt Connect HTTP API as a plain function, shared by the Node server (server.js) and the
  * in-browser demo (demo/), so both run exactly the same rules.
  *
- *   const api = createApi({ state, adminToken, showCodes, randomCode, randomToken, log, onSave, publicUrl })
+ *   const api = createApi({ state, adminToken, showCodes, randomCode, randomToken, log, onSave, publicUrl,
+ *                           sendCode, hashToken, isSample })
+ *   sendCode(phone, code) -> Promise: texts the login code (real phones). Without it, codes are only logged.
+ *   hashToken(token) -> string: how sign-ins are kept in state, so they survive a restart.
  *   api.handle({ method, path, query, headers, body }) -> { status, json } | { status, page: 'share' | 'admin' } | { stream: phone }
  *   api.subscribe(phone, (event, data) => ...) -> unsubscribe     live events for one person
  *   api.snapshot(phone)                                           the first event of a stream
@@ -25,6 +28,9 @@
     const onSave = opts.onSave || (() => {});
     const now = opts.now || Date.now;
     const safeEqual = opts.safeEqual || ((a, b) => a === b);
+    const sendCode = opts.sendCode || null;
+    const hashToken = opts.hashToken || ((t) => t);
+    const isSample = opts.isSample || (() => false);
 
     // ---------- views: what each person may see ----------
     const providerByPhone = (phone) => state.providers.find((p) => p.phone === phone);
@@ -103,11 +109,24 @@
     const engine = createEngine({ state, push, log, onChange: broadcast });
 
     // ---------- login by one-time code ----------
-    const otps = new Map(), tokens = new Map();
+    // Sign-ins are kept in state (hashed on the server), so a restart does not log everyone out.
+    const otps = new Map();
+    if (!state.sessions || typeof state.sessions !== 'object') state.sessions = {};
+    const sessions = state.sessions;
+    // Each text message costs money and can be abused: a number gets one code a minute and five an hour,
+    // and one device (IP address) twenty an hour.
+    const sent = new Map(); // key -> [times]
+    function allowSend(key, perHour, gapMs) {
+      const t = now(), list = (sent.get(key) || []).filter((x) => t - x < 3600e3);
+      if (list.length >= perHour || (gapMs && list.length && t - list[list.length - 1] < gapMs)) { sent.set(key, list); return false; }
+      list.push(t); sent.set(key, list);
+      if (sent.size > 50000) sent.clear();
+      return true;
+    }
     function issueOtp(phone) {
       const code = randomCode();
       otps.set(phone, { code, exp: now() + 5 * 60e3, tries: 0 });
-      log({ type: 'login', to: phone, message: `Login code ${code}` }); // production: send through your SMS gateway
+      log({ type: 'login', to: phone, message: sendCode ? 'Login code sent by SMS' : `Login code ${code}` });
       return code;
     }
     function verifyOtp(phone, code) {
@@ -115,12 +134,16 @@
       if (!o || o.exp < now() || ++o.tries > 5 || o.code !== String(code)) return null;
       otps.delete(phone);
       const token = randomToken(24);
-      tokens.set(token, { phone, exp: now() + 30 * 864e5 });
+      const t = now();
+      for (const [k, v] of Object.entries(sessions)) if (!v || v.exp < t) delete sessions[k];
+      sessions[hashToken(token)] = { phone, exp: t + 30 * 864e5 };
+      onSave();
       return token;
     }
     function who(headers, query) {
       const t = String(headers.authorization || '').replace(/^Bearer /, '') || query.token;
-      const s = tokens.get(t);
+      if (!t) return null;
+      const s = sessions[hashToken(String(t))];
       return s && s.exp > now() ? s.phone : null;
     }
     const adminOk = (headers) => safeEqual(String(headers['x-admin-token'] || ''), ADMIN_TOKEN);
@@ -135,8 +158,19 @@
       if (method === 'POST' && path === '/api/otp') {
         const phone = A.norm(body.phone);
         if (!/^\+267\d{8}$/.test(phone)) return ok(400, { error: 'Enter an 8-digit Botswana mobile number.' });
+        if (sendCode && isSample(phone) && !SHOW_CODES) return ok(400, { error: 'This is a sample account. Use your own number.' });
+        if (sendCode) { // limits only where codes are real text messages
+          if (!allowSend('n:' + phone, 5, 60e3)) return ok(429, { error: 'Please wait a minute before asking for another code.' });
+          if (!allowSend('ip:' + (req.ip || '?'), 20, 0)) return ok(429, { error: 'Too many codes from this device. Try again later.' });
+        }
         const code = issueOtp(phone);
-        return ok(200, SHOW_CODES ? { ok: true, devCode: code } : { ok: true });
+        const answer = SHOW_CODES ? { ok: true, devCode: code } : { ok: true };
+        if (!sendCode || (isSample(phone) && SHOW_CODES)) return ok(200, answer);
+        return Promise.resolve(sendCode(phone, code)).then(() => ok(200, answer), (err) => {
+          otps.delete(phone);
+          log({ type: 'sms', message: `Could not text ${phone.slice(0, 6)}…: ${String((err && err.message) || err).slice(0, 200)}` });
+          return ok(502, { error: 'We could not send the code by SMS. Check the number and try again.' });
+        });
       }
       if (method === 'POST' && path === '/api/otp/verify') {
         const phone = A.norm(body.phone);
@@ -196,7 +230,7 @@
         return ok(200, { stored: true });
       }
       if (method === 'GET' && path === '/api/me/export') return ok(200, A.exportData(phone));
-      if (method === 'DELETE' && path === '/api/me') { A.deleteAccount(phone); for (const [t, s] of tokens) if (s.phone === phone) tokens.delete(t); return ok(200, { ok: true }); }
+      if (method === 'DELETE' && path === '/api/me') { A.deleteAccount(phone); for (const [k, v] of Object.entries(sessions)) if (v && v.phone === phone) delete sessions[k]; onSave(); return ok(200, { ok: true }); }
 
       if (method === 'GET' && path === '/api/nearby') return ok(200, A.nearby(Number(q('lat')), Number(q('lng')), q('trade') || null));
       if (method === 'GET' && path === '/api/match') {

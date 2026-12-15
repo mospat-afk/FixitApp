@@ -6,8 +6,14 @@
  *   PORT=3000
  *   ADMIN_TOKEN=change-me               admin endpoints (header X-Admin-Token)
  *   DATA_FILE=./data.json               swap for PostgreSQL + PostGIS before launch
- *   NODE_ENV=production                 hides login codes from API responses (send them by SMS instead)
- *   SHOW_CODES=1                        show login codes even in production (public demo without an SMS gateway)
+ *   NODE_ENV=production                 production settings
+ *   SHOW_CODES=1|0                      show login codes on screen, or not. Default: shown only while no SMS gateway is set
+ *   SAMPLE_DATA=on|off                  the 28 sample providers on a new data file. Default: off once an SMS gateway is set
+ *
+ * Login codes by SMS, to real phone numbers (pick one gateway; keys go in the host's environment, never in git)
+ *   SMS_PROVIDER=africastalking         AT_USERNAME, AT_API_KEY, AT_SENDER_ID (optional, an approved sender name)
+ *   SMS_PROVIDER=twilio                 TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID
+ *   SMS_API_URL                         tests only: send to this address instead of the gateway
  *   WEB_DIR=../app/build/web            the Flutter web build, served at / so one deployment hosts app and API
  *
  * The routes live in api.js (shared with the in-browser demo); this file is the HTTP shell.
@@ -53,7 +59,50 @@ const { createApi } = require('./api');
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_FILE = process.env.DATA_FILE || './data.json';
-const SHOW_CODES = process.env.NODE_ENV !== 'production' || process.env.SHOW_CODES === '1';
+const E = process.env;
+
+// ---------------------------------------------------------------- login codes by SMS
+const SMS = (() => {
+  const kind = String(E.SMS_PROVIDER || '').toLowerCase();
+  const message = (code) => `${code} is your FixIt Connect code. It expires in 5 minutes. Never share it.`;
+  const form = (o) => new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== ''));
+  async function post(url, headers, body) {
+    const r = await fetch(url, { method: 'POST', headers, body, signal: AbortSignal.timeout(15000) });
+    const text = await r.text();
+    if (!r.ok) throw new Error(`HTTP ${r.status}: ${text.slice(0, 200)}`);
+    return text;
+  }
+  if (kind === 'africastalking') {
+    if (!E.AT_USERNAME || !E.AT_API_KEY) throw new Error('SMS_PROVIDER=africastalking needs AT_USERNAME and AT_API_KEY');
+    const url = E.SMS_API_URL || (E.AT_USERNAME === 'sandbox' ? 'https://api.sandbox.africastalking.com/version1/messaging' : 'https://api.africastalking.com/version1/messaging');
+    return {
+      name: "Africa's Talking",
+      async send(phone, code) {
+        const text = await post(url, { apiKey: E.AT_API_KEY, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+          form({ username: E.AT_USERNAME, to: phone, message: message(code), from: E.AT_SENDER_ID }));
+        let j = {}; try { j = JSON.parse(text); } catch {}
+        const rec = j.SMSMessageData && j.SMSMessageData.Recipients && j.SMSMessageData.Recipients[0];
+        if (!rec || !/^(Success|Sent|Queued)$/i.test(String(rec.status))) throw new Error(`not sent: ${text.slice(0, 200)}`);
+      }
+    };
+  }
+  if (kind === 'twilio') {
+    if (!E.TWILIO_ACCOUNT_SID || !E.TWILIO_AUTH_TOKEN || !(E.TWILIO_FROM || E.TWILIO_MESSAGING_SERVICE_SID)) throw new Error('SMS_PROVIDER=twilio needs TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID');
+    const url = E.SMS_API_URL || `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(E.TWILIO_ACCOUNT_SID)}/Messages.json`;
+    const auth = 'Basic ' + Buffer.from(`${E.TWILIO_ACCOUNT_SID}:${E.TWILIO_AUTH_TOKEN}`).toString('base64');
+    return {
+      name: 'Twilio',
+      async send(phone, code) {
+        await post(url, { Authorization: auth, 'Content-Type': 'application/x-www-form-urlencoded' },
+          form({ To: phone, Body: message(code), From: E.TWILIO_MESSAGING_SERVICE_SID ? null : E.TWILIO_FROM, MessagingServiceSid: E.TWILIO_MESSAGING_SERVICE_SID }));
+      }
+    };
+  }
+  if (kind) throw new Error(`Unknown SMS_PROVIDER "${E.SMS_PROVIDER}": use africastalking or twilio`);
+  return null;
+})();
+const SHOW_CODES = E.SHOW_CODES === '1' ? true : E.SHOW_CODES === '0' ? false : !SMS;
+const SAMPLE_DATA = E.SAMPLE_DATA ? E.SAMPLE_DATA !== 'off' : !SMS;
 const WEB_DIR = path_.resolve(__dirname, process.env.WEB_DIR || '../app/build/web');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.wasm': 'application/wasm', '.otf': 'font/otf', '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.bin': 'application/octet-stream', '.frag': 'application/octet-stream' };
 function serveStatic(res, pathname) {
@@ -74,14 +123,24 @@ function serveStatic(res, pathname) {
 }
 
 let state;
-try { state = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch { state = seed(); }
+try { state = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch {
+  state = seed();
+  if (!SAMPLE_DATA) state.providers = []; // real-life testing: real people only
+}
+// The sample providers' numbers are made up and may belong to real people: never text them.
+const SAMPLE_PHONES = new Set(seed().providers.map((p) => p.phone));
 let saveTimer = null;
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => fs.writeFile(DATA_FILE, JSON.stringify(state), () => {}), 500); };
+// Hosts stop the server with SIGTERM on every deploy and restart: write the latest state first.
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { clearTimeout(saveTimer); try { fs.writeFileSync(DATA_FILE, JSON.stringify(state)); } catch (e) { console.error(e); } process.exit(0); });
 
 const api = createApi({
   state,
   adminToken: process.env.ADMIN_TOKEN || 'change-me',
   showCodes: SHOW_CODES,
+  sendCode: SMS ? (phone, code) => SMS.send(phone, code) : null,
+  isSample: (phone) => SAMPLE_PHONES.has(phone),
+  hashToken: (t) => crypto.createHash('sha256').update(t).digest('hex'),
   publicUrl: process.env.PUBLIC_URL || null,
   randomCode: () => String(crypto.randomInt(100000, 1000000)),
   randomToken: (n) => crypto.randomBytes(n).toString(n === 12 ? 'base64url' : 'hex'),
@@ -113,7 +172,8 @@ http.createServer(async (req, res) => {
   const body = ['POST', 'PUT', 'DELETE'].includes(req.method) ? await readBody(req) : {};
   try {
     const origin = `${req.headers['x-forwarded-proto'] || 'http'}://${req.headers['x-forwarded-host'] || req.headers.host}`;
-    const r = api.handle({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: req.headers, body, origin });
+    const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress;
+    const r = await api.handle({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), headers: req.headers, body, origin, ip });
     if (!r) {
       if (req.method === 'GET' && serveStatic(res, url.pathname)) return;
       return send(res, 200, { ok: true, service: 'FixIt Connect' });
@@ -136,4 +196,8 @@ http.createServer(async (req, res) => {
     console.error(err);
     send(res, 500, { error: 'Something went wrong. Please try again.' });
   }
-}).listen(PORT, () => console.log(`FixIt Connect backend on http://0.0.0.0:${PORT}${SHOW_CODES ? (process.env.NODE_ENV === 'production' ? '  (SHOW_CODES=1: login codes shown on screen until SMS is connected)' : '  (development mode: login codes shown in API responses)') : ''}`));
+}).listen(PORT, () => {
+  console.log(`FixIt Connect backend on http://0.0.0.0:${PORT}`);
+  console.log(SMS ? `  Login codes: sent by SMS through ${SMS.name}${SHOW_CODES ? ', and also shown on screen (SHOW_CODES=1)' : ''}` : '  Login codes: shown on screen (no SMS gateway set: see SMS_PROVIDER)');
+  console.log(`  ${state.providers.length} providers${SAMPLE_DATA ? ' (sample data on)' : ''}`);
+});

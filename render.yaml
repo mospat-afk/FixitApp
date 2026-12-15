@@ -3,13 +3,32 @@ services:
   - type: web
     name: fixit-connect
     runtime: docker
+    # Free: sleeps after 15 minutes without visitors and starts empty again, so accounts and providers are lost.
+    # For testing with real people, use plan: starter and uncomment the disk below, which keeps /data across restarts.
     plan: free
     # Closest Render region to Botswana. Data stored outside Botswana: check the Transfer of Personal Data Order (see the brief).
     region: frankfurt
     healthCheckPath: /health
+    # disk:
+    #   name: data
+    #   mountPath: /data
+    #   sizeGB: 1
     envVars:
       - key: ADMIN_TOKEN
         generateValue: true
-      # Public demo without an SMS gateway: show login codes on screen. Remove once SMS is connected.
-      - key: SHOW_CODES
-        value: "1"
+      # Login codes by SMS to real phone numbers. Leave these empty and codes are shown on screen instead.
+      # Fill them in the service's Environment tab (sync: false keeps the values out of this file).
+      - key: SMS_PROVIDER          # africastalking or twilio
+        sync: false
+      - key: AT_USERNAME
+        sync: false
+      - key: AT_API_KEY
+        sync: false
+      - key: AT_SENDER_ID          # optional: an approved sender name such as FixIt
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM           # a Twilio number or approved sender ID; or set TWILIO_MESSAGING_SERVICE_SID instead
+        sync: false

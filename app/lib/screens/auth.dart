@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -42,12 +44,15 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   bool _asProvider = AppConfig.openAsProvider; // "Join as a provider": the application follows the login
   String? _devCode;
+  int _resendIn = 0; // seconds until another code may be asked for
+  Timer? _resendTimer;
 
   @override
   void dispose() {
     _name.dispose();
     _phone.dispose();
     _code.dispose();
+    _resendTimer?.cancel();
     super.dispose();
   }
 
@@ -64,9 +69,28 @@ class _LoginScreenState extends State<LoginScreen> {
       _devCode = await context.read<AppState>().requestCode(digits);
     });
     if (!mounted) return;
+    final again = _codeSent;
     setState(() {
       _busy = false;
       if (ok) _codeSent = true;
+    });
+    if (!ok) return;
+    _startResendWait();
+    if (again) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('We sent you a new code.')));
+    }
+  }
+
+  /// A text message can be slow or go missing: after a minute, offer a new one (the server allows one a minute).
+  void _startResendWait() {
+    _resendTimer?.cancel();
+    setState(() => _resendIn = 60);
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() => _resendIn = _resendIn > 0 ? _resendIn - 1 : 0);
+      if (_resendIn == 0) t.cancel();
     });
   }
 
@@ -130,7 +154,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             if (_devCode != null) ...[
               const SizedBox(height: 8),
-              Muted('Development server: your code is $_devCode', size: 13),
+              Muted('This server has no SMS yet: your code is $_devCode', size: 13),
             ],
             const SizedBox(height: 14),
             CheckboxListTile(
@@ -145,6 +169,10 @@ class _LoginScreenState extends State<LoginScreen> {
             FilledButton(
               onPressed: _busy || !_terms || _code.text.trim().length != 6 ? null : _verify,
               child: Text(_busy ? 'Checking…' : 'Continue'),
+            ),
+            TextButton(
+              onPressed: _busy || _resendIn > 0 ? null : _send,
+              child: Text(_resendIn > 0 ? 'No code? You can ask for a new one in ${_resendIn}s' : 'Send me a new code'),
             ),
             TextButton(onPressed: _busy ? null : () => setState(() => _codeSent = false), child: const Text('Use a different number')),
           ],
