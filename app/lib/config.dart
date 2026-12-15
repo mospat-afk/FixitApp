@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:latlong2/latlong.dart';
 
+import 'web_globals.dart';
+
 /// Build-time settings. Override with --dart-define, for example:
 ///   flutter run --dart-define=API_BASE=http://192.168.1.20:3000
 class AppConfig {
@@ -17,7 +19,7 @@ class AppConfig {
   /// use a tile provider (MapTiler, Stadia, Mapbox, Thunderforest) with a key before launch.
   /// Investor demo build only (--dart-define=DEMO=true): `?as=customer` or `?as=kabo` signs in a sample account.
   static const demo = bool.fromEnvironment('DEMO');
-  static String? get demoAs => demo ? Uri.base.queryParameters['as'] : null;
+  static String? get demoAs => demo ? (Uri.base.queryParameters['as'] ?? pageSetting('fxAs')) : null;
 
   /// Web links ending in `?join=provider` (and the demo's `?as=new` phone) open the login screen in provider mode.
   static bool get openAsProvider => kIsWeb && (Uri.base.queryParameters['join'] == 'provider' || demoAs == 'new');

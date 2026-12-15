@@ -30,6 +30,8 @@ jobs:
           (cd app && flutter create --org bw.fixit --project-name fixit_connect --platforms web . && flutter pub get)
           bash demo/build.sh
           cp -r demo/dist site/demo
+          python3 demo/onefile.py
+          cp demo/dist-file/FixIt-Connect.html site/FixIt-Connect.html
       - name: Flutter web app at /app/ (only when the repository variable API_BASE points at a deployed backend)
         if: vars.API_BASE != ''
         working-directory: app

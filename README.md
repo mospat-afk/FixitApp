@@ -41,6 +41,12 @@ Open it at https://claude.ai/artifact/85KSLEFMJKnZb2CBraWP4u, or on GitHub Pages
 
 The "New provider" phone opens the sign-up in provider mode. In the web app, a link ending in `?join=provider` does the same.
 
+### One-file demo, and live on real phones
+
+`python3 demo/onefile.py` (after `bash demo/build.sh`) packs the whole demo into one file, `demo/dist-file/FixIt-Connect.html` (about 6 MB). Send it by email or WhatsApp: it opens in any recent browser and works offline. The Pages workflow also publishes it at https://mospat-afk.github.io/FixitApp/FixIt-Connect.html, which is the easiest way to open it on an iPhone.
+
+Its **Live on real phones** button (on a phone: Steps, then *Try it live on real phones*) turns each phone into the real app, connected to a FixIt server: the phone's own GPS, a real street map (CARTO and OpenStreetMap tiles, with the drawn map as a fallback offline), and real login. Phones on the same server see each other in real time: book on one, accept and drive on another, watch the provider arrive. It needs the backend running (see *Deploy the backend to Render*); the default address is `https://fixit-connect.onrender.com`. A link ending in `#live=customer` or `#live=provider&server=<address>` opens straight into it. To test with a ready-made verified provider, log in as Kabo the plumber with 72 000 002.
+
 ## Verified
 
 - Engine rules (`backend/core.test.js`): nearest provider first and hand-over after 30 s, arrival within 80 m, trail deleted after rating, share links only while a job is active, three ratings of 2 or below trigger a review both ways.

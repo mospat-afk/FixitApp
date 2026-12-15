@@ -6,10 +6,17 @@
  *   - map tiles are drawn here from a simplified map of Gaborone
  *   - storage is kept in memory, so every visit starts fresh
  *   - Flutter's Roboto font is served from the demo's own files
+ *
+ * The one-file demo (demo/onefile.py) sets window.FX before this runs:
+ *   FX.embedded  the app's own files come from the page, not the network (the app loads from https://fixit.app/)
+ *   FX.live      a FixIt server address: the app talks to it for real, with this phone's GPS, a real street map
+ *                and real storage, so phones connected to the same server see each other in real time
  */
 (function () {
   'use strict';
-  const HOST = 'https://fixit.demo';
+  const HOST = 'https://fixit.demo', APP = 'https://fixit.app/';
+  const FX = window.FX || {};
+  const LIVE = typeof FX.live === 'string' && /^https?:\/\//.test(FX.live) ? FX.live.replace(/\/+$/, '') : null;
   const parentWin = window.parent;
   let seq = 0;
   const pending = new Map(); // id -> resolve
@@ -31,6 +38,32 @@
   });
   const ask = (msg) => new Promise((resolve) => { const id = ++seq; pending.set(id, resolve); post(Object.assign({ id }, msg)); });
 
+  // ---------------------------------------------------------------- the app's own files, when packed into one page
+  const TYPES = { js: 'text/javascript', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json', ttf: 'font/ttf', otf: 'font/otf', woff2: 'font/woff2', png: 'image/png' };
+  let files = null;
+  const blobUrls = new Map();
+  const keyOf = (url) => { try { const u = new URL(String(url), APP); return u.href.startsWith(APP) ? decodeURIComponent(u.pathname.slice(1)) : null; } catch (_) { return null; } };
+  const fileResponse = (key) => {
+    const buf = files && files[key];
+    if (!buf) return new Response('not found', { status: 404 });
+    return new Response(buf, { status: 200, headers: { 'Content-Type': TYPES[key.split('.').pop()] || 'application/octet-stream' } });
+  };
+  // Script URLs the Flutter loader asks for (main.dart.js, canvaskit.js) become blob URLs of the packed files.
+  window.__fxUrl = (url) => {
+    const key = files && keyOf(url);
+    if (!key || !files[key]) return url;
+    if (!blobUrls.has(key)) blobUrls.set(key, URL.createObjectURL(new Blob([files[key]], { type: TYPES[key.split('.').pop()] || 'text/javascript' })));
+    return blobUrls.get(key);
+  };
+  // A page written into a frame (about:srcdoc) cannot change its address; Flutter tries to on start. Keep its state, skip the address.
+  if (location.protocol === 'about:') {
+    for (const k of ['pushState', 'replaceState']) {
+      const f = history[k].bind(history);
+      history[k] = (st, title, url) => { try { f(st, title, url); } catch (_) { try { f(st, title); } catch (__) {} } };
+    }
+  }
+  window.FX_READY = FX.embedded ? ask({ kind: 'assets' }).then((m) => { files = m.files || {}; }) : Promise.resolve();
+
   // ---------------------------------------------------------------- storage (memory only)
   const mem = new Map();
   const storage = {
@@ -49,8 +82,12 @@
     ownKeys: () => Array.from(mem.keys()),
     getOwnPropertyDescriptor: (t, k) => (mem.has(String(k)) ? { value: mem.get(String(k)), enumerable: true, configurable: true, writable: true } : undefined)
   });
-  for (const name of ['localStorage', 'sessionStorage']) {
-    try { Object.defineProperty(window, name, { configurable: true, get: () => proxied }); } catch (_) {}
+  let realStorage = false;
+  if (LIVE) { try { localStorage.setItem('fx-check', '1'); localStorage.removeItem('fx-check'); realStorage = true; } catch (_) {} }
+  if (!realStorage) {
+    for (const name of ['localStorage', 'sessionStorage']) {
+      try { Object.defineProperty(window, name, { configurable: true, get: () => proxied }); } catch (_) {}
+    }
   }
 
   // ---------------------------------------------------------------- GPS
@@ -64,8 +101,10 @@
     clearWatch(id) { watchers.delete(id); post({ kind: 'unwatch', id }); }
   };
   const permissions = { query: (d) => Promise.resolve({ state: d && d.name === 'geolocation' ? 'granted' : 'prompt', onchange: null, addEventListener() {}, removeEventListener() {} }) };
-  try { Object.defineProperty(navigator, 'geolocation', { configurable: true, get: () => geolocation }); } catch (_) {}
-  try { Object.defineProperty(navigator, 'permissions', { configurable: true, get: () => permissions }); } catch (_) {}
+  if (!LIVE) { // live: this phone's own GPS
+    try { Object.defineProperty(navigator, 'geolocation', { configurable: true, get: () => geolocation }); } catch (_) {}
+    try { Object.defineProperty(navigator, 'permissions', { configurable: true, get: () => permissions }); } catch (_) {}
+  }
 
   // ---------------------------------------------------------------- map tiles
   const ROADS = [
@@ -135,13 +174,28 @@
   const realFetch = window.fetch.bind(window);
   const FONT_HOST = 'https://fonts.gstatic.com/';
   window.fetch = async function (input, init) {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (url.startsWith(FONT_HOST)) return realFetch('fonts/' + url.slice(FONT_HOST.length).replace(/[^\w./-]+/g, '_').replace(/\.\.+/g, '.'), init);
+    let url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    try { url = new URL(url, document.baseURI).href; } catch (_) {}
+    if (url.startsWith(FONT_HOST)) {
+      const local = 'fonts/' + url.slice(FONT_HOST.length).replace(/[^\w./-]+/g, '_').replace(/\.\.+/g, '.');
+      if (files) return files[local] ? fileResponse(local) : realFetch(input, init);
+      return realFetch(local, init);
+    }
+    if (files && url.startsWith(APP)) return fileResponse(keyOf(url));
     if (!url.startsWith(HOST + '/')) return realFetch(input, init);
     const u = new URL(url);
     let m;
     if ((m = u.pathname.match(/^\/tiles\/(\d+)\/(\d+)\/(\d+)\.png$/))) {
+      if (LIVE) { // a real street map when online; the drawn map when not
+        for (const src of [`https://a.basemaps.cartocdn.com/rastertiles/voyager/${m[1]}/${m[2]}/${m[3]}.png`, `https://tile.openstreetmap.org/${m[1]}/${m[2]}/${m[3]}.png`]) {
+          try { const r = await realFetch(src); if (r.ok) return r; } catch (_) {}
+        }
+      }
       return new Response(await tile(+m[1], +m[2], +m[3]), { status: 200, headers: { 'Content-Type': 'image/png' } });
+    }
+    if (LIVE) { // the real server
+      const target = LIVE + u.pathname + u.search;
+      return realFetch(input instanceof Request ? new Request(target, input) : target, init);
     }
     const req = input instanceof Request ? input : null;
     const method = ((init && init.method) || (req && req.method) || 'GET').toUpperCase();

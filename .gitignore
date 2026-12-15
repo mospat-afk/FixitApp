@@ -14,3 +14,4 @@ app/*.iml
 app/.idea/
 node_modules/
 demo/dist/
+demo/dist-file/

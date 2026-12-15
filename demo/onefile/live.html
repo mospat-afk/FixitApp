@@ -1,0 +1,116 @@
+<!-- One-file demo: "Live on real phones". Each phone runs the real app against a FixIt server. -->
+<style>
+.livebtn{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.8)}
+.tour .livelink{display:block;width:100%;margin-top:8px;padding:12px;border-radius:12px;border:2px solid var(--or);background:transparent;color:var(--ink);font-weight:700;min-height:44px}
+#liveDlg{border:0;border-radius:20px;padding:0;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+#liveDlg::backdrop{background:rgba(15,27,42,.55)}
+#liveDlg .in{padding:24px;display:flex;flex-direction:column;gap:14px}
+#liveDlg h2{margin:0;font-size:22px}
+#liveDlg p{margin:0;color:var(--mute);line-height:1.45;font-size:15px}
+#liveDlg label{font-weight:700;font-size:14px}
+#liveDlg input{width:100%;box-sizing:border-box;margin-top:6px;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px}
+#liveDlg .status{font-size:14px;padding:10px 12px;border-radius:10px;background:var(--card)}
+#liveDlg .status.ok{color:var(--ok)} #liveDlg .status.bad{color:var(--bad)}
+#liveDlg .roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#liveDlg .roles button{padding:14px 10px;border-radius:14px;border:0;background:var(--or);color:#fff;font-weight:800;font-size:16px;min-height:56px}
+#liveDlg .roles button small{display:block;font-weight:600;font-size:12px;opacity:.92;margin-top:2px}
+#liveDlg .tips{font-size:14px;color:var(--mute);margin:0;padding-left:18px;line-height:1.5}
+#liveDlg .close{align-self:flex-end;border:0;background:transparent;color:var(--ink);font-weight:700;padding:8px;min-height:44px}
+#liveView{position:fixed;inset:0;z-index:200;background:#0f1b2a;display:flex;flex-direction:column}
+#liveView[hidden]{display:none}
+#liveView .lbar{display:flex;align-items:center;gap:10px;padding:6px 10px;color:#fff;font-size:13px;min-height:40px}
+#liveView .lbar b{color:#f58a4e}
+#liveView .lbar span{flex:1;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#liveView .lbar button{border:0;border-radius:10px;padding:8px 12px;background:#fff;color:#0f1b2a;font-weight:700;min-height:36px}
+#liveView iframe{flex:1;width:100%;max-width:480px;margin:0 auto;border:0;background:#fff}
+@media (min-width:760px){#liveView iframe{margin:4px auto 12px;border-radius:18px}}
+</style>
+<dialog id="liveDlg" aria-labelledby="liveTitle">
+  <div class="in">
+    <button class="close" id="liveClose">Close</button>
+    <h2 id="liveTitle">Try it live on real phones</h2>
+    <p>Open this file on two or more phones. Each runs the real FixIt Connect app with its own GPS and a real street map. Phones connected to the same FixIt server see each other in real time: book on one phone, accept and drive on another.</p>
+    <label>FixIt server<input id="liveServer" type="url" inputmode="url" autocomplete="off" spellcheck="false"></label>
+    <div class="status" id="liveStatus" role="status">Checking the server…</div>
+    <div class="roles">
+      <button id="liveCustomer">This phone is a customer<small>Book a pro, watch them come</small></button>
+      <button id="liveProvider">This phone is a provider<small>Go online, accept, drive</small></button>
+    </div>
+    <ul class="tips">
+      <li>Login codes appear on screen while the server has no SMS gateway.</li>
+      <li>To be a ready-made verified provider, log in as Kabo the plumber: 72 000 002. Or apply as a new provider and approve yourself on the server’s /admin page.</li>
+      <li>Allow location when the phone asks. Providers 15 km or more away are not shown, so keep the phones in the same town.</li>
+    </ul>
+  </div>
+</dialog>
+<div id="liveView" hidden>
+  <div class="lbar"><b>Live</b><span id="liveHost"></span><button id="liveBack">Back to the demo</button></div>
+  <iframe id="f-live" title="FixIt Connect, live" allow="geolocation *"></iframe>
+</div>
+<script>
+(function () {
+  'use strict';
+  const DEFAULT_SERVER = 'https://fixit-connect.onrender.com';
+  const $ = (id) => document.getElementById(id);
+  const dlg = $('liveDlg');
+  const clean = (v) => String(v || '').trim().replace(/\/+$/, '');
+  const valid = (v) => /^https?:\/\/[^\s/]+/.test(v);
+  let server = DEFAULT_SERVER, check = 0;
+  try { server = localStorage.getItem('fixit-live-server') || server; } catch (_) {}
+
+  async function probe() {
+    const n = ++check, v = clean($('liveServer').value), st = $('liveStatus');
+    if (!valid(v)) { st.className = 'status bad'; st.textContent = 'Enter the server address, starting with https://'; return; }
+    st.className = 'status'; st.textContent = 'Checking the server… a free Render server can take up to a minute to wake up.';
+    for (let i = 0; i < 4 && n === check; i++) {
+      try {
+        const r = await fetch(v + '/health', { cache: 'no-store', signal: AbortSignal.timeout(20000) });
+        if (n !== check) return;
+        if (r.ok) { st.className = 'status ok'; st.textContent = 'Connected to ' + new URL(v).host + '. Choose what this phone is.'; return; }
+      } catch (_) {}
+    }
+    if (n !== check) return;
+    st.className = 'status bad';
+    st.textContent = 'This server is not answering. Start the backend (README: “Deploy the backend to Render”), or enter another FixIt server address. You can still open the app and it will keep trying.';
+  }
+  function openDialog() { $('liveServer').value = server; dlg.showModal(); probe(); }
+  function go(role) {
+    const v = clean($('liveServer').value);
+    if (!valid(v)) { probe(); return; }
+    server = v;
+    try { localStorage.setItem('fixit-live-server', v); } catch (_) {}
+    if (dlg.open) dlg.close();
+    openLive(role);
+  }
+  function openLive(role) {
+    $('liveHost').textContent = (role === 'provider' ? 'Provider' : 'Customer') + ' · ' + new URL(server).host;
+    const f = $('f-live');
+    f.srcdoc = window.fxDoc({ live: server, as: role === 'provider' ? 'new' : null });
+    $('liveView').hidden = false;
+    history.replaceState(null, '', '#live=' + role + '&server=' + encodeURIComponent(server));
+  }
+  function closeLive() {
+    $('f-live').removeAttribute('srcdoc'); $('f-live').src = 'about:blank';
+    $('liveView').hidden = true;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (window.fxStartDemo) { const s = window.fxStartDemo; window.fxStartDemo = null; s(); }
+  }
+  $('liveServer').addEventListener('change', probe);
+  $('liveCustomer').addEventListener('click', () => go('customer'));
+  $('liveProvider').addEventListener('click', () => go('provider'));
+  $('liveClose').addEventListener('click', () => dlg.close());
+  $('liveBack').addEventListener('click', closeLive);
+  for (const b of document.querySelectorAll('[data-live-open]')) b.addEventListener('click', () => { if (window.sheet) window.sheet(false); openDialog(); });
+
+  // A link or bookmark ending in #live=customer or #live=provider opens straight into the live app.
+  window.fxLiveFirst = () => {
+    const h = new URLSearchParams(location.hash.slice(1));
+    const role = h.get('live');
+    if (role !== 'customer' && role !== 'provider') return false;
+    const s = clean(h.get('server'));
+    if (valid(s)) server = s;
+    openLive(role);
+    return true;
+  };
+})();
+</script>
