@@ -46,7 +46,8 @@
         provider: p ? {
           id: p.id, name: p.name, trade: p.trade, trades: engine.tradesOf(p), verified: p.verified, online: p.online, rating: p.rating, ratingCount: p.ratingCount,
           fee: p.fee, price: svc(p.trade).price, bio: p.bio, years: p.years, languages: p.languages, checks: p.checks, lat: p.lat, lng: p.lng,
-          licenceNo: p.licenceNo || null, application: engine.api.applicationStatus(p)
+          licenceNo: p.licenceNo || null, application: engine.api.applicationStatus(p),
+          pendingTrades: (p.pendingTrades || []).map(({ trade, requestedAt }) => ({ trade, requestedAt }))
         } : null
       };
     }
@@ -198,6 +199,11 @@
             licensedTrades: engine.tradesOf(p).filter((t) => engine.LICENSED.includes(t)),
             docs: Object.keys(p.docs || {}).filter((k) => p.docs[k])
           }, A.applicationStatus(p))));
+        if (path === '/admin/trade-requests') return ok(200, state.providers
+          .filter((p) => (p.pendingTrades || []).length)
+          .flatMap((p) => p.pendingTrades.map((r) => ({ id: p.id, name: p.name, phone: p.phone, trades: engine.tradesOf(p), trade: r.trade, licenceNo: r.licenceNo, requestedAt: r.requestedAt, area: A.placeName(p) }))));
+        if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/trades\/approve$/))) return ok(200, { ok: A.approveTrade(m[1], body.trade) });
+        if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/trades\/decline$/))) return ok(200, { ok: A.declineTrade(m[1], body.trade, body.reason) });
         if ((m = path.match(/^\/admin\/applications\/([\w-]+)\/docs\/(idPhoto|selfie|licencePhoto)$/))) {
           const p = A.findProvider(m[1]);
           return p && p.docs && p.docs[m[2]] ? ok(200, { photo: p.docs[m[2]] }) : ok(404, { error: 'No photo.' });
@@ -264,6 +270,10 @@
           years: body.years, languages: body.languages, idPhoto: body.idPhoto, selfie: body.selfie, licencePhoto: body.licencePhoto
         });
         return r.ok ? ok(201, meView(phone)) : ok(400, { error: r.msg });
+      }
+      if (method === 'PUT' && path === '/api/provider/trades' && prov) {
+        const r = A.updateTrades(prov.id, body.trades, body.licenceNo);
+        return r.ok ? ok(200, Object.assign(meView(phone), { added: r.added, waiting: r.waiting })) : ok(400, { error: r.msg });
       }
       if (method === 'PUT' && path === '/api/provider/profile' && prov) { A.updateProviderProfile(prov.id, body); return ok(200, meView(phone)); }
       if (method === 'POST' && path === '/api/provider/online' && prov) {

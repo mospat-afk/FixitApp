@@ -499,6 +499,15 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Changes the trades a provider offers. Returns the trades added at once and those waiting for a licence check.
+  Future<({List<String> added, List<String> waiting})> updateTrades(List<String> trades, {String licenceNo = ''}) async {
+    final m = await api.put('/api/provider/trades', {'trades': trades, 'licenceNo': licenceNo}) as Map<String, dynamic>;
+    me = Me.fromJson(m);
+    notifyListeners();
+    List<String> list(Object? v) => v is List ? v.whereType<String>().toList() : <String>[];
+    return (added: list(m['added']), waiting: list(m['waiting']));
+  }
+
   /// Going online asks for location first: jobs are matched by distance.
   Future<LocationAccess?> setOnline(bool online) async {
     if (online) {

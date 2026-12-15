@@ -496,6 +496,69 @@
       return { ok: true };
     }
 
+    // A provider changes their trades. Before verification the team checks the whole list anyway, so it changes at once.
+    // After verification, trades without a licence are added at once; a trade that needs a licence waits for the team
+    // to check the licence. Removing a trade is always immediate.
+    function updateTrades(providerId, wanted, licenceNo) {
+      const p = findProvider(providerId);
+      if (!p || p.status === 'rejected') return { ok: false, msg: 'Apply again to change your trades.' };
+      wanted = Array.from(new Set((Array.isArray(wanted) ? wanted : []).map(String)));
+      if (!wanted.length || !wanted.every((t) => TRADES.includes(t))) return { ok: false, msg: 'Choose at least one trade from the list.' };
+      if (wanted.length > MAX_TRADES) return { ok: false, msg: `Choose up to ${MAX_TRADES} trades.` };
+      const licence = String(licenceNo || '').trim().slice(0, 40);
+      const current = tradesOf(p), waiting = p.pendingTrades || [];
+      if (!p.verified) {
+        const need = licensedIn(wanted);
+        if (need.length && (licence || p.licenceNo || '').length < 3) return { ok: false, msg: `A trade licence number is required for ${need.map(noun).join(' and ')} work.` };
+        p.trades = wanted; p.trade = wanted[0];
+        if (licence) p.licenceNo = licence;
+        log({ type: 'engine', message: `${short(p.name)} changed their application to ${wanted.join(', ')}` });
+        onChange();
+        return { ok: true, added: [], waiting: [] };
+      }
+      const added = wanted.filter((t) => !current.includes(t));
+      const direct = added.filter((t) => !LICENSED.includes(t));
+      const fresh = added.filter((t) => LICENSED.includes(t) && !waiting.some((x) => x.trade === t));
+      if (fresh.length && licence.length < 3) return { ok: false, msg: `A trade licence number is required for ${fresh.map(noun).join(' and ')} work.` };
+      const now_ = wanted.filter((t) => current.includes(t) || direct.includes(t));
+      if (!now_.length) return { ok: false, msg: 'Keep at least one trade you can work in while the new one is checked.' };
+      const removed = current.filter((t) => !wanted.includes(t));
+      p.trades = now_; p.trade = now_[0];
+      p.pendingTrades = waiting.filter((x) => wanted.includes(x.trade)).concat(fresh.map((trade) => ({ trade, licenceNo: licence, requestedAt: now() })));
+      if (!licensedIn(p.trades).length) p.checks = (p.checks || []).filter((c) => c !== 'Licence checked');
+      const parts = [direct.length && 'added ' + direct.join(', '), removed.length && 'removed ' + removed.join(', '), fresh.length && 'asked to add ' + fresh.join(', ')].filter(Boolean);
+      if (parts.length) log({ type: 'engine', message: `${short(p.name)} ${parts.join('; ')}` });
+      if (fresh.length) push(p.phone, 'Trade request received', `We will check your licence for ${fresh.map(noun).join(' and ')} work, then add it to your profile.`);
+      onChange();
+      return { ok: true, added: direct, waiting: fresh };
+    }
+
+    function approveTrade(providerId, trade) {
+      const p = findProvider(providerId);
+      const req = p && (p.pendingTrades || []).find((x) => x.trade === trade);
+      if (!req) return false;
+      p.pendingTrades = p.pendingTrades.filter((x) => x !== req);
+      p.trades = tradesOf(p).concat(tradesOf(p).includes(trade) ? [] : [trade]).slice(0, MAX_TRADES);
+      p.trade = p.trades[0];
+      p.checks = Array.from(new Set((p.checks || []).concat(['Licence checked'])));
+      push(p.phone, `${trade} added`, `Your licence is checked. You can now get ${noun(trade)} jobs.`);
+      log({ type: 'engine', message: `${short(p.name)} can now take ${trade} jobs` });
+      onChange();
+      return true;
+    }
+
+    function declineTrade(providerId, trade, reason) {
+      const p = findProvider(providerId);
+      const req = p && (p.pendingTrades || []).find((x) => x.trade === trade);
+      if (!req) return false;
+      p.pendingTrades = p.pendingTrades.filter((x) => x !== req);
+      const why = String(reason || '').trim().slice(0, 200) || 'We could not check your licence.';
+      push(p.phone, `${trade} not added`, why + ' You can ask again from your profile.');
+      log({ type: 'engine', message: `${trade} request declined for ${short(p.name)}` });
+      onChange();
+      return true;
+    }
+
     function verifyProvider(id) {
       const p = findProvider(id);
       if (!p || p.verified || p.status === 'rejected') return false;
@@ -532,7 +595,7 @@
     return {
       state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED, MAX_TRADES, tradesOf,
       api: {
-        consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, createJob, accept, decline, expireOffers,
+        consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, updateTrades, approveTrade, declineTrade, createJob, accept, decline, expireOffers,
         arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, advanceApplication, rejectProvider, applicationStatus, exportData, deleteAccount,
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),

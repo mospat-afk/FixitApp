@@ -113,6 +113,7 @@ CI runs the engine rules, the API test, `flutter analyze`, `flutter test`, the A
 - Trip screen after accepting: the customer's exact pin and landmark, Navigate (opens Google Maps), Call, "I've arrived" (also detected automatically within 80 m), Job done. Location keeps updating with the screen off, through a foreground service with a visible notification.
 - Rate the customer after the job. Three ratings of 2 or below, either way, put the person on the operations team's review list (`/admin/reviews`).
 - Profile editing (about, price, years, languages), jobs history, download or delete data.
+- Change trades at any time from Profile, *Your trades* (up to five). Trades without a licence are added straight away; one that needs a licence (electrician, plumber, pest control) asks for the licence number and is added only after the operations team checks it, under *New trades to check* in `/admin`. Until then the provider keeps getting jobs for their other trades. Removing a trade is immediate.
 
 **Live location**, as the brief sets out: customers send their position every 8 s while the app is open (or set a pin by hand); online providers every 15 s; providers on a trip every 4 s through a foreground service started by Accept. Offline providers send nothing and the server ignores stray updates. Trip trails are deleted when the job is rated or cancelled.
 

@@ -117,3 +117,30 @@ test('a provider can offer more than one trade', () => {
   // seeded providers with a second trade
   assert.ok(A.match('Tiler', -24.669, 25.971).some((x) => x.p.id === 'p1'), 'Kabo also tiles');
 });
+
+test('verified providers can add and remove trades; licensed ones wait for a check', () => {
+  const e = createEngine();
+  const A = e.api;
+  const kabo = A.findProvider('p1'); // Plumber, Tiler
+  A.setOnline('p1', true);
+  assert.ok(A.updateTrades('p1', ['Plumber', 'Tiler', 'Painter']).ok);
+  assert.deepStrictEqual(kabo.trades, ['Plumber', 'Tiler', 'Painter'], 'no licence needed: added at once');
+  assert.ok(A.match('Painter', kabo.lat, kabo.lng).some((x) => x.p.id === 'p1'));
+  const noLic = A.updateTrades('p1', ['Plumber', 'Painter', 'Electrician']);
+  assert.ok(!noLic.ok && /electrician/.test(noLic.msg));
+  const r = A.updateTrades('p1', ['Plumber', 'Painter', 'Electrician'], 'EL-77');
+  assert.ok(r.ok);
+  assert.deepStrictEqual(r.waiting, ['Electrician']);
+  assert.deepStrictEqual(kabo.trades, ['Plumber', 'Painter'], 'Tiler removed at once, Electrician waits');
+  assert.ok(!A.match('Electrician', kabo.lat, kabo.lng).some((x) => x.p.id === 'p1'), 'no electrician jobs before the check');
+  assert.strictEqual(kabo.pendingTrades[0].licenceNo, 'EL-77');
+  assert.ok(A.approveTrade('p1', 'Electrician'));
+  assert.ok(kabo.trades.includes('Electrician') && !kabo.pendingTrades.length);
+  assert.ok(A.match('Electrician', kabo.lat, kabo.lng).some((x) => x.p.id === 'p1'), 'electrician jobs after the check');
+  // a declined request
+  A.updateTrades('p1', ['Plumber', 'Pest control'], 'PC-1');
+  assert.ok(A.declineTrade('p1', 'Pest control', 'Licence expired'));
+  assert.deepStrictEqual(kabo.trades, ['Plumber']);
+  assert.ok(!A.updateTrades('p1', ['Electrician'], 'EL-2').ok, 'must keep one trade they can work in now');
+  assert.ok(!A.updateTrades('p1', ['Plumber', 'Painter', 'Tiler', 'Gardener', 'Handyman', 'Carpenter']).ok, 'five at most');
+});

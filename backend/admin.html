@@ -60,7 +60,7 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
   const $ = (id) => document.getElementById(id);
   const DOC_NAMES = { idPhoto: 'Omang photo', selfie: 'Selfie', licencePhoto: 'Licence photo' };
   let token = sessionStorage.getItem('fixit-admin') || '';
-  let apps = [], reviews = { providers: [], customers: [] }, filter = 'pending', rejecting = null;
+  let apps = [], tradeReqs = [], reviews = { providers: [], customers: [] }, filter = 'pending', rejecting = null;
   const shown = {}; // id -> { doc: dataUrl }
 
   const toast = (t) => { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), 2600); };
@@ -84,7 +84,7 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
 
   async function load() {
     try {
-      [apps, reviews] = await Promise.all([call('/admin/applications'), call('/admin/reviews')]);
+      [apps, tradeReqs, reviews] = await Promise.all([call('/admin/applications'), call('/admin/trade-requests'), call('/admin/reviews')]);
       render();
     } catch (e) { if (e.message !== 'forbidden') toast(e.message); }
   }
@@ -129,6 +129,14 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
         <button data-f="pending" aria-pressed="${filter === 'pending'}">Waiting (${counts.pending})</button>
         <button data-f="rejected" aria-pressed="${filter === 'rejected'}">Declined (${counts.rejected})</button></div>
       ${list.length ? list.map(card).join('') : `<div class="empty">${filter === 'pending' ? 'No applications waiting.' : 'No declined applications.'}</div>`}
+      <h2>New trades to check (${tradeReqs.length})</h2>
+      <div class="mute">Verified providers asking to add a trade that needs a licence. Check the licence before approving. Trades without a licence are added at once.</div>
+      ${tradeReqs.length ? tradeReqs.map((t) => `<article class="card"><div class="who"><b>${esc(t.name)}</b> asks to add <b>${esc(t.trade)}</b>
+        <div class="mute">Now: ${esc(t.trades.join(', '))} · ${esc(t.area)} · asked ${t.requestedAt ? esc(new Date(t.requestedAt).toLocaleString()) : '-'}</div></div>
+        <dl><dt>Phone</dt><dd>${esc(t.phone)}</dd><dt>Licence</dt><dd>${esc(t.licenceNo || 'missing')}</dd></dl>
+        <div class="acts"><button class="go" data-tact="approve" data-id="${esc(t.id)}" data-trade="${esc(t.trade)}">Licence checked: add ${esc(t.trade)}</button>
+        <button class="bad" data-tact="decline" data-id="${esc(t.id)}" data-trade="${esc(t.trade)}">Decline…</button></div></article>`).join('')
+        : '<div class="empty">No trade requests waiting.</div>'}
       <h2>Under review after low ratings</h2>
       ${reviews.providers.length + reviews.customers.length ? `<table><tr><th>Who</th><th>Name</th><th>Phone</th><th>Ratings of 2 or less</th></tr>
         ${rows(reviews.providers, (p) => `<tr><td>Provider · ${esc(p.trade)}</td><td>${esc(p.name)}</td><td>${esc(p.phone)}</td><td>${esc(p.lowRatings)}</td></tr>`)}
@@ -144,6 +152,18 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
     if (b.dataset.doc) {
       try { const r = await call(`/admin/applications/${encodeURIComponent(b.dataset.id)}/docs/${b.dataset.doc}`); (shown[b.dataset.id] ||= {})[b.dataset.doc] = r.photo; render(); }
       catch (err) { if (err.message !== 'forbidden') toast(err.message); }
+      return;
+    }
+    if (b.dataset.tact) {
+      const { tact, id, trade } = b.dataset;
+      const reason = tact === 'decline' ? prompt('Reason the provider will see', 'The licence number does not match our records.') : '';
+      if (reason === null) return;
+      b.disabled = true;
+      try {
+        await call(`/admin/providers/${encodeURIComponent(id)}/trades/${tact}`, { method: 'POST', body: JSON.stringify({ trade, reason }) });
+        toast(tact === 'approve' ? `${trade} added. The provider was notified.` : 'Declined. The provider was told why.');
+        await load();
+      } catch (err) { if (err.message !== 'forbidden') toast(err.message); b.disabled = false; }
       return;
     }
     const { act, id } = b.dataset;

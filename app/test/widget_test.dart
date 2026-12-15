@@ -46,4 +46,11 @@ void main() {
     final m = MatchItem.fromJson({'id': 'p1', 'name': 'Kabo M', 'trade': 'Tiler', 'trades': ['Plumber', 'Tiler']});
     expect(m.alsoDoes, ['Plumber']);
   });
+
+  test('trades waiting for a licence check are read from the server', () {
+    final p = ProviderMe.fromJson({'id': 'p1', 'name': 'Kabo', 'trade': 'Plumber', 'trades': ['Plumber'], 'verified': true,
+      'pendingTrades': [{'trade': 'Electrician', 'requestedAt': 1}]});
+    expect(p.pendingTrades, ['Electrician']);
+    expect(ProviderMe.fromJson({'id': 'p2', 'name': 'T', 'trade': 'Plumber'}).pendingTrades, isEmpty);
+  });
 }

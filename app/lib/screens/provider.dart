@@ -15,6 +15,7 @@ import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'account.dart';
 import 'provider_apply.dart';
+import 'trades_screen.dart';
 import 'auth.dart';
 
 class ProviderShell extends StatefulWidget {
@@ -528,7 +529,16 @@ class _ProviderProfileTabState extends State<ProviderProfileTab> {
         if (!p.verified) const Pill('Waiting for verification', color: Color(0xFF8A5300)),
       ]),
       const SizedBox(height: 8),
-      AccountRow(label: p.trades.length > 1 ? 'Trades' : 'Trade', value: p.tradesText),
+      ListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(p.trades.length > 1 ? 'Your trades' : 'Your trade'),
+        subtitle: Text(
+          [p.tradesText, if (p.pendingTrades.isNotEmpty) 'Licence check: ${joinTrades(p.pendingTrades)}'].join('\n'),
+          style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.navy),
+        ),
+        trailing: const Row(mainAxisSize: MainAxisSize.min, children: [Text('Change', style: TextStyle(color: Brand.orange, fontWeight: FontWeight.w700)), Icon(Icons.chevron_right, color: Brand.orange)]),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditTradesScreen())),
+      ),
       AccountRow(label: 'Mobile', value: '+267 ${s.me!.localPhone}'),
       const SizedBox(height: 8),
       TextField(controller: _bio, maxLength: 300, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'About you')),

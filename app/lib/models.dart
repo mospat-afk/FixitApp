@@ -50,6 +50,9 @@ class ProviderMe {
         name = _s(j['name']),
         trade = _s(j['trade']),
         trades = _trades(j),
+        pendingTrades = j['pendingTrades'] is List
+            ? (j['pendingTrades'] as List).whereType<Map<String, dynamic>>().map((x) => _s(x['trade'])).where((t) => t.isNotEmpty).toList()
+            : <String>[],
         verified = j['verified'] == true,
         online = j['online'] == true,
         rating = _d(j['rating']) ?? 0,
@@ -74,6 +77,9 @@ class ProviderMe {
   final int ratingCount, years;
   final int? fee;
   final List<String> languages, checks, trades;
+
+  /// Trades asked for after verification that wait for a licence check.
+  final List<String> pendingTrades;
   final LatLng? location;
 
   /// "Plumber, Tiler and Painter"

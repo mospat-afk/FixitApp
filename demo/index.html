@@ -68,6 +68,7 @@ main{max-width:1480px;margin:0 auto;padding:18px 20px 30px}
 .app{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}
 .app:first-of-type{border-top:0;padding-top:0}
 .app .row{display:flex;gap:6px;flex-wrap:wrap}
+.ops h3.sub{font-size:13px;color:var(--mute,#667);margin:10px 0 2px;text-transform:uppercase;letter-spacing:.04em}
 .app button,.jobs button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 10px;font-weight:700;font-size:14px;min-height:38px}
 .app button.go{background:var(--ok);border-color:var(--ok);color:#fff}
 .app button.bad{color:var(--bad)}
@@ -412,6 +413,10 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
         <div class="row">${n < 3 ? `<button data-a="advance" data-id="${esc(p.id)}">${n === 1 ? 'Documents checked' : 'Met in person'}</button>` : ''}<button class="go" data-a="verify" data-id="${esc(p.id)}">Approve</button><button class="bad" data-a="reject" data-id="${esc(p.id)}">Decline</button></div>`
         : `<div class="mute">Declined: ${esc(st.rejectReason)}</div>`}</div>`;
     }).join('') : '<p class="empty">No applications yet. Switch the right phone to "New provider" to apply.</p>';
+    // verified providers asking to add a trade that needs a licence
+    const reqs = state.providers.flatMap((p) => (p.pendingTrades || []).map((r) => ({ p, r })));
+    const th = reqs.map(({ p, r }) => `<div class="app"><div><b>${esc(p.name)}</b> asks to add <b>${esc(r.trade)}</b> <span class="mute">now ${esc((p.trades || [p.trade]).join(', '))} · licence ${esc(r.licenceNo)}</span></div>
+        <div class="row"><button class="go" data-a="tradeok" data-id="${esc(p.id)}" data-t="${esc(r.trade)}">Licence checked: add</button><button class="bad" data-a="tradeno" data-id="${esc(p.id)}" data-t="${esc(r.trade)}">Decline</button></div></div>`).join('');
 
     // family view of a shared trip
     const shared = state.jobs.find((j) => j.shareToken);
@@ -419,10 +424,10 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const fh = t && !t.ended ? `<h2>What the family link shows</h2><b>${esc(t.provider.name)}</b>, ${esc(t.provider.trade || '').toLowerCase()} · ${t.etaMin != null ? esc(t.etaMin) + ' min away' : esc(A.label(shared.status))}<div class="mute">A live map with the provider's position and the destination to about 500 m. No phone numbers. The link stops working when the job ends.</div>` : '';
 
     const logh = events.slice(0, 40).map((e) => `<li><em class="${esc(e.t)}">${e.t === 'push' ? 'Push' : e.t === 'engine' ? 'Engine' : esc(e.t)}</em><span>${esc(e.m)}</span></li>`).join('') || '<li class="empty">Nothing yet.</li>';
-    const ops = jh + ah + fh + logh;
+    const ops = jh + ah + th + fh + logh;
     if (ops !== lastOps) {
       lastOps = ops;
-      $('jobs').innerHTML = jh; $('apps').innerHTML = ah; $('log').innerHTML = logh;
+      $('jobs').innerHTML = jh; $('apps').innerHTML = (th ? '<h3 class="sub">New trades to check</h3>' + th + '<h3 class="sub">Applications</h3>' : '') + ah; $('log').innerHTML = logh;
       $('family').hidden = !fh; $('family').innerHTML = fh;
     }
   }
@@ -432,6 +437,8 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     if (!b) return;
     if (b.dataset.a === 'advance') A.advanceApplication(b.dataset.id);
     if (b.dataset.a === 'verify') A.verifyProvider(b.dataset.id);
+    if (b.dataset.a === 'tradeok') A.approveTrade(b.dataset.id, b.dataset.t);
+    if (b.dataset.a === 'tradeno') A.declineTrade(b.dataset.id, b.dataset.t, 'Please bring your original licence to our office so we can check it.');
     if (b.dataset.a === 'reject') A.rejectProvider(b.dataset.id, 'Please bring your original Omang to our office so we can check it.');
     if (b.dataset.o) { const j = A.findJob(b.dataset.j); if (b.dataset.o === 'accept') A.accept(j.id, j.offeredTo); else A.markDone(j.id, j.providerId); }
     render();

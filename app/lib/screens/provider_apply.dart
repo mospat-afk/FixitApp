@@ -269,7 +269,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           FormField<void>(
             validator: (_) => _trades.isEmpty ? 'Choose at least one trade' : null,
-            builder: (field) => _TradePicker(
+            builder: (field) => TradePicker(
               services: s.services,
               chosen: _trades,
               max: _maxTrades,
@@ -522,11 +522,14 @@ class _NextSteps extends StatelessWidget {
   }
 }
 
-/// Step 2: choose every trade you do, grouped by category. The first one chosen is the main trade.
-class _TradePicker extends StatelessWidget {
-  const _TradePicker({required this.services, required this.chosen, required this.max, required this.onToggle, this.error});
+/// Choose every trade you do (step 2 of the application, and later from the profile), grouped by category. The first one chosen is the main trade.
+class TradePicker extends StatelessWidget {
+  const TradePicker({super.key, required this.services, required this.chosen, required this.max, required this.onToggle, this.error, this.waiting = const []});
   final List<Service> services;
   final List<String> chosen;
+
+  /// Trades asked for but not added yet: their licence is being checked.
+  final List<String> waiting;
   final int max;
   final ValueChanged<String> onToggle;
   final String? error;
@@ -557,7 +560,7 @@ class _TradePicker extends StatelessWidget {
           for (final sv in services.where((x) => x.category == cat))
             FilterChip(
               avatar: chosen.contains(sv.name) ? null : Icon(iconFor(sv.name), size: 18),
-              label: Text(sv.name),
+              label: Text(waiting.contains(sv.name) ? '${sv.name} · checking' : sv.name),
               selected: chosen.contains(sv.name),
               onSelected: (_) => onToggle(sv.name),
             ),
