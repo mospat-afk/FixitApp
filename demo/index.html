@@ -11,6 +11,7 @@
 <style>
 :root{color-scheme:light dark;--or:#f26b21;--navy:#0f1b2a;--bg:light-dark(#ffffff,#0f1b2a);--ink:light-dark(#0f1b2a,#eef2f6);--mute:light-dark(#5b6876,#a9b6c3);--line:light-dark(#e1e7ed,#26384c);--card:light-dark(#f4f7fa,#16263a);--ok:#1f8a4c;--bad:#c9302c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@supports not (color:light-dark(#fff,#000)){:root{color-scheme:light;--bg:#fff;--ink:#0f1b2a;--mute:#5b6876;--line:#e1e7ed;--card:#f4f7fa}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,-apple-system,Segoe UI,sans-serif;overflow-x:clip}
 button{font:inherit;cursor:pointer}
