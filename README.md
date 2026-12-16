@@ -41,6 +41,10 @@ Open it at https://claude.ai/artifact/85KSLEFMJKnZb2CBraWP4u, or on GitHub Pages
 
 The "New provider" phone opens the sign-up in provider mode. In the web app, a link ending in `?join=provider` does the same.
 
+### Download the demo
+
+The [`demo-files`](../../tree/demo-files) branch holds the ready-made demo, rebuilt on every push to `main`: `FixIt-Connect-Demo.apk` (Android 8 or newer) and `FixIt-Connect.html` (one file for any computer). Both work offline with sample people, and never dial the sample numbers. The APK in Releases is different: it needs a server (`API_BASE`).
+
 ## Test in real life with real phone numbers
 
 The app signs people in with their own mobile number and a 6-digit code. On a server with an SMS gateway the code arrives by text message; without one, it is shown on screen (fine for demos, not for real people).

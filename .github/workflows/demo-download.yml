@@ -4,7 +4,7 @@ name: Downloadable demo
 # The results are placed on the branch "demo-files".
 on:
   push:
-    branches: [claude/demo-download]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
