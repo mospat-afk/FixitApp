@@ -4,12 +4,12 @@ double? _d(Object? v) => v is num ? v.toDouble() : null;
 int? _i(Object? v) => v is num ? v.round() : null;
 String _s(Object? v, [String fallback = '']) => v is String ? v : fallback;
 List<String> _strings(Object? v) => v is List ? v.whereType<String>().toList() : <String>[];
-/// All trades a provider offers; older servers send only `trade`.
-List<String> _trades(Map<String, dynamic> j) {
-  final list = _strings(j['trades']);
-  if (list.isNotEmpty) return list;
+/// A provider's one trade. Older servers may also send a `trades` list: its first entry is the trade.
+String _trade(Map<String, dynamic> j) {
   final one = _s(j['trade']);
-  return one.isEmpty ? <String>[] : [one];
+  if (one.isNotEmpty) return one;
+  final list = _strings(j['trades']);
+  return list.isEmpty ? '' : list.first;
 }
 
 LatLng? parseLatLng(Object? v) {
@@ -48,11 +48,7 @@ class ProviderMe {
   ProviderMe.fromJson(Map<String, dynamic> j)
       : id = _s(j['id']),
         name = _s(j['name']),
-        trade = _s(j['trade']),
-        trades = _trades(j),
-        pendingTrades = j['pendingTrades'] is List
-            ? (j['pendingTrades'] as List).whereType<Map<String, dynamic>>().map((x) => _s(x['trade'])).where((t) => t.isNotEmpty).toList()
-            : <String>[],
+        trade = _trade(j),
         verified = j['verified'] == true,
         online = j['online'] == true,
         rating = _d(j['rating']) ?? 0,
@@ -76,18 +72,9 @@ class ProviderMe {
   final double rating;
   final int ratingCount, years;
   final int? fee;
-  final List<String> languages, checks, trades;
-
-  /// Trades asked for after verification that wait for a licence check.
-  final List<String> pendingTrades;
+  final List<String> languages, checks;
   final LatLng? location;
-
-  /// "Plumber, Tiler and Painter"
-  String get tradesText => joinTrades(trades.isEmpty ? [trade] : trades);
 }
-
-String joinTrades(List<String> t) =>
-    t.length <= 1 ? t.join() : '${t.sublist(0, t.length - 1).join(', ')} and ${t.last}';
 
 /// Where a provider's application stands: pending (with its steps), verified or rejected.
 class Application {
@@ -153,8 +140,7 @@ class MatchItem {
   MatchItem.fromJson(Map<String, dynamic> j)
       : id = _s(j['id']),
         name = _s(j['name']),
-        trade = _s(j['trade']),
-        trades = _trades(j),
+        trade = _trade(j),
         rating = _d(j['rating']) ?? 0,
         ratingCount = _i(j['ratingCount']) ?? 0,
         fee = _i(j['fee']),
@@ -170,10 +156,6 @@ class MatchItem {
   final int? fee;
   final bool verified;
   final Review? latestReview;
-  final List<String> trades;
-
-  /// The other trades this provider also offers, besides the one searched for.
-  List<String> get alsoDoes => trades.where((t) => t != trade).toList();
 
   String get firstName => name.split(' ').first;
 }
@@ -194,8 +176,7 @@ class Profile {
   Profile.fromJson(Map<String, dynamic> j)
       : id = _s(j['id']),
         name = _s(j['name']),
-        trade = _s(j['trade']),
-        trades = _trades(j),
+        trade = _trade(j),
         category = _s(j['category']),
         price = _s(j['price'], 'call-out'),
         fee = _i(j['fee']),
@@ -222,7 +203,7 @@ class Profile {
   final double? km;
   final int ratingCount, years, jobsDone;
   final List<int> breakdown; // counts of 5, 4, 3, 2, 1 stars
-  final List<String> languages, checks, areas, trades;
+  final List<String> languages, checks, areas;
   final bool online, busy;
   final List<Review> reviews;
 
@@ -293,6 +274,7 @@ class Job {
         cover = j['cover'] is Map<String, dynamic> ? Cover.fromJson(j['cover'] as Map<String, dynamic>) : null,
         canReport = j['canReport'] == true,
         followUpOf = _i(j['followUpOf']),
+        noProblemAt = _i(j['noProblemAt']),
         query = j['query'] is Map<String, dynamic> ? Query.fromJson(j['query'] as Map<String, dynamic>) : null;
 
   /// FixIt Protect terms fixed when this job was booked; null if the customer turned it off.
@@ -303,6 +285,9 @@ class Job {
 
   /// Set on a free follow-up job sent after an upheld query.
   final int? followUpOf;
+
+  /// When the customer confirmed there was no problem with this job (FixIt Protect still covers it).
+  final int? noProblemAt;
 
   /// The latest problem report on this job, if any.
   final Query? query;

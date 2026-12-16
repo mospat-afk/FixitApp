@@ -15,7 +15,6 @@ import '../ui/theme.dart';
 import '../ui/widgets.dart';
 import 'account.dart';
 import 'provider_apply.dart';
-import 'trades_screen.dart';
 import 'auth.dart';
 
 class ProviderShell extends StatefulWidget {
@@ -121,8 +120,8 @@ class _Pending extends StatelessWidget {
       Text('Thanks, $first', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
       const SizedBox(height: 10),
       Text(
-        'Your application for ${p.tradesText} work is in. Our team checks your Omang'
-        '${(p.trades.isEmpty ? [p.trade] : p.trades).any(AppConfig.licensedTrades.contains) ? ' and trade licence' : ''}, then calls you to meet in person. '
+        'Your application for ${p.trade} work is in. Our team checks your Omang'
+        '${AppConfig.licensedTrades.contains(p.trade) ? ' and trade licence' : ''}, then calls you to meet in person. '
         'You can go online and get jobs once you are verified.',
         style: const TextStyle(fontSize: 16, height: 1.45),
       ),
@@ -199,7 +198,7 @@ class _Home extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(p.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              Text(p.tradesText, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.mute, fontSize: 13)),
+              Text(p.trade, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.mute, fontSize: 13)),
               const SizedBox(height: 2),
               Pill(p.online ? 'Online' : 'Offline', color: p.online ? Brand.green : Brand.mute),
             ]),
@@ -529,16 +528,7 @@ class _ProviderProfileTabState extends State<ProviderProfileTab> {
         if (!p.verified) const Pill('Waiting for verification', color: Color(0xFF8A5300)),
       ]),
       const SizedBox(height: 8),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(p.trades.length > 1 ? 'Your trades' : 'Your trade'),
-        subtitle: Text(
-          [p.tradesText, if (p.pendingTrades.isNotEmpty) 'Licence check: ${joinTrades(p.pendingTrades)}'].join('\n'),
-          style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.navy),
-        ),
-        trailing: const Row(mainAxisSize: MainAxisSize.min, children: [Text('Change', style: TextStyle(color: Brand.orange, fontWeight: FontWeight.w700)), Icon(Icons.chevron_right, color: Brand.orange)]),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditTradesScreen())),
-      ),
+      AccountRow(label: 'Trade', value: p.trade),
       AccountRow(label: 'Mobile', value: '+267 ${s.me!.localPhone}'),
       const SizedBox(height: 8),
       TextField(controller: _bio, maxLength: 300, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'About you')),

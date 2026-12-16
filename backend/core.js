@@ -69,10 +69,8 @@
   };
   const REVIEWERS = ['Tshepo M', 'Boitumelo K', 'Neo S', 'Kelebogile D', 'Mpho T', 'Goitse R', 'Onkemetse P', 'Lorato B'];
   const LICENSED = ['Electrician', 'Plumber', 'Pest control'];
-  const MAX_TRADES = 5;
-  // A provider can offer several trades. `trade` stays as the main (first) one for older data and clients.
-  const tradesOf = (p) => (Array.isArray(p.trades) && p.trades.length ? p.trades : p.trade ? [p.trade] : []);
-  const licensedIn = (trades) => trades.filter((t) => LICENSED.includes(t));
+  // One trade per provider. Older saved data may hold a `trades` list: its first entry is the trade.
+  const tradeOf = (p) => p.trade || (Array.isArray(p.trades) && p.trades[0]) || '';
   function spread(r, n) { // rating breakdown [5,4,3,2,1] close to average r
     const A = [0.40, 0.32, 0.18, 0.06, 0.04], B = [0.92, 0.06, 0.01, 0.005, 0.005];
     const t = Math.max(0, Math.min(1, (r - 3.98) / 0.905));
@@ -87,25 +85,25 @@
     p.years = 2 + ((i * 7) % 12);
     p.languages = i % 3 ? ['English', 'Setswana'] : ['Setswana', 'English', 'Kalanga'];
     p.bio = BIOS[svc.cat];
-    p.checks = ['ID checked', 'Phone verified'].concat(licensedIn(tradesOf(p)).length ? ['Licence checked'] : [], 'Met in person');
+    p.checks = ['ID checked', 'Phone verified'].concat(LICENSED.includes(p.trade) ? ['Licence checked'] : [], 'Met in person');
     p.reviews = [0, 1, 2, 3].map((k) => { const [stars, text] = REVIEWS[svc.cat][(i + k) % 5]; return { stars, text, by: REVIEWERS[(i * 3 + k) % 8], daysAgo: 2 + k * 9 + (i % 5) }; });
     return p;
   }
 
   function seed() {
-    const p = (id, name, phone, trade, lat, lng, rating, count, fee, more) => ({
-      id, name, phone, trade, trades: [trade].concat(more || []), rating, ratingCount: count, fee, verified: true,
+    const p = (id, name, phone, trade, lat, lng, rating, count, fee) => ({
+      id, name, phone, trade, rating, ratingCount: count, fee, verified: true,
       online: true, lat, lng, locAt: 0, idMasked: '*****' + String(1000 + (Number(id.slice(1)) * 7333) % 9000)
     });
     const st = {
       nextJobId: 4821,
       users: {},
       providers: [
-        p('p1', 'Kabo Molefe', '+26772000002', 'Plumber', -24.669, 25.971, 4.8, 36, 150, ['Tiler']),
+        p('p1', 'Kabo Molefe', '+26772000002', 'Plumber', -24.669, 25.971, 4.8, 36, 150),
         p('p2', 'Tumelo Kgosi', '+26772000010', 'Plumber', -24.630, 25.870, 4.6, 21, 120),
-        p('p3', 'Boitumelo Sebele', '+26772000011', 'Electrician', -24.650, 25.925, 4.9, 52, 200, ['Appliance repair']),
+        p('p3', 'Boitumelo Sebele', '+26772000011', 'Electrician', -24.650, 25.925, 4.9, 52, 200),
         p('p4', 'Onalenna Pule', '+26772000012', 'Electrician', -24.600, 25.950, 4.7, 18, 180),
-        p('p5', 'Kagiso Ntsima', '+26772000013', 'Handyman', -24.660, 25.902, 4.5, 40, 100, ['Painter', 'Carpenter']),
+        p('p5', 'Kagiso Ntsima', '+26772000013', 'Handyman', -24.660, 25.902, 4.5, 40, 100),
         p('p6', 'Mpho Ditshwanelo', '+26772000014', 'Carpenter', -24.620, 25.915, 4.4, 12, 150),
         p('p7', 'Lorato Seretse', '+26772000015', 'Painter', -24.676, 25.955, 4.7, 27, 130),
         p('p8', 'Thabo Mosweu', '+26772000016', 'Gardener', -24.636, 25.880, 4.3, 9, 80),
@@ -114,7 +112,7 @@
         p('p11', 'Kefilwe Tau', '+26772000019', 'Electrician', -24.667, 25.986, 4.5, 11, 170),
         p('p12', 'Oratile Ramotswa', '+26772000020', 'Tiler', -24.655, 25.920, 4.6, 14, 160),
         p('p13', 'Kitso Modise', '+26772000021', 'Locksmith', -24.630, 25.945, 4.7, 19, 150),
-        p('p14', 'Mmapula Segokgo', '+26772000022', 'Cleaner / maid', -24.648, 25.950, 4.8, 44, 120, ['Carpet cleaner']),
+        p('p14', 'Mmapula Segokgo', '+26772000022', 'Cleaner / maid', -24.648, 25.950, 4.8, 44, 120),
         p('p15', 'Dineo Kgari', '+26772000023', 'Cleaner / maid', -24.622, 25.900, 4.6, 30, 100),
         p('p16', 'Tebogo Masire', '+26772000024', 'Carpet cleaner', -24.660, 25.930, 4.5, 17, 250),
         p('p17', 'Lame Phiri', '+26772000025', 'Pest control', -24.610, 25.925, 4.4, 10, 300),
@@ -122,7 +120,7 @@
         p('p19', 'Kagelelo Moremi', '+26772000027', 'Fridge repair', -24.675, 25.900, 4.5, 12, 180),
         p('p20', 'Bonolo Seane', '+26772000028', 'Appliance repair', -24.628, 25.960, 4.6, 16, 180),
         p('p21', 'Thato Rakgare', '+26772000029', 'Mobile mechanic', -24.665, 25.915, 4.6, 25, 250),
-        p('p22', 'Naledi Tshane', '+26772000030', 'Hairdresser', -24.636, 25.926, 4.9, 61, 150, ['Nail technician']),
+        p('p22', 'Naledi Tshane', '+26772000030', 'Hairdresser', -24.636, 25.926, 4.9, 61, 150),
         p('p23', 'Masego Pheto', '+26772000031', 'Hairdresser', -24.670, 25.960, 4.7, 33, 180),
         p('p24', 'Kabelo Mmusi', '+26772000032', 'Barber', -24.646, 25.940, 4.8, 57, 60),
         p('p25', 'Ofentse Gabaake', '+26772000033', 'Barber', -24.600, 25.950, 4.5, 20, 50),
@@ -224,8 +222,8 @@
     // What a customer may see before booking: online, verified providers, rounded to ~500 m.
     function nearby(lat, lng, trade) {
       return state.providers
-        .filter((p) => p.verified && p.online && (!trade || tradesOf(p).includes(trade)) && !busy(p.id))
-        .map((p) => ({ id: p.id, trade: trade || p.trade, trades: tradesOf(p), lat: coarse(p.lat), lng: coarse(p.lng), km: Math.round(km({ lat, lng }, p) * 10) / 10 }))
+        .filter((p) => p.verified && p.online && (!trade || tradeOf(p) === trade) && !busy(p.id))
+        .map((p) => ({ id: p.id, trade: tradeOf(p), lat: coarse(p.lat), lng: coarse(p.lng), km: Math.round(km({ lat, lng }, p) * 10) / 10 }))
         .filter((p) => p.km <= SEARCH_RADIUS_KM);
     }
     const busy = (pid) => state.jobs.some((j) => j.providerId === pid && ['onway', 'arrived'].includes(j.status));
@@ -233,7 +231,7 @@
     function match(trade, lat, lng, exclude) {
       exclude = exclude || [];
       return state.providers
-        .filter((p) => p.verified && p.online && tradesOf(p).includes(trade) && !exclude.includes(p.id) && !busy(p.id))
+        .filter((p) => p.verified && p.online && tradeOf(p) === trade && !exclude.includes(p.id) && !busy(p.id))
         .map((p) => { const d = km({ lat, lng }, p); return { p, km: Math.round(d * 10) / 10, eta: etaMin(d) }; })
         .filter((x) => x.km <= SEARCH_RADIUS_KM)
         .sort((a, b) => a.km - b.km || b.p.rating - a.p.rating);
@@ -423,15 +421,14 @@
     }
 
     // Public profile a customer may see before booking: no phone number, no exact position.
-    function profile(providerId, lat, lng, forTrade) {
+    function profile(providerId, lat, lng) {
       const p = findProvider(providerId);
       if (!p || !p.verified) return null;
       const d = lat != null ? km({ lat, lng }, p) : null;
-      const trades = tradesOf(p);
-      const trade = trades.includes(forTrade) ? forTrade : trades[0];
+      const trade = tradeOf(p);
       const svc = SERVICES.find((x) => x.name === trade) || {};
       return {
-        id: p.id, name: short(p.name), trade, trades, category: svc.cat, price: svc.price, fee: p.fee,
+        id: p.id, name: short(p.name), trade, category: svc.cat, price: svc.price, fee: p.fee,
         rating: p.rating, ratingCount: p.ratingCount, dist: p.dist || null, years: p.years, languages: p.languages || [],
         bio: p.bio || '', checks: p.checks || ['ID checked'], areas: [placeName(p)], online: p.online, busy: busy(p.id),
         jobsDone: p.ratingCount + state.jobs.filter((j) => j.providerId === p.id && j.status === 'done').length,
@@ -448,19 +445,22 @@
       const prev = state.providers.find((x) => x.phone === phone);
       if (prev && prev.status !== 'rejected') return { ok: false, msg: 'This number is already registered as a provider.' };
       if (String(name || '').trim().length < 3) return { ok: false, msg: 'Enter your full name.' };
-      trades = Array.from(new Set((Array.isArray(trades) && trades.length ? trades : [trade]).map(String)));
-      if (!trades.length || !trades.every((t) => TRADES.includes(t))) return { ok: false, msg: 'Choose at least one trade from the list.' };
-      if (trades.length > MAX_TRADES) return { ok: false, msg: `Choose up to ${MAX_TRADES} trades.` };
-      trade = trades[0];
-      const needLicence = licensedIn(trades);
+      // older clients may send a one-item `trades` list
+      if (!trade && Array.isArray(trades)) {
+        if (new Set(trades).size > 1) return { ok: false, msg: 'Choose one trade.' };
+        trade = trades[0];
+      }
+      trade = String(trade || '');
+      if (!TRADES.includes(trade)) return { ok: false, msg: 'Choose your trade from the list.' };
+      const needLicence = LICENSED.includes(trade);
       if (!/^\d{9}$/.test(String(idNumber || ''))) return { ok: false, msg: 'Omang number must be 9 digits.' };
       const licence = String(licenceNo || '').trim().slice(0, 40);
-      if (needLicence.length && licence.length < 3) return { ok: false, msg: `A trade licence number is required for ${needLicence.map(noun).join(' and ')} work.` };
-      const docs = { idPhoto: cleanPhoto(idPhoto), selfie: cleanPhoto(selfie), licencePhoto: needLicence.length ? cleanPhoto(licencePhoto) : null };
+      if (needLicence && licence.length < 3) return { ok: false, msg: `A trade licence number is required for ${noun(trade)} work.` };
+      const docs = { idPhoto: cleanPhoto(idPhoto), selfie: cleanPhoto(selfie), licencePhoto: needLicence ? cleanPhoto(licencePhoto) : null };
       if (idPhoto && !docs.idPhoto) return { ok: false, msg: 'The Omang photo could not be read. Try another photo.' };
       if (selfie && !docs.selfie) return { ok: false, msg: 'The selfie could not be read. Try another photo.' };
       const p = {
-        id: prev ? prev.id : 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4), name: String(name).trim().slice(0, 60), phone, trade, trades,
+        id: prev ? prev.id : 'p' + (state.providers.length + 1) + '_' + now().toString(36).slice(-4), name: String(name).trim().slice(0, 60), phone, trade,
         rating: 0, ratingCount: 0, fee: Number(fee) > 0 ? Math.round(Number(fee)) : null, verified: false, online: false,
         lat: Number(lat) || -24.655, lng: Number(lng) || 25.910, locAt: now(),
         idMasked: '*****' + String(idNumber).slice(-4), // full ID never stored here: keep it encrypted, for the verification team only
@@ -471,7 +471,7 @@
         status: 'pending', appliedAt: now(), progress: 1, rejectReason: null, docs
       };
       if (prev) state.providers[state.providers.indexOf(prev)] = p; else state.providers.push(p);
-      log({ type: 'engine', message: `Provider application: ${short(p.name)}, ${trades.join(', ')}${prev ? ' (re-applied)' : ''}` });
+      log({ type: 'engine', message: `Provider application: ${short(p.name)}, ${trade}${prev ? ' (re-applied)' : ''}` });
       push(phone, 'Application received', 'We will check your documents, then call you to meet in person. You can get jobs once verified.');
       onChange();
       return { ok: true, provider: p };
@@ -483,7 +483,7 @@
       if (!p || p.status !== 'pending' || (p.progress || 1) >= 3) return false;
       p.progress = (p.progress || 1) + 1;
       if (p.progress === 2) {
-        p.checks = Array.from(new Set(p.checks.concat(['ID checked'], licensedIn(tradesOf(p)).length ? ['Licence checked'] : [])));
+        p.checks = Array.from(new Set(p.checks.concat(['ID checked'], LICENSED.includes(p.trade) ? ['Licence checked'] : [])));
         push(p.phone, 'Documents checked', 'Thanks. Our team will call you to arrange a short meeting in person.');
       } else {
         p.checks = Array.from(new Set(p.checks.concat(['Met in person'])));
@@ -522,74 +522,11 @@
       return { ok: true };
     }
 
-    // A provider changes their trades. Before verification the team checks the whole list anyway, so it changes at once.
-    // After verification, trades without a licence are added at once; a trade that needs a licence waits for the team
-    // to check the licence. Removing a trade is always immediate.
-    function updateTrades(providerId, wanted, licenceNo) {
-      const p = findProvider(providerId);
-      if (!p || p.status === 'rejected') return { ok: false, msg: 'Apply again to change your trades.' };
-      wanted = Array.from(new Set((Array.isArray(wanted) ? wanted : []).map(String)));
-      if (!wanted.length || !wanted.every((t) => TRADES.includes(t))) return { ok: false, msg: 'Choose at least one trade from the list.' };
-      if (wanted.length > MAX_TRADES) return { ok: false, msg: `Choose up to ${MAX_TRADES} trades.` };
-      const licence = String(licenceNo || '').trim().slice(0, 40);
-      const current = tradesOf(p), waiting = p.pendingTrades || [];
-      if (!p.verified) {
-        const need = licensedIn(wanted);
-        if (need.length && (licence || p.licenceNo || '').length < 3) return { ok: false, msg: `A trade licence number is required for ${need.map(noun).join(' and ')} work.` };
-        p.trades = wanted; p.trade = wanted[0];
-        if (licence) p.licenceNo = licence;
-        log({ type: 'engine', message: `${short(p.name)} changed their application to ${wanted.join(', ')}` });
-        onChange();
-        return { ok: true, added: [], waiting: [] };
-      }
-      const added = wanted.filter((t) => !current.includes(t));
-      const direct = added.filter((t) => !LICENSED.includes(t));
-      const fresh = added.filter((t) => LICENSED.includes(t) && !waiting.some((x) => x.trade === t));
-      if (fresh.length && licence.length < 3) return { ok: false, msg: `A trade licence number is required for ${fresh.map(noun).join(' and ')} work.` };
-      const now_ = wanted.filter((t) => current.includes(t) || direct.includes(t));
-      if (!now_.length) return { ok: false, msg: 'Keep at least one trade you can work in while the new one is checked.' };
-      const removed = current.filter((t) => !wanted.includes(t));
-      p.trades = now_; p.trade = now_[0];
-      p.pendingTrades = waiting.filter((x) => wanted.includes(x.trade)).concat(fresh.map((trade) => ({ trade, licenceNo: licence, requestedAt: now() })));
-      if (!licensedIn(p.trades).length) p.checks = (p.checks || []).filter((c) => c !== 'Licence checked');
-      const parts = [direct.length && 'added ' + direct.join(', '), removed.length && 'removed ' + removed.join(', '), fresh.length && 'asked to add ' + fresh.join(', ')].filter(Boolean);
-      if (parts.length) log({ type: 'engine', message: `${short(p.name)} ${parts.join('; ')}` });
-      if (fresh.length) push(p.phone, 'Trade request received', `We will check your licence for ${fresh.map(noun).join(' and ')} work, then add it to your profile.`);
-      onChange();
-      return { ok: true, added: direct, waiting: fresh };
-    }
-
-    function approveTrade(providerId, trade) {
-      const p = findProvider(providerId);
-      const req = p && (p.pendingTrades || []).find((x) => x.trade === trade);
-      if (!req) return false;
-      p.pendingTrades = p.pendingTrades.filter((x) => x !== req);
-      p.trades = tradesOf(p).concat(tradesOf(p).includes(trade) ? [] : [trade]).slice(0, MAX_TRADES);
-      p.trade = p.trades[0];
-      p.checks = Array.from(new Set((p.checks || []).concat(['Licence checked'])));
-      push(p.phone, `${trade} added`, `Your licence is checked. You can now get ${noun(trade)} jobs.`);
-      log({ type: 'engine', message: `${short(p.name)} can now take ${trade} jobs` });
-      onChange();
-      return true;
-    }
-
-    function declineTrade(providerId, trade, reason) {
-      const p = findProvider(providerId);
-      const req = p && (p.pendingTrades || []).find((x) => x.trade === trade);
-      if (!req) return false;
-      p.pendingTrades = p.pendingTrades.filter((x) => x !== req);
-      const why = String(reason || '').trim().slice(0, 200) || 'We could not check your licence.';
-      push(p.phone, `${trade} not added`, why + ' You can ask again from your profile.');
-      log({ type: 'engine', message: `${trade} request declined for ${short(p.name)}` });
-      onChange();
-      return true;
-    }
-
     function verifyProvider(id) {
       const p = findProvider(id);
       if (!p || p.verified || p.status === 'rejected') return false;
       p.verified = true; p.status = 'verified'; p.progress = 4; p.docs = null; p.rejectReason = null;
-      p.checks = Array.from(new Set((p.checks || []).concat(['ID checked'], licensedIn(tradesOf(p)).length ? ['Licence checked'] : [], ['Met in person'])));
+      p.checks = Array.from(new Set((p.checks || []).concat(['ID checked'], LICENSED.includes(p.trade) ? ['Licence checked'] : [], ['Met in person'])));
       push(p.phone, "You're verified", 'Go online to start receiving nearby jobs.');
       onChange();
       return true;
@@ -608,6 +545,23 @@
       if (['onway', 'arrived'].includes(job.status)) return true;
       const ended = jobEndedAt(job);
       return ['done', 'rated', 'cancelled'].includes(job.status) && ended != null && now() - ended <= COVER.days * 86400000;
+    }
+
+    // "No problem": the customer confirms the job went well. Nothing is opened; FixIt Protect still covers the job
+    // for the rest of its window, so they can still report something that shows up later.
+    function confirmNoProblem(jobId, phone) {
+      const job = findJob(jobId);
+      if (!job || job.customerPhone !== norm(phone)) return { ok: false, msg: 'Job not found.' };
+      if (!['arrived', 'done', 'rated'].includes(job.status)) return { ok: false, msg: 'You can confirm once the provider has done the job.' };
+      if (caseFor(job.id) && caseFor(job.id).status === 'open') return { ok: false, msg: 'You reported a problem with this job. Our team is looking into it.' };
+      if (!job.noProblemAt) {
+        job.noProblemAt = now();
+        log({ type: 'engine', message: `Job #${job.id}: customer confirmed no problem` });
+        const p = job.providerId && findProvider(job.providerId);
+        if (p) push(p.phone, 'No problems reported', `The customer confirmed job #${job.id} went well.`);
+        onChange();
+      }
+      return { ok: true };
     }
 
     function openCase({ jobId, phone, reason, details, photo, claimAmount }) {
@@ -709,19 +663,19 @@
     }
 
     return {
-      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED, MAX_TRADES, tradesOf, COVER, CASE_REASONS, CASE_OUTCOMES,
+      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED, COVER, CASE_REASONS, CASE_OUTCOMES,
       api: {
-        consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, updateTrades, approveTrade, declineTrade, createJob, accept, decline, expireOffers,
+        consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, createJob, accept, decline, expireOffers,
         arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, advanceApplication, rejectProvider, applicationStatus, exportData, deleteAccount,
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
-        openCase, replyToCase, resolveCase, canReport, caseFor, findCase,
+        openCase, confirmNoProblem, replyToCase, resolveCase, canReport, caseFor, findCase,
         findProvider, findJob, label, short, norm, km, etaMin, placeName, noun
       }
     };
   }
 
-  const exported = { createEngine, seed, COVER_DEFAULTS, CASE_REASONS, CASE_OUTCOMES, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, MAX_TRADES, tradesOf, PLACES, km };
+  const exported = { createEngine, seed, COVER_DEFAULTS, CASE_REASONS, CASE_OUTCOMES, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, PLACES, km };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   else root.FixItCore = exported;
 })(typeof window !== 'undefined' ? window : this);

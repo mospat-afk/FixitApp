@@ -45,10 +45,9 @@
       return {
         phone, name: p ? p.name : u.name || null, role: p ? 'provider' : 'customer', locationConsent: u.locationConsent || null,
         provider: p ? {
-          id: p.id, name: p.name, trade: p.trade, trades: engine.tradesOf(p), verified: p.verified, online: p.online, rating: p.rating, ratingCount: p.ratingCount,
+          id: p.id, name: p.name, trade: p.trade, verified: p.verified, online: p.online, rating: p.rating, ratingCount: p.ratingCount,
           fee: p.fee, price: svc(p.trade).price, bio: p.bio, years: p.years, languages: p.languages, checks: p.checks, lat: p.lat, lng: p.lng,
-          licenceNo: p.licenceNo || null, application: engine.api.applicationStatus(p),
-          pendingTrades: (p.pendingTrades || []).map(({ trade, requestedAt }) => ({ trade, requestedAt }))
+          licenceNo: p.licenceNo || null, application: engine.api.applicationStatus(p)
         } : null
       };
     }
@@ -73,7 +72,7 @@
         id: j.id, trade: j.trade, status: j.status, label: A.label(j.status), area: j.area, urgency: j.urgency, note: j.note,
         distKm: j.distKm, etaMin: j.etaMin, offerExpires: j.offerExpires, rating: j.rating, createdAt: j.createdAt,
         customerRating: j.customerRating == null ? null : j.customerRating,
-        cover: j.cover || null, followUpOf: j.followUpOf || null,
+        cover: j.cover || null, followUpOf: j.followUpOf || null, noProblemAt: j.noProblemAt || null,
         query: caseView(A.caseFor(j.id), !!me)
       };
       if (me) { // provider's view
@@ -91,7 +90,7 @@
       const accepted = j.providerId && ['onway', 'arrived'].includes(j.status);
       return Object.assign(base, {
         loc: j.loc, landmark: j.landmark, hasPhoto: !!j.photo, shared: !!j.shareToken, canReport: A.canReport(j),
-        provider: p ? { id: p.id, name: A.short(p.name), trade: j.trade, trades: engine.tradesOf(p), rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(j.trade).price, phone: accepted ? p.phone : null } : null,
+        provider: p ? { id: p.id, name: A.short(p.name), trade: p.trade, rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(p.trade).price, phone: accepted ? p.phone : null } : null,
         track: A.track(j.id, phone)
       });
     }
@@ -113,8 +112,7 @@
       setTimeout(() => { queued = false; for (const phone of listeners.keys()) emit(phone, 'snapshot', snapshot(phone)); }, 250);
     }
     function push(to, msg) {
-      emit(to, 'push', msg);
-      log({ type: 'push', to, message: `${msg.title}: ${msg.body}` });
+      emit(to, 'push', msg); // the engine already logged it
       // Production: also send through Firebase Cloud Messaging so it reaches phones with the app closed.
     }
     function subscribe(phone, fn) {
@@ -205,21 +203,15 @@
       if (path.startsWith('/admin/')) {
         if (!adminOk(headers)) return ok(403, { error: 'forbidden' });
         const post = method === 'POST';
-        if (path === '/admin/providers') return ok(200, state.providers.map((p) => ({ id: p.id, name: p.name, phone: p.phone, trade: p.trade, trades: engine.tradesOf(p), verified: p.verified, online: p.online, idMasked: p.idMasked })));
+        if (path === '/admin/providers') return ok(200, state.providers.map((p) => ({ id: p.id, name: p.name, phone: p.phone, trade: p.trade, verified: p.verified, online: p.online, idMasked: p.idMasked })));
         if (path === '/admin/applications') return ok(200, state.providers
           .filter((p) => p.status === 'pending' || p.status === 'rejected')
           .sort((a, b) => (b.appliedAt || 0) - (a.appliedAt || 0))
           .map((p) => Object.assign({
-            id: p.id, name: p.name, phone: p.phone, trade: p.trade, trades: engine.tradesOf(p), idMasked: p.idMasked, licenceNo: p.licenceNo, years: p.years, languages: p.languages,
-            fee: p.fee, bio: p.bio, lat: p.lat, lng: p.lng, area: A.placeName(p), licensed: engine.tradesOf(p).some((t) => engine.LICENSED.includes(t)),
-            licensedTrades: engine.tradesOf(p).filter((t) => engine.LICENSED.includes(t)),
+            id: p.id, name: p.name, phone: p.phone, trade: p.trade, idMasked: p.idMasked, licenceNo: p.licenceNo, years: p.years, languages: p.languages,
+            fee: p.fee, bio: p.bio, lat: p.lat, lng: p.lng, area: A.placeName(p), licensed: engine.LICENSED.includes(p.trade),
             docs: Object.keys(p.docs || {}).filter((k) => p.docs[k])
           }, A.applicationStatus(p))));
-        if (path === '/admin/trade-requests') return ok(200, state.providers
-          .filter((p) => (p.pendingTrades || []).length)
-          .flatMap((p) => p.pendingTrades.map((r) => ({ id: p.id, name: p.name, phone: p.phone, trades: engine.tradesOf(p), trade: r.trade, licenceNo: r.licenceNo, requestedAt: r.requestedAt, area: A.placeName(p) }))));
-        if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/trades\/approve$/))) return ok(200, { ok: A.approveTrade(m[1], body.trade) });
-        if (post && (m = path.match(/^\/admin\/providers\/([\w-]+)\/trades\/decline$/))) return ok(200, { ok: A.declineTrade(m[1], body.trade, body.reason) });
         if ((m = path.match(/^\/admin\/applications\/([\w-]+)\/docs\/(idPhoto|selfie|licencePhoto)$/))) {
           const p = A.findProvider(m[1]);
           return p && p.docs && p.docs[m[2]] ? ok(200, { photo: p.docs[m[2]] }) : ok(404, { error: 'No photo.' });
@@ -274,13 +266,13 @@
         if (q('sort') === 'top') list.sort((a, b) => b.p.rating - a.p.rating || a.km - b.km);
         if (q('sort') === 'price') list.sort((a, b) => a.p.fee - b.p.fee || a.km - b.km);
         return ok(200, list.slice(0, 10).map(({ p, km, eta }) => ({
-          id: p.id, name: A.short(p.name), trade: q('trade'), trades: engine.tradesOf(p), rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(q('trade')).price,
+          id: p.id, name: A.short(p.name), trade: p.trade, rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(p.trade).price,
           verified: p.verified, km, eta, latestReview: (p.reviews || []).find((r) => r.text) || null
         })));
       }
       if (method === 'GET' && (m = path.match(/^\/api\/providers\/([\w-]+)\/profile$/))) {
         const lat = q('lat') == null ? null : Number(q('lat')), lng = q('lng') == null ? null : Number(q('lng'));
-        const pr = A.profile(m[1], lat, lng, q('trade') || null);
+        const pr = A.profile(m[1], lat, lng);
         return pr ? ok(200, pr) : ok(404, { error: 'not found' });
       }
       if (method === 'POST' && path === '/api/jobs') {
@@ -300,10 +292,6 @@
         });
         return r.ok ? ok(201, meView(phone)) : ok(400, { error: r.msg });
       }
-      if (method === 'PUT' && path === '/api/provider/trades' && prov) {
-        const r = A.updateTrades(prov.id, body.trades, body.licenceNo);
-        return r.ok ? ok(200, Object.assign(meView(phone), { added: r.added, waiting: r.waiting })) : ok(400, { error: r.msg });
-      }
       if (method === 'PUT' && path === '/api/provider/profile' && prov) { A.updateProviderProfile(prov.id, body); return ok(200, meView(phone)); }
       if (method === 'POST' && path === '/api/provider/online' && prov) {
         if (!prov.verified) return ok(403, { error: 'You can go online once you are verified.' });
@@ -318,6 +306,11 @@
         if (prov) return ok(403, { error: 'Customers only.' });
         const r = A.openCase({ jobId: m[1], phone, reason: body.reason, details: body.details, photo: body.photo, claimAmount: body.claimAmount });
         return r.ok ? ok(201, jobView(A.findJob(m[1]), phone)) : ok(400, { error: r.msg });
+      }
+      if ((m = path.match(/^\/api\/jobs\/(\d+)\/no-problem$/)) && method === 'POST') {
+        if (prov) return ok(403, { error: 'Customers only.' });
+        const r = A.confirmNoProblem(m[1], phone);
+        return r.ok ? ok(200, jobView(A.findJob(m[1]), phone)) : ok(400, { error: r.msg });
       }
       if ((m = path.match(/^\/api\/queries\/(Q\d+)\/reply$/)) && method === 'POST') {
         if (!prov) return ok(403, { error: 'Providers only.' });

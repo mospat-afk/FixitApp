@@ -36,23 +36,18 @@ void main() {
     expect(ProviderMe.fromJson({'id': 'p1', 'name': 'Kabo', 'trade': 'Plumber', 'verified': true}).application.status, 'verified');
   });
 
-  test('a provider can offer several trades', () {
-    final p = ProviderMe.fromJson({'id': 'p1', 'name': 'Kabo', 'trade': 'Plumber', 'trades': ['Plumber', 'Tiler', 'Painter'], 'verified': true});
-    expect(p.trades, ['Plumber', 'Tiler', 'Painter']);
-    expect(p.tradesText, 'Plumber, Tiler and Painter');
-    final old = ProviderMe.fromJson({'id': 'p2', 'name': 'Tumelo', 'trade': 'Plumber'});
-    expect(old.trades, ['Plumber'], reason: 'older servers send one trade');
-    expect(old.tradesText, 'Plumber');
-    final m = MatchItem.fromJson({'id': 'p1', 'name': 'Kabo M', 'trade': 'Tiler', 'trades': ['Plumber', 'Tiler']});
-    expect(m.alsoDoes, ['Plumber']);
+  test('a provider has one trade', () {
+    final p = ProviderMe.fromJson({'id': 'p1', 'name': 'Kabo', 'trade': 'Plumber', 'verified': true});
+    expect(p.trade, 'Plumber');
+    final old = ProviderMe.fromJson({'id': 'p2', 'name': 'T', 'trades': ['Tiler', 'Painter']});
+    expect(old.trade, 'Tiler', reason: 'older data with a list: the first is the trade');
   });
 
-  test('trades waiting for a licence check are read from the server', () {
-    final p = ProviderMe.fromJson({'id': 'p1', 'name': 'Kabo', 'trade': 'Plumber', 'trades': ['Plumber'], 'verified': true,
-      'pendingTrades': [{'trade': 'Electrician', 'requestedAt': 1}]});
-    expect(p.pendingTrades, ['Electrician']);
-    expect(ProviderMe.fromJson({'id': 'p2', 'name': 'T', 'trade': 'Plumber'}).pendingTrades, isEmpty);
+  test('a job remembers the customer confirmed no problem', () {
+    expect(Job.fromJson({'id': 1, 'status': 'rated', 'noProblemAt': 5}).noProblemAt, 5);
+    expect(Job.fromJson({'id': 2, 'status': 'rated'}).noProblemAt, isNull);
   });
+
 
   test('FixIt Protect and problem reports are read from a job', () {
     final j = Job.fromJson({

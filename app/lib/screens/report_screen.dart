@@ -12,6 +12,7 @@ import 'provider_apply.dart' show PickedPhoto, PhotoSlot;
 
 /// A customer reports a problem with a job: what went wrong, details, a photo, and with
 /// FixIt Protect a claim for damage, poor work or a problem that is not fixed.
+/// Once the provider has been, "None: no problem" lets the customer confirm the job went well instead.
 class ReportProblemScreen extends StatefulWidget {
   const ReportProblemScreen({super.key, required this.jobId});
   final int jobId;
@@ -21,6 +22,7 @@ class ReportProblemScreen extends StatefulWidget {
 }
 
 class _ReportProblemScreenState extends State<ReportProblemScreen> {
+  static const _none = 'none';
   final _details = TextEditingController();
   final _amount = TextEditingController();
   String? _reason;
@@ -47,6 +49,27 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     } catch (_) {
       setState(() => _error = 'Could not open the camera or gallery.');
     }
+  }
+
+  Future<void> _confirmNoProblem(Job job) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final s = context.read<AppState>();
+    final nav = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final ok = await attempt(context, () => s.confirmNoProblem(job.id));
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) return;
+    final c = job.cover;
+    messenger.showSnackBar(SnackBar(
+      content: Text(c == null
+          ? 'Thanks for confirming there was no problem.'
+          : 'Thanks for confirming. ${c.name} still covers this job for ${c.days} days if something shows up later.'),
+    ));
+    nav.pop();
   }
 
   Future<void> _send(Job job, QueryReason reason) async {
@@ -78,13 +101,16 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
     final reasons = s.queryReasons.where((r) => r.id != 'no_show' || !arrived).toList();
     final reason = reasons.where((r) => r.id == _reason).firstOrNull;
     final canClaim = job.cover != null && (reason?.claim ?? false);
+    // "No problem" once the provider has been and nothing is under review
+    final offerNone = ['arrived', 'done', 'rated'].contains(job.status) && !(job.query?.open ?? false);
+    final none = offerNone && _reason == _none;
     return Scaffold(
       appBar: AppBar(title: const Text('Report a problem')),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
         Muted('Job #${job.id} · ${job.trade}${job.provider != null ? ' · ${job.provider!.name}' : ''}'),
         const SizedBox(height: 4),
         const Muted('Our team reads every report. The provider sees what you write and can reply; they do not see any claim amount.', size: 13),
-        const SectionTitle('What went wrong?'),
+        const SectionTitle('Was there a problem?'),
         for (final r in reasons)
           RadioListTile<String>(
             value: r.id,
@@ -98,6 +124,22 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
               if (!(reasons.firstWhere((x) => x.id == v).claim)) _claim = false;
             }),
           ),
+        if (offerNone)
+          RadioListTile<String>(
+            value: _none,
+            groupValue: _reason,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('None: no problem'),
+            subtitle: Text(job.cover == null
+                ? 'The job went well.'
+                : 'The job went well. ${job.cover!.name} still covers it for ${job.cover!.days} days if something shows up later.'),
+            onChanged: (v) => setState(() {
+              _reason = v;
+              _error = null;
+              _claim = false;
+            }),
+          ),
+        if (!none) ...[
         const SizedBox(height: 8),
         TextField(
           controller: _details,
@@ -113,6 +155,7 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
           onPick: _pick,
           onClear: () => setState(() => _photo = null),
         ),
+        ],
         if (canClaim) ...[
           const SizedBox(height: 14),
           Outlined(
@@ -141,7 +184,10 @@ class _ReportProblemScreenState extends State<ReportProblemScreen> {
           Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
         const SizedBox(height: 16),
-        FilledButton(onPressed: reason == null || _busy ? null : () => _send(job, reason), child: Text(_busy ? 'Sending…' : 'Send report')),
+        if (none)
+          FilledButton(onPressed: _busy ? null : () => _confirmNoProblem(job), child: Text(_busy ? 'Sending…' : 'Confirm no problem'))
+        else
+          FilledButton(onPressed: reason == null || _busy ? null : () => _send(job, reason), child: Text(_busy ? 'Sending…' : 'Send report')),
       ]),
     );
   }

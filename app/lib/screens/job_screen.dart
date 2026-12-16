@@ -138,7 +138,7 @@ class _JobScreenState extends State<JobScreen> {
         if (p != null && j.isLive) ...[
           const SizedBox(height: 12),
           Outlined(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(providerId: p.id, trade: j.trade))),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProfileScreen(providerId: p.id))),
             child: Row(children: [
               Avatar(name: p.name, color: color),
               const SizedBox(width: 12),
@@ -168,6 +168,14 @@ class _JobScreenState extends State<JobScreen> {
         if (j.query case final q?) ...[
           const SizedBox(height: 14),
           QueryCard(query: q, forProvider: false),
+        ],
+        if (j.noProblemAt != null && j.query == null) ...[
+          const SizedBox(height: 12),
+          const Row(children: [
+            Icon(Icons.task_alt, size: 18, color: Brand.green),
+            SizedBox(width: 6),
+            Expanded(child: Text('You confirmed there was no problem with this job.', style: TextStyle(fontWeight: FontWeight.w600))),
+          ]),
         ],
         if (j.canReport) ...[
           const SizedBox(height: 12),

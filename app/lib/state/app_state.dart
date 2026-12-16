@@ -398,8 +398,8 @@ class AppState extends ChangeNotifier {
     return (list as List).whereType<Map<String, dynamic>>().map(MatchItem.fromJson).toList();
   }
 
-  Future<Profile> profile(String providerId, {String? trade}) async {
-    final j = await api.get('/api/providers/$providerId/profile', {'lat': myLocation.latitude, 'lng': myLocation.longitude, 'trade': trade});
+  Future<Profile> profile(String providerId) async {
+    final j = await api.get('/api/providers/$providerId/profile', {'lat': myLocation.latitude, 'lng': myLocation.longitude});
     return Profile.fromJson(j as Map<String, dynamic>);
   }
 
@@ -428,6 +428,13 @@ class AppState extends ChangeNotifier {
       if (photo != null) 'photo': photo,
       if (claimAmount != null && claimAmount > 0) 'claimAmount': claimAmount,
     }) as Map<String, dynamic>);
+    _putJob(job);
+    return job;
+  }
+
+  /// The customer confirms the job went well: nothing to report. FixIt Protect still covers the job.
+  Future<Job> confirmNoProblem(int jobId) async {
+    final job = Job.fromJson(await api.post('/api/jobs/$jobId/no-problem', {}) as Map<String, dynamic>);
     _putJob(job);
     return job;
   }
@@ -479,7 +486,7 @@ class AppState extends ChangeNotifier {
   /// Applies to work as a provider. Document photos are data URLs, seen only by the verification team.
   Future<void> registerAsProvider({
     required String name,
-    required List<String> trades,
+    required String trade,
     required String idNumber,
     required LatLng base,
     String licenceNo = '',
@@ -493,8 +500,7 @@ class AppState extends ChangeNotifier {
   }) async {
     final m = await api.post('/api/provider/register', {
       'name': name,
-      'trades': trades,
-      'trade': trades.first, // for servers that know only one trade
+      'trade': trade,
       'idNumber': idNumber,
       'licenceNo': licenceNo,
       'fee': fee,
@@ -527,15 +533,6 @@ class AppState extends ChangeNotifier {
     });
     me = Me.fromJson(m as Map<String, dynamic>);
     notifyListeners();
-  }
-
-  /// Changes the trades a provider offers. Returns the trades added at once and those waiting for a licence check.
-  Future<({List<String> added, List<String> waiting})> updateTrades(List<String> trades, {String licenceNo = ''}) async {
-    final m = await api.put('/api/provider/trades', {'trades': trades, 'licenceNo': licenceNo}) as Map<String, dynamic>;
-    me = Me.fromJson(m);
-    notifyListeners();
-    List<String> list(Object? v) => v is List ? v.whereType<String>().toList() : <String>[];
-    return (added: list(m['added']), waiting: list(m['waiting']));
   }
 
   /// Going online asks for location first: jobs are matched by distance.

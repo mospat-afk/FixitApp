@@ -91,59 +91,31 @@ test('provider applications move through checks, can be declined and re-applied'
   assert.ok(!A.registerProvider({ phone: '74000060', name: 'Neo K', trade: 'Plumber', idNumber: '123456789', licenceNo: 'x12' }).ok, 'verified providers cannot re-apply');
 });
 
-test('a provider can offer more than one trade', () => {
+test('each provider has one trade', () => {
   const e = createEngine();
   const A = e.api;
-  assert.ok(!A.registerProvider({ phone: '74000070', name: 'Kago M', trades: [], idNumber: '123456780' }).ok, 'at least one trade');
-  assert.ok(!A.registerProvider({ phone: '74000070', name: 'Kago M', trades: ['Painter', 'Astronaut'], idNumber: '123456780' }).ok, 'only known trades');
-  assert.ok(!A.registerProvider({ phone: '74000070', name: 'Kago M', trades: ['Painter', 'Tiler', 'Gardener', 'Handyman', 'Carpenter', 'Locksmith'], idNumber: '123456780' }).ok, 'five at most');
-  const noLic = A.registerProvider({ phone: '74000070', name: 'Kago M', trades: ['Painter', 'Electrician'], idNumber: '123456780' });
-  assert.ok(!noLic.ok && /electrician/.test(noLic.msg), 'any licensed trade needs the licence');
-  const r = A.registerProvider({ phone: '74000070', name: 'Kago M', trades: ['Painter', 'Electrician', 'Painter'], idNumber: '123456780', licenceNo: 'EL-9' });
+  assert.ok(!A.registerProvider({ phone: '74000070', name: 'Kago M', idNumber: '123456780' }).ok, 'a trade is needed');
+  assert.ok(!A.registerProvider({ phone: '74000070', name: 'Kago M', trade: 'Astronaut', idNumber: '123456780' }).ok, 'only known trades');
+  assert.ok(!A.registerProvider({ phone: '74000070', name: 'Kago M', trades: ['Painter', 'Tiler'], idNumber: '123456780' }).ok, 'one trade only');
+  const noLic = A.registerProvider({ phone: '74000070', name: 'Kago M', trade: 'Electrician', idNumber: '123456780' });
+  assert.ok(!noLic.ok && /electrician/.test(noLic.msg), 'licensed trades need the licence');
+  const r = A.registerProvider({ phone: '74000070', name: 'Kago M', trade: 'Electrician', idNumber: '123456780', licenceNo: 'EL-9' });
   assert.ok(r.ok);
-  assert.deepStrictEqual(r.provider.trades, ['Painter', 'Electrician'], 'duplicates dropped, order kept');
-  assert.strictEqual(r.provider.trade, 'Painter', 'first trade is the main one');
+  assert.strictEqual(r.provider.trade, 'Electrician');
+  assert.strictEqual(r.provider.trades, undefined);
   A.verifyProvider(r.provider.id);
   assert.ok(r.provider.checks.includes('Licence checked'));
   A.setOnline(r.provider.id, true);
   A.updateLocation(r.provider.id, -24.655, 25.91);
-  assert.ok(A.match('Painter', -24.655, 25.91).some((x) => x.p.id === r.provider.id), 'matched as a painter');
-  assert.ok(A.match('Electrician', -24.655, 25.91).some((x) => x.p.id === r.provider.id), 'matched as an electrician');
-  assert.ok(!A.match('Plumber', -24.655, 25.91).some((x) => x.p.id === r.provider.id), 'not for trades not chosen');
-  assert.strictEqual(A.profile(r.provider.id, null, null, 'Electrician').trade, 'Electrician');
-  assert.deepStrictEqual(A.profile(r.provider.id, null, null).trades, ['Painter', 'Electrician']);
-  // older clients still send one trade
-  assert.deepStrictEqual(A.registerProvider({ phone: '74000071', name: 'Old App', trade: 'Gardener', idNumber: '123456781' }).provider.trades, ['Gardener']);
-  // seeded providers with a second trade
-  assert.ok(A.match('Tiler', -24.669, 25.971).some((x) => x.p.id === 'p1'), 'Kabo also tiles');
+  assert.ok(A.match('Electrician', -24.655, 25.91).some((x) => x.p.id === r.provider.id), 'matched for their trade');
+  assert.ok(!A.match('Painter', -24.655, 25.91).some((x) => x.p.id === r.provider.id), 'not for other trades');
+  // older clients that send a one-item list still work
+  assert.strictEqual(A.registerProvider({ phone: '74000071', name: 'Old App', trades: ['Gardener'], idNumber: '123456781' }).provider.trade, 'Gardener');
+  // sample providers have one trade each
+  assert.ok(e.state.providers.every((p) => !p.trades));
+  assert.ok(!A.match('Tiler', -24.669, 25.971).some((x) => x.p.id === 'p1'), 'Kabo is a plumber only');
 });
 
-test('verified providers can add and remove trades; licensed ones wait for a check', () => {
-  const e = createEngine();
-  const A = e.api;
-  const kabo = A.findProvider('p1'); // Plumber, Tiler
-  A.setOnline('p1', true);
-  assert.ok(A.updateTrades('p1', ['Plumber', 'Tiler', 'Painter']).ok);
-  assert.deepStrictEqual(kabo.trades, ['Plumber', 'Tiler', 'Painter'], 'no licence needed: added at once');
-  assert.ok(A.match('Painter', kabo.lat, kabo.lng).some((x) => x.p.id === 'p1'));
-  const noLic = A.updateTrades('p1', ['Plumber', 'Painter', 'Electrician']);
-  assert.ok(!noLic.ok && /electrician/.test(noLic.msg));
-  const r = A.updateTrades('p1', ['Plumber', 'Painter', 'Electrician'], 'EL-77');
-  assert.ok(r.ok);
-  assert.deepStrictEqual(r.waiting, ['Electrician']);
-  assert.deepStrictEqual(kabo.trades, ['Plumber', 'Painter'], 'Tiler removed at once, Electrician waits');
-  assert.ok(!A.match('Electrician', kabo.lat, kabo.lng).some((x) => x.p.id === 'p1'), 'no electrician jobs before the check');
-  assert.strictEqual(kabo.pendingTrades[0].licenceNo, 'EL-77');
-  assert.ok(A.approveTrade('p1', 'Electrician'));
-  assert.ok(kabo.trades.includes('Electrician') && !kabo.pendingTrades.length);
-  assert.ok(A.match('Electrician', kabo.lat, kabo.lng).some((x) => x.p.id === 'p1'), 'electrician jobs after the check');
-  // a declined request
-  A.updateTrades('p1', ['Plumber', 'Pest control'], 'PC-1');
-  assert.ok(A.declineTrade('p1', 'Pest control', 'Licence expired'));
-  assert.deepStrictEqual(kabo.trades, ['Plumber']);
-  assert.ok(!A.updateTrades('p1', ['Electrician'], 'EL-2').ok, 'must keep one trade they can work in now');
-  assert.ok(!A.updateTrades('p1', ['Plumber', 'Painter', 'Tiler', 'Gardener', 'Handyman', 'Carpenter']).ok, 'five at most');
-});
 
 test('customers can report a problem; FixIt Protect claims; the team decides', () => {
   let t = 1000000;
@@ -183,4 +155,21 @@ test('customers can report a problem; FixIt Protect claims; the team decides', (
   assert.ok(s.ok && s.case.urgent);
   A.resolveCase(s.case.id, { outcome: 'refund' });
   assert.ok(A.findProvider('p3').underReview);
+});
+
+test('a customer can confirm there was no problem; the cover stays', () => {
+  const e = createEngine();
+  const A = e.api;
+  const C = '74000081';
+  const job = A.createJob({ phone: C, trade: 'Plumber', lat: -24.632, lng: 25.932, providerId: 'p1' });
+  A.accept(job.id, 'p1');
+  assert.ok(!A.confirmNoProblem(job.id, C).ok, 'not before the provider arrived');
+  A.arrive(job.id, 'p1'); A.markDone(job.id, 'p1');
+  assert.ok(!A.confirmNoProblem(job.id, '74000099').ok, 'only the customer');
+  assert.ok(A.confirmNoProblem(job.id, C).ok);
+  assert.ok(job.noProblemAt > 0);
+  assert.strictEqual(e.state.cases.length, 0, 'nothing is opened');
+  assert.ok(A.canReport(job), 'can still report later while covered');
+  assert.ok(A.openCase({ jobId: job.id, phone: C, reason: 'not_fixed', details: 'It started leaking again today' }).ok);
+  assert.ok(!A.confirmNoProblem(job.id, C).ok, 'not while a report is open');
 });

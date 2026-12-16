@@ -168,8 +168,6 @@ class ProviderCard extends StatelessWidget {
                 '★ ${item.rating.toStringAsFixed(1)} · ${item.ratingCount} ratings · ${priceLabel(item.fee, item.price)}',
                 style: const TextStyle(color: Brand.mute, fontSize: 13),
               ),
-              if (item.alsoDoes.isNotEmpty)
-                Text('Also: ${item.alsoDoes.join(', ')}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Brand.mute, fontSize: 12)),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

@@ -68,7 +68,6 @@ main{max-width:1480px;margin:0 auto;padding:18px 20px 30px}
 .app{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}
 .app:first-of-type{border-top:0;padding-top:0}
 .app .row{display:flex;gap:6px;flex-wrap:wrap}
-.ops h3.sub{font-size:13px;color:var(--mute,#667);margin:10px 0 2px;text-transform:uppercase;letter-spacing:.04em}
 .app button,.jobs button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 10px;font-weight:700;font-size:14px;min-height:38px}
 .app button.go{background:var(--ok);border-color:var(--ok);color:#fff}
 .app button.bad{color:var(--bad)}
@@ -216,7 +215,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
   <div><h3>Nearest verified pro first</h3><p>Each job goes to the closest available verified provider. If they don't answer within 30 seconds, it moves to the next nearest automatically.</p></div>
   <div><h3>Live location, only when needed</h3><p>Customers share location while the app is open. Providers share it while online, and every few seconds during a trip. Before acceptance, customers see providers only to about 500 m.</p></div>
   <div><h3>Safety built in</h3><p>Providers are met in person before their first job, with licences checked for regulated trades. Customers can share the trip with family, and ratings go both ways.</p></div>
-  <div><h3>Protected bookings</h3><p>FixIt Protect covers damage and work that fails within 7 days, up to a set limit. Customers report a problem from the job; the provider replies and our team decides: a free redo, a refund or a claim. Demo figures until the insurer partner is signed.</p></div>
+  <div><h3>Protected bookings</h3><p>FixIt Protect covers damage and work that fails within 7 days, up to a set limit. Customers report a problem from the job, or tap "None: no problem" to confirm it went well; the provider replies to any report and our team decides: a free redo, a refund or a claim. Demo figures until the insurer partner is signed.</p></div>
   <div><h3>No USSD, no SMS clutter</h3><p>Smartphone only. The single SMS is the login code; everything else is in-app notifications.</p></div>
 </div></section>
 <footer>Demo build: sample providers, sample reviews and a simplified map of Gaborone. Nothing you enter leaves your browser, and the demo starts fresh when you reload. The production service uses OpenStreetMap, real GPS and SMS login codes.</footer>
@@ -347,7 +346,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     ['c', 'Watch him come', 'Kabo drives toward the pin on both maps. Try "Share my trip with family".', (s) => s.jobs.some((j) => j.providerId === KABO && ['arrived', 'done', 'rated'].includes(j.status))],
     ['p', 'Finish the job', 'He arrives automatically within 80 m. On Kabo\'s phone, tap Job done.', (s) => s.jobs.some((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status))],
     ['c', 'Rate both ways', 'Rate Kabo as the customer, and rate the customer from Kabo\'s phone.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status === 'rated')],
-    ['c', 'Report a problem', 'On the finished job, tap "Report a problem", for example damage with a FixIt Protect claim. Kabo can reply from his Jobs tab. Then decide it in Operations, under Customer queries.', (s) => (s.cases || []).some((c) => c.status === 'resolved')],
+    ['c', 'Report a problem', 'On the finished job, tap "Report a problem". Choose "None: no problem" if it went well, or for example damage with a FixIt Protect claim. Kabo can reply from his Jobs tab. Then decide it in Operations, under Customer queries.', (s) => (s.cases || []).some((c) => c.status === 'resolved')],
     ['o', 'Approve a new provider', 'On the provider phone, switch to "New provider" and apply. Then approve them in Operations, under Provider applications.', (s) => s.providers.some((p) => p.status === 'verified' && p.appliedAt)]
   ];
   const WHO = { c: 'Customer', p: 'Kabo', o: 'Operations' };
@@ -387,7 +386,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     // map
     const dots = state.providers.filter((p) => p.verified).map((p) => {
       const color = p.id === KABO ? '#f26b21' : p.online ? '#1a73e8' : '#9aa5b1';
-      return `<circle cx="${X(p.lng).toFixed(3)}" cy="${Y(p.lat).toFixed(3)}" r="${p.id === KABO ? .32 : .2}" fill="${color}" stroke="#fff" stroke-width=".07"><title>${esc(A.short(p.name))}, ${esc((p.trades && p.trades.length ? p.trades : [p.trade]).join(", "))}</title></circle>`;
+      return `<circle cx="${X(p.lng).toFixed(3)}" cy="${Y(p.lat).toFixed(3)}" r="${p.id === KABO ? .32 : .2}" fill="${color}" stroke="#fff" stroke-width=".07"><title>${esc(A.short(p.name))}, ${esc(p.trade)}</title></circle>`;
     }).join('');
     const pins = live.concat(state.jobs.filter((j) => j.status === 'done')).map((j) => {
       const p = j.providerId && A.findProvider(j.providerId);
@@ -411,15 +410,11 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const apps = state.providers.filter((p) => p.status === 'pending' || p.status === 'rejected').slice().reverse();
     const ah = apps.length ? apps.map((p) => {
       const st = A.applicationStatus(p), n = st.steps.filter((x) => x.done).length;
-      return `<div class="app"><div><b>${esc(p.name)}</b> · ${esc((p.trades && p.trades.length ? p.trades : [p.trade]).join(', '))} <span class="mute">${esc(p.phone)} · Omang ${esc(p.idMasked)}${p.licenceNo ? ' · licence ' + esc(p.licenceNo) : ''}</span></div>
+      return `<div class="app"><div><b>${esc(p.name)}</b> · ${esc(p.trade)} <span class="mute">${esc(p.phone)} · Omang ${esc(p.idMasked)}${p.licenceNo ? ' · licence ' + esc(p.licenceNo) : ''}</span></div>
         ${st.status === 'pending' ? `<div class="steps" aria-label="${n} of 4 steps done">${st.steps.map((x) => `<i class="${x.done ? 'on' : ''}"></i>`).join('')}</div>
         <div class="row">${n < 3 ? `<button data-a="advance" data-id="${esc(p.id)}">${n === 1 ? 'Documents checked' : 'Met in person'}</button>` : ''}<button class="go" data-a="verify" data-id="${esc(p.id)}">Approve</button><button class="bad" data-a="reject" data-id="${esc(p.id)}">Decline</button></div>`
         : `<div class="mute">Declined: ${esc(st.rejectReason)}</div>`}</div>`;
     }).join('') : '<p class="empty">No applications yet. Switch the right phone to "New provider" to apply.</p>';
-    // verified providers asking to add a trade that needs a licence
-    const reqs = state.providers.flatMap((p) => (p.pendingTrades || []).map((r) => ({ p, r })));
-    const th = reqs.map(({ p, r }) => `<div class="app"><div><b>${esc(p.name)}</b> asks to add <b>${esc(r.trade)}</b> <span class="mute">now ${esc((p.trades || [p.trade]).join(', '))} · licence ${esc(r.licenceNo)}</span></div>
-        <div class="row"><button class="go" data-a="tradeok" data-id="${esc(p.id)}" data-t="${esc(r.trade)}">Licence checked: add</button><button class="bad" data-a="tradeno" data-id="${esc(p.id)}" data-t="${esc(r.trade)}">Decline</button></div></div>`).join('');
 
     // family view of a shared trip
     const shared = state.jobs.find((j) => j.shareToken);
@@ -438,10 +433,10 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
         ${c.status === 'open' ? `<div class="row">${Object.entries(OUT).filter(([k]) => k !== 'claim_paid' || c.claim).map(([k, l]) => `<button class="${k === 'not_upheld' ? 'bad' : k === 'claim_paid' ? 'go' : ''}" data-a="q" data-q="${k}" data-id="${esc(c.id)}">${esc(l)}</button>`).join('')}</div>`
         : `<div class="mute">Decided: ${esc(FixItCore.CASE_OUTCOMES[c.outcome])}${c.followUpJobId ? ' · follow-up #' + esc(c.followUpJobId) : ''}</div>`}</div>`;
     }).join('') : '<p class="empty">No queries. After a job, tap "Report a problem" in the customer app.</p>';
-    const ops = jh + ah + th + qh + fh + logh;
+    const ops = jh + ah + qh + fh + logh;
     if (ops !== lastOps) {
       lastOps = ops;
-      $('jobs').innerHTML = jh; $('queries').innerHTML = qh; $('apps').innerHTML = (th ? '<h3 class="sub">New trades to check</h3>' + th + '<h3 class="sub">Applications</h3>' : '') + ah; $('log').innerHTML = logh;
+      $('jobs').innerHTML = jh; $('queries').innerHTML = qh; $('apps').innerHTML = ah; $('log').innerHTML = logh;
       $('family').hidden = !fh; $('family').innerHTML = fh;
     }
   }
@@ -452,8 +447,6 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     if (b.dataset.a === 'advance') A.advanceApplication(b.dataset.id);
     if (b.dataset.a === 'verify') A.verifyProvider(b.dataset.id);
     if (b.dataset.a === 'q') A.resolveCase(b.dataset.id, { outcome: b.dataset.q, note: b.dataset.q === 'redo' ? 'Another provider will come at no charge.' : '' });
-    if (b.dataset.a === 'tradeok') A.approveTrade(b.dataset.id, b.dataset.t);
-    if (b.dataset.a === 'tradeno') A.declineTrade(b.dataset.id, b.dataset.t, 'Please bring your original licence to our office so we can check it.');
     if (b.dataset.a === 'reject') A.rejectProvider(b.dataset.id, 'Please bring your original Omang to our office so we can check it.');
     if (b.dataset.o) { const j = A.findJob(b.dataset.j); if (b.dataset.o === 'accept') A.accept(j.id, j.offeredTo); else A.markDone(j.id, j.providerId); }
     render();

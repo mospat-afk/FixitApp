@@ -41,9 +41,8 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
   late final TextEditingController _name, _licence, _fee, _bio;
   final _id = TextEditingController();
   int _step = 0;
-  /// Every trade the provider offers, in the order chosen: the first is their main trade.
-  final List<String> _trades = [];
-  static const _maxTrades = 5;
+  /// The one trade the provider offers.
+  String? _trade;
   int _years = 0;
   late Set<String> _langs;
   late LatLng _base;
@@ -62,7 +61,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
     _licence = TextEditingController(text: prev?.licenceNo ?? '');
     _fee = TextEditingController(text: prev?.fee?.toString() ?? '');
     _bio = TextEditingController(text: prev?.bio ?? '');
-    _trades.addAll(prev == null ? const <String>[] : (prev.trades.isNotEmpty ? prev.trades : [prev.trade]).where((t) => t.isNotEmpty));
+    _trade = (prev?.trade ?? '').isEmpty ? null : prev!.trade;
     _years = prev?.years ?? 0;
     _langs = {...(prev?.languages.isNotEmpty == true ? prev!.languages : const ['English', 'Setswana'])};
     _base = prev?.location ?? s.myLocation;
@@ -78,19 +77,10 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
     super.dispose();
   }
 
-  List<String> get _licensed => _trades.where(AppConfig.licensedTrades.contains).toList();
-  bool get _needsLicence => _licensed.isNotEmpty;
+  bool get _needsLicence => _trade != null && AppConfig.licensedTrades.contains(_trade);
 
-  void _toggleTrade(String t, FormFieldState<void> field) {
-    setState(() {
-      if (_trades.contains(t)) {
-        _trades.remove(t);
-      } else if (_trades.length >= _maxTrades) {
-        _say('You can choose up to $_maxTrades trades.');
-      } else {
-        _trades.add(t);
-      }
-    });
+  void _pickTrade(String t, FormFieldState<void> field) {
+    setState(() => _trade = t);
     if (field.hasError) field.validate();
   }
 
@@ -151,7 +141,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
       context,
       () => context.read<AppState>().registerAsProvider(
             name: _name.text.trim(),
-            trades: List.of(_trades),
+            trade: _trade!,
             idNumber: _id.text.trim(),
             licenceNo: _needsLicence ? _licence.text.trim() : '',
             fee: int.tryParse(_fee.text.trim()),
@@ -268,13 +258,12 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
         key: _forms[1],
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           FormField<void>(
-            validator: (_) => _trades.isEmpty ? 'Choose at least one trade' : null,
-            builder: (field) => TradePicker(
+            validator: (_) => _trade == null ? 'Choose your trade' : null,
+            builder: (field) => _TradePicker(
               services: s.services,
-              chosen: _trades,
-              max: _maxTrades,
+              chosen: _trade,
               error: field.errorText,
-              onToggle: (t) => _toggleTrade(t, field),
+              onPick: (t) => _pickTrade(t, field),
             ),
           ),
           if (_needsLicence) ...[
@@ -284,7 +273,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
               textCapitalization: TextCapitalization.characters,
               decoration: InputDecoration(
                 labelText: 'Trade licence number',
-                helperText: '${joinTrades(_licensed)} work needs a licence. Bring the original when we meet.',
+                helperText: '$_trade work needs a licence. Bring the original when we meet.',
                 helperMaxLines: 2,
               ),
               validator: (v) => (v ?? '').trim().length < 3 ? 'Enter your licence number' : null,
@@ -369,7 +358,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
       );
 
   String _priceLabel(AppState s) {
-    final sv = s.services.where((x) => _trades.isNotEmpty && x.name == _trades.first).firstOrNull;
+    final sv = s.services.where((x) => x.name == _trade).firstOrNull;
     return sv?.price == 'from' ? 'Starting price' : 'Call-out fee';
   }
 
@@ -401,7 +390,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
         child: Column(children: [
           row('Name', _name.text.trim(), 0),
           row('Omang', '*****${id.length >= 4 ? id.substring(id.length - 4) : id}', 0),
-          row(_trades.length > 1 ? 'Trades' : 'Trade', _trades.isEmpty ? '-' : joinTrades(_trades), 1),
+          row('Trade', _trade ?? '-', 1),
           if (_needsLicence) row('Licence', _licence.text.trim(), 1),
           row('Experience', _years == 0 ? 'Less than a year' : '$_years+ years', 1),
           row('Languages', _languages.where(_langs.contains).join(', '), 1),
@@ -522,16 +511,12 @@ class _NextSteps extends StatelessWidget {
   }
 }
 
-/// Choose every trade you do (step 2 of the application, and later from the profile), grouped by category. The first one chosen is the main trade.
-class TradePicker extends StatelessWidget {
-  const TradePicker({super.key, required this.services, required this.chosen, required this.max, required this.onToggle, this.error, this.waiting = const []});
+/// Step 2: choose your trade, grouped by category. One trade per provider.
+class _TradePicker extends StatelessWidget {
+  const _TradePicker({required this.services, required this.chosen, required this.onPick, this.error});
   final List<Service> services;
-  final List<String> chosen;
-
-  /// Trades asked for but not added yet: their licence is being checked.
-  final List<String> waiting;
-  final int max;
-  final ValueChanged<String> onToggle;
+  final String? chosen;
+  final ValueChanged<String> onPick;
   final String? error;
 
   @override
@@ -543,14 +528,10 @@ class TradePicker extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text("What's your trade?", style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
       const SizedBox(height: 4),
-      Muted('Choose every trade you do, up to $max. Customers looking for any of them can find you. '
-          'The first one you choose is your main trade.'),
-      if (chosen.isNotEmpty) ...[
+      const Muted('Choose the one trade you do. Customers looking for it nearby can find you.'),
+      if (chosen != null) ...[
         const SizedBox(height: 10),
-        Text(
-          chosen.length == 1 ? 'Main trade: ${chosen.first}' : 'Main trade: ${chosen.first} · also ${chosen.skip(1).join(', ')}',
-          style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.orange),
-        ),
+        Text('Your trade: $chosen', style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.orange)),
       ],
       for (final cat in categories) ...[
         const SizedBox(height: 12),
@@ -559,10 +540,10 @@ class TradePicker extends StatelessWidget {
         Wrap(spacing: 8, runSpacing: 6, children: [
           for (final sv in services.where((x) => x.category == cat))
             FilterChip(
-              avatar: chosen.contains(sv.name) ? null : Icon(iconFor(sv.name), size: 18),
-              label: Text(waiting.contains(sv.name) ? '${sv.name} · checking' : sv.name),
-              selected: chosen.contains(sv.name),
-              onSelected: (_) => onToggle(sv.name),
+              avatar: chosen == sv.name ? null : Icon(iconFor(sv.name), size: 18),
+              label: Text(sv.name),
+              selected: chosen == sv.name,
+              onSelected: (_) => onPick(sv.name),
             ),
         ]),
       ],
