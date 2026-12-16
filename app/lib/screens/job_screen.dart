@@ -135,6 +135,10 @@ class _JobScreenState extends State<JobScreen> {
         _Progress(step: j.step),
         const SizedBox(height: 12),
         ..._status(j),
+        if (j.forOther case final o?) ...[
+          const SizedBox(height: 12),
+          ForOtherCard(job: j, other: o, onCall: () => _call(o.phone ?? '')),
+        ],
         if (p != null && j.isLive) ...[
           const SizedBox(height: 12),
           Outlined(
@@ -282,3 +286,59 @@ class _Progress extends StatelessWidget {
         ),
       );
 }
+
+/// A job booked for someone without a smartphone: who it is for, a call button, and the safety code
+/// the booker passes on so the person knows the provider at the door.
+class ForOtherCard extends StatelessWidget {
+  const ForOtherCard({super.key, required this.job, required this.other, required this.onCall});
+  final Job job;
+  final OnBehalf other;
+  final VoidCallback onCall;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = other.firstName;
+    final provider = job.provider?.name;
+    final ended = !['offered', 'unmatched', 'onway', 'arrived'].contains(job.status);
+    final String tell;
+    if (job.status == 'offered' || job.status == 'unmatched') {
+      tell = 'Once a provider accepts, call $first and tell them this code. The provider will say it at the door and call $first when close.';
+    } else if (job.status == 'onway') {
+      tell = 'Call $first now: ${provider ?? 'the provider'} is on the way and will say ${other.code} at the door. Only open for the right code.';
+    } else if (job.status == 'arrived') {
+      tell = '${provider ?? 'The provider'} is at $first\'s door and will say ${other.code}.';
+    } else {
+      tell = '';
+    }
+    return Outlined(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Icon(Icons.elderly_outlined, color: Brand.navy),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Booked for ${other.name ?? 'someone else'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              Muted(other.phoneText, size: 13),
+            ]),
+          ),
+        ]),
+        if (!ended && other.code != null) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            const Text('Safety code', style: TextStyle(color: Brand.mute, fontWeight: FontWeight.w700)),
+            const SizedBox(width: 10),
+            Text(other.code!, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: 4, color: Brand.orange)),
+          ]),
+          const SizedBox(height: 4),
+          Muted(tell, size: 13),
+          if ((other.phone ?? '').isNotEmpty) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed: onCall, icon: const Icon(Icons.call), label: Text('Call $first')),
+          ],
+        ],
+        if (ended) const Muted('You follow, rate and report this job here for them.', size: 13),
+      ]),
+    );
+  }
+}
+

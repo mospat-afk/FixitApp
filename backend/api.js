@@ -81,6 +81,8 @@
           customerName: first(j.customerName),
           // Exact pin, landmark and number only after acceptance. Replace the number with masked calling before launch.
           loc: accepted ? j.loc : null, landmark: accepted ? j.landmark : null, customerPhone: accepted ? j.customerPhone : null,
+          // Booked for someone without the app: before accepting the provider only learns that they will call them.
+          forOther: j.forOther ? (accepted ? { name: j.forOther.name, phone: j.forOther.phone, code: j.forOther.code } : { name: null, phone: null, code: null }) : null,
           hasPhoto: accepted && !!j.photo,
           track: A.track(j.id, me.id)
         });
@@ -90,6 +92,7 @@
       const accepted = j.providerId && ['onway', 'arrived'].includes(j.status);
       return Object.assign(base, {
         loc: j.loc, landmark: j.landmark, hasPhoto: !!j.photo, shared: !!j.shareToken, canReport: A.canReport(j),
+        forOther: j.forOther ? { name: j.forOther.name, phone: j.forOther.phone, code: j.forOther.code } : null,
         provider: p ? { id: p.id, name: A.short(p.name), trade: p.trade, rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(p.trade).price, phone: accepted ? p.phone : null } : null,
         track: A.track(j.id, phone)
       });
@@ -279,7 +282,9 @@
         const lat = Number(body.lat), lng = Number(body.lng);
         if (prov) return ok(403, { error: 'Provider accounts cannot book jobs.' });
         if (!engine.TRADES.includes(body.trade) || !coord(lat, lng)) return ok(400, { error: 'Choose a service and set your location.' });
-        const j = A.createJob({ phone, trade: body.trade, lat, lng, landmark: String(body.landmark || '').slice(0, 120), urgency: body.urgency, note: String(body.note || '').slice(0, 280), providerId: body.providerId || null, photo: body.photo || null, protect: body.protect !== false });
+        const forOther = body.forOther && typeof body.forOther === 'object' ? { name: body.forOther.name, phone: body.forOther.phone, consent: body.forOther.consent === true } : null;
+        const j = A.createJob({ phone, trade: body.trade, lat, lng, landmark: String(body.landmark || '').slice(0, 120), urgency: body.urgency, note: String(body.note || '').slice(0, 280), providerId: body.providerId || null, photo: body.photo || null, protect: body.protect !== false, forOther });
+        if (j.error) return ok(400, { error: j.error });
         return ok(201, jobView(j, phone));
       }
       if (method === 'GET' && path === '/api/jobs') return ok(200, jobsFor(phone));

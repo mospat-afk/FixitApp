@@ -275,6 +275,7 @@ class Job {
         canReport = j['canReport'] == true,
         followUpOf = _i(j['followUpOf']),
         noProblemAt = _i(j['noProblemAt']),
+        forOther = j['forOther'] is Map<String, dynamic> ? OnBehalf.fromJson(j['forOther'] as Map<String, dynamic>) : null,
         query = j['query'] is Map<String, dynamic> ? Query.fromJson(j['query'] as Map<String, dynamic>) : null;
 
   /// FixIt Protect terms fixed when this job was booked; null if the customer turned it off.
@@ -288,6 +289,9 @@ class Job {
 
   /// When the customer confirmed there was no problem with this job (FixIt Protect still covers it).
   final int? noProblemAt;
+
+  /// Set when the customer booked for someone without a smartphone.
+  final OnBehalf? forOther;
 
   /// The latest problem report on this job, if any.
   final Query? query;
@@ -374,3 +378,36 @@ class Query {
   bool get open => status == 'open';
   bool get providerReplied => timeline.any((e) => e.by == 'provider');
 }
+
+/// The person a job was booked for, who has no smartphone: the provider calls them, and they check
+/// the provider by the safety code the booker passed on. A provider sees only that the job is for
+/// someone else (no name, number or code) until they accept.
+class OnBehalf {
+  OnBehalf.fromJson(Map<String, dynamic> j)
+      : name = j['name'] as String?,
+        phone = j['phone'] as String?,
+        code = j['code'] as String?;
+
+  final String? name, phone, code;
+
+  /// How to name them in short: "Dineo" for "Dineo Kgari", and "Mma Dineo" when the name starts with a title.
+  String get firstName => shortName(name ?? '');
+
+  /// "+267 71 234 567" for display.
+  String get phoneText {
+    final p = phone ?? '';
+    if (!p.startsWith('+267')) return p;
+    final d = p.substring(4);
+    return d.length == 8 ? '+267 ${d.substring(0, 2)} ${d.substring(2, 5)} ${d.substring(5)}' : '+267 ${d.substring(0, 3)} ${d.substring(3)}';
+  }
+}
+
+const _titles = {'mma', 'rra', 'mme', 'mrs', 'mr', 'ms', 'miss', 'dr', 'gogo', 'nkuku', 'ntate', 'mmê'};
+
+/// "Dineo" for "Dineo Kgari"; a leading title stays with the name: "Mma Dineo", "Rra Pule".
+String shortName(String full) {
+  final w = full.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+  if (w.isEmpty) return '';
+  return w.length > 1 && _titles.contains(w.first.toLowerCase().replaceAll('.', '')) ? '${w[0]} ${w[1]}' : w.first;
+}
+

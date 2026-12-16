@@ -306,6 +306,14 @@ class _OfferSheetState extends State<OfferSheet> {
             Text('${j.trade} · ${j.distKm?.toStringAsFixed(1) ?? '?'} km', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
             Muted('${j.area} · ${j.urgency}${j.etaMin != null ? ' · about ${j.etaMin} min drive' : ''}'),
             if (j.note.isNotEmpty) ...[const SizedBox(height: 4), Text('“${j.note}”', style: const TextStyle(fontStyle: FontStyle.italic))],
+            if (j.forOther != null) ...[
+              const SizedBox(height: 6),
+              const Row(children: [
+                Icon(Icons.elderly_outlined, size: 18, color: Brand.navy),
+                SizedBox(width: 6),
+                Expanded(child: Text('Booked for someone without the app: you call them', style: TextStyle(fontWeight: FontWeight.w700, color: Brand.navy))),
+              ]),
+            ],
             const SizedBox(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
@@ -384,14 +392,43 @@ class _TripViewState extends State<TripView> {
       Muted([j.area, if ((j.track?.landmark ?? j.landmark ?? '').isNotEmpty) (j.track?.landmark ?? j.landmark)!].join(' · ')),
       if (j.note.isNotEmpty) ...[const SizedBox(height: 4), Text('“${j.note}”', style: const TextStyle(fontStyle: FontStyle.italic))],
       if (j.hasPhoto) ...[const SizedBox(height: 10), JobPhoto(jobId: j.id)],
+      if (j.forOther case final o? when o.name != null) ...[
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: const Color(0xFFFFF3E8), borderRadius: BorderRadius.circular(12)),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text('For ${o.name} · no smartphone', style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text('${j.customerName ?? 'The customer'} booked for them. Call ${o.firstName} on ${o.phoneText} when you are close.', style: const TextStyle(fontSize: 13.5)),
+            const SizedBox(height: 8),
+            Row(children: [
+              const Text('At the door, say', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(width: 10),
+              Text(o.code ?? '', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 4, color: Brand.orange)),
+            ]),
+            const Muted('They were given this code by phone, so they know you are the right provider.', size: 12.5),
+          ]),
+        ),
+      ],
       const SizedBox(height: 14),
       Row(children: [
         if (dest != null)
           Expanded(child: OutlinedButton.icon(onPressed: () => _navigate(dest), icon: const Icon(Icons.navigation), label: const Text('Navigate'))),
-        if (dest != null && j.customerPhone != null) const SizedBox(width: 8),
-        if (j.customerPhone != null)
+        if (j.forOther?.phone case final ph?) ...[
+          const SizedBox(width: 8),
+          Expanded(child: FilledButton.icon(style: FilledButton.styleFrom(backgroundColor: Brand.navy), onPressed: () => launchUrl(Uri(scheme: 'tel', path: ph)), icon: const Icon(Icons.call), label: const Text('Call'))),
+        ] else if (j.customerPhone != null) ...[
+          if (dest != null) const SizedBox(width: 8),
           Expanded(child: OutlinedButton.icon(onPressed: () => launchUrl(Uri(scheme: 'tel', path: j.customerPhone)), icon: const Icon(Icons.call), label: const Text('Call'))),
+        ],
       ]),
+      if (j.forOther?.phone != null && j.customerPhone != null)
+        TextButton.icon(
+          onPressed: () => launchUrl(Uri(scheme: 'tel', path: j.customerPhone)),
+          icon: const Icon(Icons.call_outlined, size: 18),
+          label: Text('Call ${j.customerName ?? 'the customer'}, who booked'),
+        ),
       const SizedBox(height: 10),
       if (j.status == 'onway')
         FilledButton(style: FilledButton.styleFrom(backgroundColor: Brand.navy), onPressed: _busy ? null : () => _act(() => s.arrived(j.id)), child: const Text("I've arrived"))

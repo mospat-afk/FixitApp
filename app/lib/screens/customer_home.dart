@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
@@ -177,6 +178,7 @@ class ActiveJobCard extends StatelessWidget {
             ]),
             const SizedBox(height: 2),
             Muted([
+              if (job.forOther?.name != null) 'for ${job.forOther!.firstName}',
               if (p != null) p.name,
               job.area,
               if (job.status == 'onway' && job.track?.etaMin != null) '${job.track!.etaMin} min away',
@@ -205,6 +207,14 @@ class _RequestScreenState extends State<RequestScreen> {
   Uint8List? _photoBytes;
   String? _photo; // data URL sent with the request
   bool _protect = true; // FixIt Protect, on unless the customer turns it off
+
+  // Booking for someone without a smartphone: their name, a number that takes calls, and their address.
+  bool _forOther = false;
+  final _otherName = TextEditingController();
+  final _otherPhone = TextEditingController();
+  bool _otherAgreed = false;
+  LatLng? _place;
+  String? _otherError;
 
   Future<void> _pickPhoto(ImageSource source) async {
     try {
@@ -236,8 +246,100 @@ class _RequestScreenState extends State<RequestScreen> {
   void dispose() {
     _landmark.dispose();
     _note.dispose();
+    _otherName.dispose();
+    _otherPhone.dispose();
     super.dispose();
   }
+
+  /// Checks the other person's details; returns null and shows why when something is missing.
+  Map<String, Object?>? _otherDetails() {
+    final name = _otherName.text.trim();
+    final digits = _otherPhone.text.replaceAll(RegExp(r'\D'), '');
+    final local = digits.startsWith('267') && digits.length > 8 ? digits.substring(3) : digits;
+    String? why;
+    if (name.length < 2) {
+      why = 'Enter the name of the person you are booking for.';
+    } else if (!RegExp(r'^(7\d{7}|[2-6]\d{6})$').hasMatch(local)) {
+      why = 'Enter their phone number: 8 digits for a mobile, or 7 for a landline.';
+    } else if (_place == null) {
+      why = 'Tap the map where the job is: their home or where they will be.';
+    } else if (!_otherAgreed) {
+      why = 'Confirm they agreed to get a call from the provider.';
+    }
+    setState(() => _otherError = why);
+    return why == null ? {'name': name, 'phone': local, 'consent': true} : null;
+  }
+
+  void _find() {
+    final sv = widget.service;
+    Map<String, Object?>? other;
+    if (_forOther) {
+      other = _otherDetails();
+      if (other == null) return;
+    }
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => ResultsScreen(
+        service: sv,
+        landmark: _landmark.text.trim(),
+        urgency: _urgency,
+        note: _note.text.trim(),
+        photo: _photo,
+        protect: _protect,
+        at: _forOther ? _place : null,
+        forOther: other,
+      ),
+    ));
+  }
+
+  Widget _whoFor(AppState s) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Who is it for?', style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Me'), icon: Icon(Icons.person_outline)),
+            ButtonSegment(value: true, label: Text('Someone else'), icon: Icon(Icons.elderly_outlined)),
+          ],
+          selected: {_forOther},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() {
+            _forOther = v.first;
+            _otherError = null;
+          }),
+        ),
+        if (_forOther) ...[
+          const SizedBox(height: 8),
+          const Muted('For someone without a smartphone, like a parent or neighbour. You follow the job here; '
+              'the provider calls them, and you pass on a safety code so they know who to open the door to.', size: 13),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _otherName,
+            maxLength: 60,
+            onChanged: (_) => setState(() {}),
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Their name', hintText: 'e.g. Mma Dineo Kgari'),
+          ),
+          TextField(
+            controller: _otherPhone,
+            keyboardType: TextInputType.phone,
+            maxLength: 12,
+            decoration: const InputDecoration(
+              labelText: 'Their phone number',
+              prefixText: '+267 ',
+              helperText: 'Any phone that takes calls: a basic mobile or a landline',
+              helperMaxLines: 2,
+              counterText: '',
+            ),
+          ),
+          CheckboxListTile(
+            value: _otherAgreed,
+            onChanged: (v) => setState(() => _otherAgreed = v ?? false),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: const Text('They agreed to get a call from the provider', style: TextStyle(fontSize: 14)),
+          ),
+        ],
+        const SizedBox(height: 12),
+      ]);
 
   @override
   Widget build(BuildContext context) {
@@ -247,14 +349,28 @@ class _RequestScreenState extends State<RequestScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(sv.name)),
       body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
-        FixMap(
-          height: 160,
-          frame: [s.myLocation],
-          frameKey: '${s.myLocation.latitude},${s.myLocation.longitude}',
-          markers: [pinMarker(s.myLocation)],
-          onTap: (p) => attempt(context, () => s.setPin(p)),
-          caption: 'Your pin · tap the map to adjust',
-        ),
+        _whoFor(s),
+        if (_forOther)
+          FixMap(
+            height: 200,
+            frame: [_place ?? s.myLocation],
+            frameKey: 'other',
+            markers: [if (_place != null) pinMarker(_place!) else meMarker(s.myLocation)],
+            onTap: (p) => setState(() {
+              _place = p;
+              if (_otherError != null && _otherError!.startsWith('Tap the map')) _otherError = null;
+            }),
+            caption: _place == null ? 'Where is the job? Move the map and tap their home' : 'Their address · tap the map to move the pin',
+          )
+        else
+          FixMap(
+            height: 160,
+            frame: [s.myLocation],
+            frameKey: '${s.myLocation.latitude},${s.myLocation.longitude}',
+            markers: [pinMarker(s.myLocation)],
+            onTap: (p) => attempt(context, () => s.setPin(p)),
+            caption: 'Your pin · tap the map to adjust',
+          ),
         const SizedBox(height: 16),
         TextField(controller: _landmark, maxLength: 120, decoration: const InputDecoration(labelText: 'Landmark for the provider', hintText: 'e.g. Plot 1234, blue gate')),
         const SizedBox(height: 6),
@@ -291,17 +407,23 @@ class _RequestScreenState extends State<RequestScreen> {
           ],
         ]),
         const SizedBox(height: 8),
-        const Muted('Your exact pin, landmark and photo go only to the provider who accepts.', size: 13),
+        Muted(_forOther
+            ? 'Their pin, name, number, landmark and photo go only to the provider who accepts.'
+            : 'Your exact pin, landmark and photo go only to the provider who accepts.', size: 13),
         if (context.read<AppState>().cover case final cover?) ...[
           const SizedBox(height: 14),
           ProtectCard(cover: cover, value: _protect, onChanged: (v) => setState(() => _protect = v)),
         ],
+        if (_otherError != null) ...[
+          const SizedBox(height: 10),
+          Text(_otherError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ],
         const SizedBox(height: 16),
         FilledButton(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => ResultsScreen(service: sv, landmark: _landmark.text.trim(), urgency: _urgency, note: _note.text.trim(), photo: _photo, protect: _protect),
-          )),
-          child: Text('Find nearest ${sv.plural}'),
+          onPressed: _find,
+          child: Text(_forOther && _otherName.text.trim().isNotEmpty
+              ? 'Find ${sv.plural} near ${shortName(_otherName.text)}'
+              : 'Find nearest ${sv.plural}'),
         ),
       ]),
     );
@@ -311,8 +433,22 @@ class _RequestScreenState extends State<RequestScreen> {
 // ---------------------------------------------------------------- results
 
 class ResultsScreen extends StatefulWidget {
-  const ResultsScreen({super.key, required this.service, required this.landmark, required this.urgency, required this.note, this.photo, this.protect = true});
+  const ResultsScreen({
+    super.key,
+    required this.service,
+    required this.landmark,
+    required this.urgency,
+    required this.note,
+    this.photo,
+    this.protect = true,
+    this.at,
+    this.forOther,
+  });
   final Service service;
+
+  /// Set when booking for someone else: the job's pin and their {name, phone, consent}.
+  final LatLng? at;
+  final Map<String, Object?>? forOther;
   final bool protect;
   final String landmark, urgency, note;
   final String? photo;
@@ -328,13 +464,13 @@ class _ResultsScreenState extends State<ResultsScreen> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<AppState>().match(widget.service.name, _sort);
+    _future = context.read<AppState>().match(widget.service.name, _sort, at: widget.at);
   }
 
   void _resort(String sort) {
     setState(() {
       _sort = sort;
-      _future = context.read<AppState>().match(widget.service.name, sort);
+      _future = context.read<AppState>().match(widget.service.name, sort, at: widget.at);
     });
   }
 
@@ -344,7 +480,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
     final s = context.read<AppState>();
     Job? job;
     await attempt(context, () async {
-      job = await s.book(trade: widget.service.name, providerId: providerId, landmark: widget.landmark, urgency: widget.urgency, note: widget.note, photo: widget.photo, protect: widget.protect);
+      job = await s.book(trade: widget.service.name, providerId: providerId, landmark: widget.landmark, urgency: widget.urgency, note: widget.note, photo: widget.photo, protect: widget.protect, at: widget.at, forOther: widget.forOther);
     });
     if (!mounted) return;
     setState(() => _booking = false);
@@ -360,7 +496,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
     final color = Brand.forCategory(sv.category);
     final title = sv.plural[0].toUpperCase() + sv.plural.substring(1);
     return Scaffold(
-      appBar: AppBar(title: Text('$title near you')),
+      appBar: AppBar(title: Text(widget.forOther == null ? '$title near you' : '$title near ${shortName('${widget.forOther!['name']}')}')),
       body: FutureBuilder<List<MatchItem>>(
         future: _future,
         builder: (context, snap) {
@@ -393,7 +529,7 @@ class _ResultsScreenState extends State<ResultsScreen> {
                 item: item,
                 color: color,
                 onProfile: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => ProfileScreen(providerId: item.id, onBook: () => _book(item.id)),
+                  builder: (_) => ProfileScreen(providerId: item.id, at: widget.at, onBook: () => _book(item.id)),
                 )),
                 onBook: _booking ? () {} : () => _book(item.id),
               ),

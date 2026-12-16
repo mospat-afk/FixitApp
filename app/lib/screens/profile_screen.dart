@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 
 import '../models.dart';
@@ -8,8 +9,11 @@ import '../ui/widgets.dart';
 
 /// A provider's public profile: checks, ratings and reviews, before or during a booking.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.providerId, this.onBook});
+  const ProfileScreen({super.key, required this.providerId, this.onBook, this.at});
   final String providerId;
+
+  /// The job's pin when booking for someone else: distances are from there.
+  final LatLng? at;
 
   /// Shown as a Book button when the profile is opened from search results.
   final VoidCallback? onBook;
@@ -24,7 +28,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _future = context.read<AppState>().profile(widget.providerId);
+    _future = context.read<AppState>().profile(widget.providerId, at: widget.at);
   }
 
   @override

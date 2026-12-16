@@ -393,21 +393,38 @@ class AppState extends ChangeNotifier {
     return (list as List).whereType<Map<String, dynamic>>().map(NearbyDot.fromJson).toList();
   }
 
-  Future<List<MatchItem>> match(String trade, String sort) async {
-    final list = await api.get('/api/match', {'trade': trade, 'lat': myLocation.latitude, 'lng': myLocation.longitude, 'sort': sort});
+  /// Providers near the job: [at] is the job's pin when booking for someone else, otherwise the customer's own.
+  Future<List<MatchItem>> match(String trade, String sort, {LatLng? at}) async {
+    final p = at ?? myLocation;
+    final list = await api.get('/api/match', {'trade': trade, 'lat': p.latitude, 'lng': p.longitude, 'sort': sort});
     return (list as List).whereType<Map<String, dynamic>>().map(MatchItem.fromJson).toList();
   }
 
-  Future<Profile> profile(String providerId) async {
-    final j = await api.get('/api/providers/$providerId/profile', {'lat': myLocation.latitude, 'lng': myLocation.longitude});
+  Future<Profile> profile(String providerId, {LatLng? at}) async {
+    final p = at ?? myLocation;
+    final j = await api.get('/api/providers/$providerId/profile', {'lat': p.latitude, 'lng': p.longitude});
     return Profile.fromJson(j as Map<String, dynamic>);
   }
 
-  Future<Job> book({required String trade, String? providerId, String landmark = '', String urgency = 'Now', String note = '', String? photo, bool protect = true}) async {
+  /// Books a job. To book for someone without a smartphone, pass their address as [at] and
+  /// [forOther] as {name, phone, consent}: the provider calls them and they get a safety code through you.
+  Future<Job> book({
+    required String trade,
+    String? providerId,
+    String landmark = '',
+    String urgency = 'Now',
+    String note = '',
+    String? photo,
+    bool protect = true,
+    LatLng? at,
+    Map<String, Object?>? forOther,
+  }) async {
+    final p = at ?? myLocation;
     final j = await api.post('/api/jobs', {
       'trade': trade,
-      'lat': myLocation.latitude,
-      'lng': myLocation.longitude,
+      'lat': p.latitude,
+      'lng': p.longitude,
+      if (forOther != null) 'forOther': forOther,
       'landmark': landmark,
       'urgency': urgency,
       'note': note,

@@ -168,7 +168,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
   <div class="stage">
     <aside class="panel tour" id="tourPanel" aria-label="Guided tour">
       <button class="tourx" id="tourClose">Close</button>
-      <h2>Try it in 9 steps</h2>
+      <h2>Try it in 10 steps</h2>
       <ol id="tour"></ol>
       <button class="restart" id="reset2">Start over</button>
       <p class="note">Kabo drives at demo speed. Offers wait 30 seconds before moving to the next nearest plumber, as in the live service.</p>
@@ -216,7 +216,8 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
   <div><h3>Live location, only when needed</h3><p>Customers share location while the app is open. Providers share it while online, and every few seconds during a trip. Before acceptance, customers see providers only to about 500 m.</p></div>
   <div><h3>Safety built in</h3><p>Providers are met in person before their first job, with licences checked for regulated trades. Customers can share the trip with family, and ratings go both ways.</p></div>
   <div><h3>Protected bookings</h3><p>FixIt Protect covers damage and work that fails within 7 days, up to a set limit. Customers report a problem from the job, or tap "None: no problem" to confirm it went well; the provider replies to any report and our team decides: a free redo, a refund or a claim. Demo figures until the insurer partner is signed.</p></div>
-  <div><h3>No USSD, no SMS clutter</h3><p>Smartphone only. The single SMS is the login code; everything else is in-app notifications.</p></div>
+  <div><h3>For people without a smartphone too</h3><p>A son, daughter or neighbour books for them: their name, a basic phone or landline number, and a pin on their home. The provider calls them and says a safety code at the door, which the booker passes on by phone.</p></div>
+  <div><h3>No USSD, no SMS clutter</h3><p>The single SMS is the login code; everything else is in-app notifications and, for people booked by someone else, a phone call from the provider.</p></div>
 </div></section>
 <footer>Demo build: sample providers, sample reviews and a simplified map of Gaborone. Nothing you enter leaves your browser, and the demo starts fresh when you reload. The production service uses OpenStreetMap, real GPS and SMS login codes.</footer>
 
@@ -346,7 +347,8 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     ['c', 'Watch him come', 'Kabo drives toward the pin on both maps. Try "Share my trip with family".', (s) => s.jobs.some((j) => j.providerId === KABO && ['arrived', 'done', 'rated'].includes(j.status))],
     ['p', 'Finish the job', 'He arrives automatically within 80 m. On Kabo\'s phone, tap Job done.', (s) => s.jobs.some((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status))],
     ['c', 'Rate both ways', 'Rate Kabo as the customer, and rate the customer from Kabo\'s phone.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status === 'rated')],
-    ['c', 'Report a problem', 'On the finished job, tap "Report a problem". Choose "None: no problem" if it went well, or for example damage with a FixIt Protect claim. Kabo can reply from his Jobs tab. Then decide it in Operations, under Customer queries.', (s) => (s.cases || []).some((c) => c.status === 'resolved')],
+    ['c', 'Report a problem', 'On the finished job, tap "Report a problem". Choose "None: no problem" if it went well, or for example damage with a FixIt Protect claim. Kabo can reply from his Jobs tab. Then decide it in Operations, under Customer queries.', (s) => (s.cases || []).some((c) => c.status === 'resolved') || s.jobs.some((j) => j.noProblemAt)],
+    ['c', 'Book for someone else', 'Book again and choose "Someone else" under "Who is it for?": a name, a basic phone number, and a tap on the map where they live. Kabo sees who to call and the safety code to say at the door.', (s) => s.jobs.some((j) => j.forOther)],
     ['o', 'Approve a new provider', 'On the provider phone, switch to "New provider" and apply. Then approve them in Operations, under Provider applications.', (s) => s.providers.some((p) => p.status === 'verified' && p.appliedAt)]
   ];
   const WHO = { c: 'Customer', p: 'Kabo', o: 'Operations' };
@@ -361,7 +363,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const PANE = { c: 'customer', p: 'provider', o: 'ops' };
     const GO = { customer: 'Open customer', provider: "Open Kabo's phone", ops: 'Open operations' };
     if (now < 0) {
-      $('nextN').textContent = 'All 9 steps done'; $('nextT').textContent = 'Explore freely, or start over'; $('nextD').textContent = '';
+      $('nextN').textContent = 'All 10 steps done'; $('nextT').textContent = 'Explore freely, or start over'; $('nextD').textContent = '';
       $('nextGo').hidden = true;
     } else {
       const [w, t, d] = STEPS[now], want = now === 7 && pane === 'provider' ? (state.providers.some((p) => p.status === 'pending') ? 'ops' : 'provider') : PANE[w];
@@ -403,7 +405,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
       const pid = j.providerId || j.offeredTo, p = pid && A.findProvider(pid), other = p && p.id !== KABO;
       const left = j.status === 'offered' && j.offerExpires ? Math.max(0, Math.ceil((j.offerExpires - Date.now()) / 1000)) + ' s' : '';
       const act = j.status === 'offered' && other ? `<button data-o="accept" data-j="${j.id}">Accept as ${esc(p.name.split(' ')[0])}</button>` : j.status === 'arrived' && other ? `<button data-o="done" data-j="${j.id}">Job done as ${esc(p.name.split(' ')[0])}</button>` : '';
-      return `<div class="job"><b>#${j.id}</b> ${esc(j.trade)}, ${esc(j.area)} <span class="st ${j.status}">${esc(A.label(j.status))}${left ? ' · ' + left : ''}${j.status === 'onway' ? ' · ' + j.etaMin + ' min' : ''}</span> ${p ? esc(A.short(p.name)) : ''} ${act}</div>`;
+      return `<div class="job"><b>#${j.id}</b> ${esc(j.trade)}, ${esc(j.area)}${j.forOther ? ` <span class="mute">for ${esc(A.callName(j.forOther.name))}, no app · code ${esc(j.forOther.code)}</span>` : ''} <span class="st ${j.status}">${esc(A.label(j.status))}${left ? ' · ' + left : ''}${j.status === 'onway' ? ' · ' + j.etaMin + ' min' : ''}</span> ${p ? esc(A.short(p.name)) : ''} ${act}</div>`;
     }).join('') : '<p class="empty">No live jobs. Book one in the customer app.</p>';
 
     // applications

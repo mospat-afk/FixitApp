@@ -173,3 +173,29 @@ test('a customer can confirm there was no problem; the cover stays', () => {
   assert.ok(A.openCase({ jobId: job.id, phone: C, reason: 'not_fixed', details: 'It started leaking again today' }).ok);
   assert.ok(!A.confirmNoProblem(job.id, C).ok, 'not while a report is open');
 });
+
+test('a customer can book for someone without a smartphone', () => {
+  const e = createEngine({ random: () => 0.5 });
+  const A = e.api;
+  const C = '74000082';
+  const at = { lat: -24.640, lng: 25.930 }; // the grandmother's house, not where the booker is
+  const base = { phone: C, name: 'Neo', trade: 'Plumber', lat: at.lat, lng: at.lng, providerId: 'p1' };
+  assert.ok(A.createJob(Object.assign({}, base, { forOther: { name: 'M', phone: '71234567', consent: true } })).error, 'a name is needed');
+  assert.ok(A.createJob(Object.assign({}, base, { forOther: { name: 'Mma Dineo', phone: '123', consent: true } })).error, 'a usable number');
+  assert.ok(A.createJob(Object.assign({}, base, { forOther: { name: 'Mma Dineo', phone: C, consent: true } })).error, 'not your own number');
+  assert.ok(A.createJob(Object.assign({}, base, { forOther: { name: 'Mma Dineo', phone: '71234567' } })).error, 'they agreed to a call');
+  assert.strictEqual(e.state.jobs.length, 0, 'nothing booked on an error');
+  const job = A.createJob(Object.assign({}, base, { forOther: { name: 'Mma Dineo Kgari', phone: '71 234 567', consent: true } }));
+  assert.deepStrictEqual(job.forOther, { name: 'Mma Dineo Kgari', phone: '+26771234567', code: '5500' });
+  assert.deepStrictEqual(job.loc, at, 'the job is at their address');
+  assert.strictEqual(job.customerPhone, '+26774000082', 'the booker tracks, rates and reports');
+  A.accept(job.id, 'p1');
+  const told = e.state.jobs.length && A.jobsFor(C)[0];
+  assert.ok(told.forOther.code === '5500');
+  // landline numbers work too: 7 digits
+  assert.ok(!A.createJob(Object.assign({}, base, { providerId: 'p2', forOther: { name: 'Rra Pule', phone: '3912345', consent: true } })).error);
+  // deleting the booker's account removes the other person's details
+  A.deleteAccount(C);
+  assert.ok(e.state.jobs.every((j) => j.forOther === null));
+});
+

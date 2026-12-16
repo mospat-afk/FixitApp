@@ -37,6 +37,20 @@ ok((await call('POST', `/api/jobs/${job.json.id}/rate-customer`, { stars: 5 }, K
 ok((await call('POST', `/api/jobs/${job.json.id}/rate-customer`, { stars: 4 }, K)).status === 409, 'only once');
 ok((await call('POST', `/api/jobs/${job.json.id}/rate`, { stars: 5, text: 'Great work' }, C)).status === 200, 'rate');
 ok((await call('GET', '/api/shared/' + tok)).status === 404, 'share link expires when the job ends');
+// booking for someone without a smartphone
+const away = { lat: -24.640, lng: 25.930 };
+const forOther = { name: 'Mma Dineo Kgari', phone: '71234567', consent: true };
+ok((await call('POST', '/api/jobs', { trade: 'Plumber', ...away, providerId: 'p1', forOther: { ...forOther, consent: false } }, C)).status === 400, 'someone else: they must agree to a call');
+ok((await call('POST', '/api/jobs', { trade: 'Plumber', ...away, providerId: 'p1', forOther: { ...forOther, phone: '74000003' } }, C)).status === 400, 'someone else: not your own number');
+const oj = await call('POST', '/api/jobs', { trade: 'Plumber', ...away, providerId: 'p1', forOther }, C);
+ok(oj.status === 201 && oj.json.forOther.phone === '+26771234567' && /^\d{4}$/.test(oj.json.forOther.code), 'someone else: booked, customer sees the safety code');
+ok(oj.json.loc.lat === away.lat, 'someone else: job at their address');
+let ko = (await call('GET', '/api/jobs', null, K)).json.find((j) => j.id === oj.json.id);
+ok(ko.forOther && ko.forOther.name === null && ko.forOther.phone === null && ko.forOther.code === null, 'someone else: provider sees no name, number or code before accepting');
+await call('POST', `/api/jobs/${oj.json.id}/accept`, {}, K);
+ko = (await call('GET', '/api/jobs', null, K)).json.find((j) => j.id === oj.json.id);
+ok(ko.forOther.name === 'Mma Dineo Kgari' && ko.forOther.code === oj.json.forOther.code, 'someone else: provider gets name, number and code after accepting');
+await call('POST', `/api/jobs/${oj.json.id}/cancel`, {}, C);
 const E = await login('74000009', 'New Electrician');
 ok((await call('POST', '/api/provider/register', { name: 'Test Sparky', trade: 'Electrician', idNumber: '123456789', ...loc }, E)).status === 400, 'licence required for electricians');
 const reg = await call('POST', '/api/provider/register', { name: 'Test Sparky', trade: 'Electrician', idNumber: '123456789', licenceNo: 'EL-2231', years: 4, languages: ['English'], idPhoto: PHOTO, selfie: PHOTO, licencePhoto: PHOTO, ...loc }, E);

@@ -149,6 +149,7 @@
     opts = opts || {};
     const state = opts.state || seed();
     const now = opts.now || (() => Date.now());
+    const rand = opts.random || Math.random;
     const log = opts.log || (() => {});
     const onChange = opts.onChange || (() => {});
     const pushOut = opts.push || (() => {});
@@ -163,6 +164,11 @@
       return s;
     };
     const short = (name) => { const [f, l] = name.split(' '); return l ? `${f} ${l[0]}` : f; };
+    // "+267 71 234 567" or "+267 391 2345" for messages
+    const phoneText = (ph) => { const d = String(ph).replace(/^\+267/, ''); return d === String(ph) ? ph : d.length === 8 ? `+267 ${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5)}` : `+267 ${d.slice(0, 3)} ${d.slice(3)}`; };
+    // Someone booked for: "Dineo", or "Mma Dineo" when the name starts with a title.
+    const TITLES = ['mma', 'rra', 'mme', 'mrs', 'mr', 'ms', 'miss', 'dr', 'gogo', 'nkuku', 'ntate'];
+    const callName = (name) => { const w = String(name || '').trim().split(/\s+/); return w.length > 1 && TITLES.includes(w[0].toLowerCase().replace('.', '')) ? `${w[0]} ${w[1]}` : w[0]; };
     const findProvider = (id) => state.providers.find((x) => x.id === id);
     const findJob = (id) => state.jobs.find((j) => String(j.id) === String(id));
     const label = (s) => ({ offered: 'Finding your provider', onway: 'On the way', arrived: 'Arrived', done: 'Done - please rate', rated: 'Completed', unmatched: 'No provider free yet', cancelled: 'Cancelled' }[s] || s);
@@ -241,8 +247,25 @@
     // A problem photo, kept small: a JPEG or PNG data URL from the phone's camera or gallery.
     const cleanPhoto = (ph) => (typeof ph === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ph) && ph.length <= 900000 ? ph : null);
 
-    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId, photo, protect, followUpOf, exclude }) {
+    // Booking for someone without a smartphone (a parent, a neighbour): their name and a phone that takes calls.
+    // The job pin is their address. The provider calls them; a safety code, which the booker passes on by phone,
+    // lets them check the provider at the door. Returns { error } when the details are not usable.
+    function onBehalf(forOther, bookerPhone) {
+      if (!forOther) return null;
+      const n = String(forOther.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+      const digits = String(forOther.phone || '').replace(/[^\d+]/g, '');
+      const ph = /^\d{7}$/.test(digits) ? '+267' + digits : norm(digits); // 7 digits: a landline
+      if (n.length < 2) return { error: 'Enter the name of the person you are booking for.' };
+      if (!/^\+267(7\d{7}|[2-6]\d{6})$/.test(ph)) return { error: 'Enter their phone number: 8 digits for a mobile, or 7 for a landline.' };
+      if (ph === bookerPhone) return { error: 'That is your own number. Choose "Me" to book for yourself.' };
+      if (forOther.consent !== true) return { error: 'Confirm they agreed to get a call from the provider.' };
+      return { name: n, phone: ph, code: String(1000 + Math.floor(rand() * 9000)) };
+    }
+
+    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId, photo, protect, followUpOf, exclude, forOther }) {
       phone = norm(phone);
+      const other = onBehalf(forOther, phone);
+      if (other && other.error) return { error: other.error };
       const u = ensureUser(phone, name);
       const job = {
         id: state.nextJobId++, customerPhone: phone, customerName: u.name, trade, urgency: urgency || 'Now', note: note || '',
@@ -252,10 +275,11 @@
         photo: cleanPhoto(photo), customerRating: null, shareToken: null,
         // FixIt Protect is on unless the customer turned it off; the terms are fixed at booking time.
         cover: protect === false ? null : { name: COVER.name, fee: COVER.fee, limit: COVER.limit, days: COVER.days },
-        followUpOf: followUpOf || null
+        followUpOf: followUpOf || null,
+        forOther: other // { name, phone, code } when booked for someone without the app
       };
       state.jobs.push(job);
-      log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}${job.cover ? ' (protected)' : ''}${followUpOf ? `, free follow-up for #${followUpOf}` : ''}` });
+      log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}${job.cover ? ' (protected)' : ''}${followUpOf ? `, free follow-up for #${followUpOf}` : ''}${other ? `, booked for ${callName(other.name)} (no app)` : ''}` });
       const first = providerId ? findProvider(providerId) : (match(trade, lat, lng, exclude)[0] || {}).p;
       if (first) offer(job, first); else noneFree(job);
       onChange();
@@ -269,7 +293,7 @@
       job.distKm = d; job.etaMin = etaMin(d);
       touch(job, 'offered');
       // Provider sees distance and area only, not the exact pin, until they accept.
-      push(prov.phone, 'New job request', `${job.trade}, ${job.area}, ${d.toFixed(1)} km away. ${OFFER_SECONDS}s to accept.`, { jobId: job.id });
+      push(prov.phone, 'New job request', `${job.trade}, ${job.area}, ${d.toFixed(1)} km away.${job.forOther ? ' Booked for someone without the app: you call them.' : ''} ${OFFER_SECONDS}s to accept.`, { jobId: job.id });
       push(job.customerPhone, 'Request sent', `Asking ${short(prov.name)} (${d.toFixed(1)} km away).`, { jobId: job.id });
     }
 
@@ -285,7 +309,9 @@
       job.providerId = prov.id; job.offeredTo = null; job.offerExpires = null;
       job.trail = [[prov.lat, prov.lng]];
       touch(job, 'onway');
-      push(job.customerPhone, `${short(prov.name)} is on the way`, `About ${job.etaMin} min away. Track them live in the app.`, { jobId: job.id });
+      push(job.customerPhone, `${short(prov.name)} is on the way`, job.forOther
+        ? `About ${job.etaMin} min away. Tell ${callName(job.forOther.name)} the safety code ${job.forOther.code}: ${short(prov.name)} will say it at the door and call ${phoneText(job.forOther.phone)} when close.`
+        : `About ${job.etaMin} min away. Track them live in the app.`, { jobId: job.id });
       onChange();
       return { ok: true, msg: 'Accepted. Navigate to the customer.' };
     }
@@ -618,7 +644,7 @@
         if (outcome === 'claim_paid') { c.claim.status = 'paid'; c.claim.amount = Math.min(Math.round(Number(amount) || c.claim.amount), job.cover.limit); } else c.claim.status = 'declined';
       }
       if (outcome === 'redo' && job) {
-        const f = createJob({ phone: job.customerPhone, trade: job.trade, lat: job.loc.lat, lng: job.loc.lng, landmark: job.landmark, urgency: 'Today', note: `Free follow-up for #${job.id}: ${c.details}`.slice(0, 280), protect: true, followUpOf: job.id, exclude: [c.providerId] });
+        const f = createJob({ phone: job.customerPhone, trade: job.trade, lat: job.loc.lat, lng: job.loc.lng, landmark: job.landmark, urgency: 'Today', note: `Free follow-up for #${job.id}: ${c.details}`.slice(0, 280), protect: true, followUpOf: job.id, exclude: [c.providerId], forOther: job.forOther ? { name: job.forOther.name, phone: job.forOther.phone, consent: true } : null });
         c.followUpJobId = f.id;
       }
       const words = CASE_OUTCOMES[outcome] + (outcome === 'claim_paid' ? ` (P${c.claim.amount})` : '');
@@ -653,7 +679,7 @@
         if (j.customerPhone === phone) {
           if (['offered', 'onway', 'unmatched'].includes(j.status)) touch(j, 'cancelled');
           j.customerPhone = 'deleted'; j.customerName = null; j.note = ''; j.landmark = '';
-          j.loc = { lat: coarse(j.loc.lat), lng: coarse(j.loc.lng) }; j.trail = []; j.photo = null; j.shareToken = null;
+          j.loc = { lat: coarse(j.loc.lat), lng: coarse(j.loc.lng) }; j.trail = []; j.photo = null; j.shareToken = null; j.forOther = null;
         }
       });
       state.cases.forEach((c) => { if (c.customerPhone === phone) { c.customerPhone = 'deleted'; c.customerName = null; c.photo = null; } });
@@ -670,7 +696,7 @@
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
         openCase, confirmNoProblem, replyToCase, resolveCase, canReport, caseFor, findCase,
-        findProvider, findJob, label, short, norm, km, etaMin, placeName, noun
+        findProvider, findJob, label, short, callName, norm, km, etaMin, placeName, noun
       }
     };
   }
