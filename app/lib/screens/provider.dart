@@ -407,7 +407,7 @@ class _TripViewState extends State<TripView> {
               const SizedBox(width: 10),
               Text(o.code ?? '', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 4, color: Brand.orange)),
             ]),
-            const Muted('They were given this code by phone, so they know you are the right provider.', size: 12.5),
+            const Muted('They got this code by text or from the person who booked, so they know you are the right provider.', size: 12.5),
           ]),
         ),
       ],

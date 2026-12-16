@@ -264,7 +264,7 @@ class _RequestScreenState extends State<RequestScreen> {
     } else if (_place == null) {
       why = 'Tap the map where the job is: their home or where they will be.';
     } else if (!_otherAgreed) {
-      why = 'Confirm they agreed to get a call from the provider.';
+      why = 'Confirm they agreed to a call and a text about this job.';
     }
     setState(() => _otherError = why);
     return why == null ? {'name': name, 'phone': local, 'consent': true} : null;
@@ -308,8 +308,8 @@ class _RequestScreenState extends State<RequestScreen> {
         ),
         if (_forOther) ...[
           const SizedBox(height: 8),
-          const Muted('For someone without a smartphone, like a parent or neighbour. You follow the job here; '
-              'the provider calls them, and you pass on a safety code so they know who to open the door to.', size: 13),
+          const Muted('For someone without a smartphone, like a parent or neighbour. You follow the job here. When a provider accepts, '
+              'we text them the provider\'s name and a safety code (mobiles only), and the provider calls them.', size: 13),
           const SizedBox(height: 10),
           TextField(
             controller: _otherName,
@@ -335,7 +335,7 @@ class _RequestScreenState extends State<RequestScreen> {
             onChanged: (v) => setState(() => _otherAgreed = v ?? false),
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('They agreed to get a call from the provider', style: TextStyle(fontSize: 14)),
+            title: const Text('They agreed to a call and a text about this job', style: TextStyle(fontSize: 14)),
           ),
         ],
         const SizedBox(height: 12),

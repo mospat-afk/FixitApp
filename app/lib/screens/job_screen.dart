@@ -301,10 +301,18 @@ class ForOtherCard extends StatelessWidget {
     final provider = job.provider?.name;
     final ended = !['offered', 'unmatched', 'onway', 'arrived'].contains(job.status);
     final String tell;
+    final texted = switch (other.sms) {
+      'sent' => 'We texted $first ${provider ?? 'the provider'}\'s name, number and this code.',
+      'sending' => 'We are texting $first ${provider ?? 'the provider'}\'s name, number and this code.',
+      'failed' || 'off' => 'We could not text $first. Call them with the code.',
+      _ => other.canText ? '' : 'Landlines cannot get texts. Call $first with the code.',
+    };
     if (job.status == 'offered' || job.status == 'unmatched') {
-      tell = 'Once a provider accepts, call $first and tell them this code. The provider will say it at the door and call $first when close.';
+      tell = other.canText
+          ? 'When a provider accepts, we text $first their name and this code. They will say it at the door and call $first when close.'
+          : 'Once a provider accepts, call $first and tell them this code. The provider will say it at the door and call $first when close.';
     } else if (job.status == 'onway') {
-      tell = 'Call $first now: ${provider ?? 'the provider'} is on the way and will say ${other.code} at the door. Only open for the right code.';
+      tell = '${provider ?? 'The provider'} is on the way and will say ${other.code} at the door. Only open for the right code. $texted'.trim();
     } else if (job.status == 'arrived') {
       tell = '${provider ?? 'The provider'} is at $first\'s door and will say ${other.code}.';
     } else {

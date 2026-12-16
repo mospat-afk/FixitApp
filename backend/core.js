@@ -150,6 +150,8 @@
     const state = opts.state || seed();
     const now = opts.now || (() => Date.now());
     const rand = opts.random || Math.random;
+    // Texts to someone booked for by another person: sms(to, text, done) calls done('sent' | 'failed' | 'off').
+    const sms = opts.sms || null;
     const log = opts.log || (() => {});
     const onChange = opts.onChange || (() => {});
     const pushOut = opts.push || (() => {});
@@ -258,8 +260,17 @@
       if (n.length < 2) return { error: 'Enter the name of the person you are booking for.' };
       if (!/^\+267(7\d{7}|[2-6]\d{6})$/.test(ph)) return { error: 'Enter their phone number: 8 digits for a mobile, or 7 for a landline.' };
       if (ph === bookerPhone) return { error: 'That is your own number. Choose "Me" to book for yourself.' };
-      if (forOther.consent !== true) return { error: 'Confirm they agreed to get a call from the provider.' };
+      if (forOther.consent !== true) return { error: 'Confirm they agreed to a call and a text about this job.' };
       return { name: n, phone: ph, code: String(1000 + Math.floor(rand() * 9000)) };
+    }
+
+    // Only mobiles get texts; landlines rely on the booker's call. `track` records the status the customer sees.
+    function textOther(job, text, track) {
+      const o = job.forOther;
+      if (!o || !/^\+2677\d{7}$/.test(o.phone)) return;
+      if (!sms) { if (track) o.sms = 'off'; return; }
+      if (track) o.sms = 'sending';
+      sms(o.phone, text, (status) => { if (track && job.forOther) { job.forOther.sms = status; onChange(); } });
     }
 
     function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId, photo, protect, followUpOf, exclude, forOther }) {
@@ -309,9 +320,13 @@
       job.providerId = prov.id; job.offeredTo = null; job.offerExpires = null;
       job.trail = [[prov.lat, prov.lng]];
       touch(job, 'onway');
-      push(job.customerPhone, `${short(prov.name)} is on the way`, job.forOther
-        ? `About ${job.etaMin} min away. Tell ${callName(job.forOther.name)} the safety code ${job.forOther.code}: ${short(prov.name)} will say it at the door and call ${phoneText(job.forOther.phone)} when close.`
+      const o = job.forOther, mobile = o && /^\+2677/.test(o.phone);
+      push(job.customerPhone, `${short(prov.name)} is on the way`, o
+        ? `About ${job.etaMin} min away. ${mobile ? `We are texting ${callName(o.name)} the safety code ${o.code}` : `Call ${callName(o.name)} with the safety code ${o.code}`}: ${short(prov.name)} will say it at the door and call ${phoneText(o.phone)} when close.`
         : `About ${job.etaMin} min away. Track them live in the app.`, { jobId: job.id });
+      // Plain letters only, so it fits one standard text message.
+      const booker = ((state.users[job.customerPhone] || {}).name || job.customerName || '').split(' ')[0];
+      if (o) textOther(job, `FixIt: ${short(prov.name)}, a verified ${noun(job.trade)}, is coming${booker ? `, booked by ${booker}` : ''}. At your door they will say ${o.code}. Only open for that code. ${short(prov.name)}: ${phoneText(prov.phone)}`, true);
       onChange();
       return { ok: true, msg: 'Accepted. Navigate to the customer.' };
     }
@@ -381,8 +396,13 @@
       if (!job || job.customerPhone !== norm(phone) || !['offered', 'onway', 'unmatched'].includes(job.status)) return { ok: false };
       const pid = job.providerId || job.offeredTo;
       job.offeredTo = null; job.trail = []; job.shareToken = null;
+      const wasComing = job.status === 'onway';
       touch(job, 'cancelled');
       if (pid) push(findProvider(pid).phone, 'Job cancelled', `The customer cancelled #${job.id}.`, { jobId: job.id });
+      if (wasComing && job.forOther) {
+        const booker = ((state.users[job.customerPhone] || {}).name || '').split(' ')[0];
+        textOther(job, `FixIt: the ${noun(job.trade)} visit${booker ? ` booked by ${booker}` : ''} is cancelled. Nobody from FixIt is coming for it.`, false);
+      }
       onChange();
       return { ok: true };
     }

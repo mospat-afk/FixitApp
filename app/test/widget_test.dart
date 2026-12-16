@@ -50,6 +50,10 @@ void main() {
     expect(shortName('Rra. Pule'), 'Rra. Pule');
     expect(j.forOther!.phoneText, '+267 71 234 567');
     expect(j.forOther!.code, '5500');
+    expect(j.forOther!.canText, isTrue);
+    expect(j.forOther!.sms, isNull);
+    expect(OnBehalf.fromJson({'phone': '+2673912345', 'sms': null}).canText, isFalse, reason: 'landline');
+    expect(OnBehalf.fromJson({'phone': '+26771234567', 'sms': 'sent'}).sms, 'sent');
     expect(OnBehalf.fromJson({'phone': '+2673912345'}).phoneText, '+267 391 2345');
     final offer = Job.fromJson({'id': 4, 'status': 'offered', 'forOther': {'name': null, 'phone': null, 'code': null}});
     expect(offer.forOther, isNotNull, reason: 'the provider knows before accepting');

@@ -10,7 +10,8 @@
  *   SHOW_CODES=1|0                      show login codes on screen, or not. Default: shown only while no SMS gateway is set
  *   SAMPLE_DATA=on|off                  the 28 sample providers on a new data file. Default: off once an SMS gateway is set
  *
- * Login codes by SMS, to real phone numbers (pick one gateway; keys go in the host's environment, never in git)
+ * SMS, to real phone numbers: login codes, and the text to someone without a smartphone that a customer booked for
+ * once a provider accepts (pick one gateway; keys go in the host's environment, never in git)
  *   SMS_PROVIDER=africastalking         AT_USERNAME, AT_API_KEY, AT_SENDER_ID (optional, an approved sender name)
  *   SMS_PROVIDER=twilio                 TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM or TWILIO_MESSAGING_SERVICE_SID
  *   SMS_API_URL                         tests only: send to this address instead of the gateway
@@ -61,7 +62,7 @@ const PORT = Number(process.env.PORT || 3000);
 const DATA_FILE = process.env.DATA_FILE || './data.json';
 const E = process.env;
 
-// ---------------------------------------------------------------- login codes by SMS
+// ---------------------------------------------------------------- SMS: login codes and texts to people booked for
 const SMS = (() => {
   const kind = String(E.SMS_PROVIDER || '').toLowerCase();
   const message = (code) => `${code} is your FixIt Connect code. It expires in 5 minutes. Never share it.`;
@@ -77,9 +78,10 @@ const SMS = (() => {
     const url = E.SMS_API_URL || (E.AT_USERNAME === 'sandbox' ? 'https://api.sandbox.africastalking.com/version1/messaging' : 'https://api.africastalking.com/version1/messaging');
     return {
       name: "Africa's Talking",
-      async send(phone, code) {
+      send(phone, code) { return this.text(phone, message(code)); },
+      async text(phone, body) {
         const text = await post(url, { apiKey: E.AT_API_KEY, Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-          form({ username: E.AT_USERNAME, to: phone, message: message(code), from: E.AT_SENDER_ID }));
+          form({ username: E.AT_USERNAME, to: phone, message: body, from: E.AT_SENDER_ID }));
         let j = {}; try { j = JSON.parse(text); } catch {}
         const rec = j.SMSMessageData && j.SMSMessageData.Recipients && j.SMSMessageData.Recipients[0];
         if (!rec || !/^(Success|Sent|Queued)$/i.test(String(rec.status))) throw new Error(`not sent: ${text.slice(0, 200)}`);
@@ -92,9 +94,10 @@ const SMS = (() => {
     const auth = 'Basic ' + Buffer.from(`${E.TWILIO_ACCOUNT_SID}:${E.TWILIO_AUTH_TOKEN}`).toString('base64');
     return {
       name: 'Twilio',
-      async send(phone, code) {
+      send(phone, code) { return this.text(phone, message(code)); },
+      async text(phone, body) {
         await post(url, { Authorization: auth, 'Content-Type': 'application/x-www-form-urlencoded' },
-          form({ To: phone, Body: message(code), From: E.TWILIO_MESSAGING_SERVICE_SID ? null : E.TWILIO_FROM, MessagingServiceSid: E.TWILIO_MESSAGING_SERVICE_SID }));
+          form({ To: phone, Body: body, From: E.TWILIO_MESSAGING_SERVICE_SID ? null : E.TWILIO_FROM, MessagingServiceSid: E.TWILIO_MESSAGING_SERVICE_SID }));
       }
     };
   }
@@ -139,6 +142,7 @@ const api = createApi({
   adminToken: process.env.ADMIN_TOKEN || 'change-me',
   showCodes: SHOW_CODES,
   sendCode: SMS ? (phone, code) => SMS.send(phone, code) : null,
+  sendText: SMS ? (phone, text) => SMS.text(phone, text) : null,
   isSample: (phone) => SAMPLE_PHONES.has(phone),
   hashToken: (t) => crypto.createHash('sha256').update(t).digest('hex'),
   publicUrl: process.env.PUBLIC_URL || null,

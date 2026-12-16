@@ -81,7 +81,7 @@ main{max-width:1480px;margin:0 auto;padding:18px 20px 30px}
 #log{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto;font-size:13.5px;display:grid;gap:4px}
 #log li{display:flex;gap:8px}
 #log em{font-style:normal;font-size:11.5px;font-weight:800;border-radius:6px;padding:0 6px;background:var(--card);flex:none;height:fit-content;margin-top:2px}
-#log em.push{background:#ffe9db;color:#a6460f}#log em.login{background:#e3effa;color:#174ea6}
+#log em.push{background:#ffe9db;color:#a6460f}#log em.login{background:#e3effa;color:#174ea6}#log em.sms{background:#e6f4ea;color:#137333}
 .family{border-left:4px solid var(--or)}
 section.about{background:var(--navy);color:#eef2f6;margin-top:10px}
 section.about .in{max-width:1480px;margin:0 auto;padding:34px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px 30px}
@@ -216,8 +216,8 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
   <div><h3>Live location, only when needed</h3><p>Customers share location while the app is open. Providers share it while online, and every few seconds during a trip. Before acceptance, customers see providers only to about 500 m.</p></div>
   <div><h3>Safety built in</h3><p>Providers are met in person before their first job, with licences checked for regulated trades. Customers can share the trip with family, and ratings go both ways.</p></div>
   <div><h3>Protected bookings</h3><p>FixIt Protect covers damage and work that fails within 7 days, up to a set limit. Customers report a problem from the job, or tap "None: no problem" to confirm it went well; the provider replies to any report and our team decides: a free redo, a refund or a claim. Demo figures until the insurer partner is signed.</p></div>
-  <div><h3>For people without a smartphone too</h3><p>A son, daughter or neighbour books for them: their name, a basic phone or landline number, and a pin on their home. The provider calls them and says a safety code at the door, which the booker passes on by phone.</p></div>
-  <div><h3>No USSD, no SMS clutter</h3><p>The single SMS is the login code; everything else is in-app notifications and, for people booked by someone else, a phone call from the provider.</p></div>
+  <div><h3>For people without a smartphone too</h3><p>A son, daughter or neighbour books for them: their name, a basic phone or landline number, and a pin on their home. When a provider accepts, they get a text with the provider's name and a safety code; the provider calls them and says the code at the door.</p></div>
+  <div><h3>No USSD, no SMS clutter</h3><p>Texts only where they are needed: the login code, and the provider's name and safety code for someone booked by another person. Everything else is in-app notifications.</p></div>
 </div></section>
 <footer>Demo build: sample providers, sample reviews and a simplified map of Gaborone. Nothing you enter leaves your browser, and the demo starts fresh when you reload. The production service uses OpenStreetMap, real GPS and SMS login codes.</footer>
 
@@ -239,6 +239,8 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     state = FixItCore.seed();
     api = FixItApi.createApi({
       state, adminToken: 'demo', showCodes: true, publicUrl: 'https://fixit.demo',
+      // texts to people booked for are shown in Operations, not sent
+      sendText: () => Promise.resolve(), showSms: true,
       randomCode: () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)),
       randomToken: (n) => rnd(n),
       log: (e) => { if (e.type !== 'login') events.unshift({ t: e.type, m: e.message, at: new Date() }); if (events.length > 120) events.pop(); },
@@ -348,7 +350,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     ['p', 'Finish the job', 'He arrives automatically within 80 m. On Kabo\'s phone, tap Job done.', (s) => s.jobs.some((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status))],
     ['c', 'Rate both ways', 'Rate Kabo as the customer, and rate the customer from Kabo\'s phone.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status === 'rated')],
     ['c', 'Report a problem', 'On the finished job, tap "Report a problem". Choose "None: no problem" if it went well, or for example damage with a FixIt Protect claim. Kabo can reply from his Jobs tab. Then decide it in Operations, under Customer queries.', (s) => (s.cases || []).some((c) => c.status === 'resolved') || s.jobs.some((j) => j.noProblemAt)],
-    ['c', 'Book for someone else', 'Book again and choose "Someone else" under "Who is it for?": a name, a basic phone number, and a tap on the map where they live. Kabo sees who to call and the safety code to say at the door.', (s) => s.jobs.some((j) => j.forOther)],
+    ['c', 'Book for someone else', 'Book again and choose "Someone else" under "Who is it for?": a name, a basic phone number, and a tap on the map where they live. Kabo sees who to call and the safety code to say at the door; Operations shows the text they get.', (s) => s.jobs.some((j) => j.forOther)],
     ['o', 'Approve a new provider', 'On the provider phone, switch to "New provider" and apply. Then approve them in Operations, under Provider applications.', (s) => s.providers.some((p) => p.status === 'verified' && p.appliedAt)]
   ];
   const WHO = { c: 'Customer', p: 'Kabo', o: 'Operations' };
@@ -423,7 +425,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const t = shared && A.sharedTrip(shared.shareToken);
     const fh = t && !t.ended ? `<h2>What the family link shows</h2><b>${esc(t.provider.name)}</b>, ${esc(t.provider.trade || '').toLowerCase()} · ${t.etaMin != null ? esc(t.etaMin) + ' min away' : esc(A.label(shared.status))}<div class="mute">A live map with the provider's position and the destination to about 500 m. No phone numbers. The link stops working when the job ends.</div>` : '';
 
-    const logh = events.slice(0, 40).map((e) => `<li><em class="${esc(e.t)}">${e.t === 'push' ? 'Push' : e.t === 'engine' ? 'Engine' : esc(e.t)}</em><span>${esc(e.m)}</span></li>`).join('') || '<li class="empty">Nothing yet.</li>';
+    const logh = events.slice(0, 40).map((e) => `<li><em class="${esc(e.t)}">${e.t === 'push' ? 'Push' : e.t === 'engine' ? 'Engine' : e.t === 'sms' ? 'SMS' : esc(e.t)}</em><span>${esc(e.m)}</span></li>`).join('') || '<li class="empty">Nothing yet.</li>';
     // customer queries: open first
     const OUT = { redo: 'Free redo', refund: 'Refund call-out', claim_paid: 'Pay claim', not_upheld: 'Not upheld' };
     const qs = (state.cases || []).slice().reverse().sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1));

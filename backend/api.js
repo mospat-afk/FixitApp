@@ -6,6 +6,8 @@
  *                           sendCode, hashToken, isSample, cover })
  *   cover: FixIt Protect terms { name, fee, limit, days, insurer }, agreed with the insurer partner.
  *   sendCode(phone, code) -> Promise: texts the login code (real phones). Without it, codes are only logged.
+ *   sendText(phone, text) -> Promise: texts someone booked for by another person (no smartphone). Without it, nothing is texted.
+ *   showSms: log the full text of those messages (the demo). Off on a server: the log keeps only the start of the number.
  *   hashToken(token) -> string: how sign-ins are kept in state, so they survive a restart.
  *   api.handle({ method, path, query, headers, body }) -> { status, json } | { status, page: 'share' | 'admin' } | { stream: phone }
  *   api.subscribe(phone, (event, data) => ...) -> unsubscribe     live events for one person
@@ -30,6 +32,7 @@
     const now = opts.now || Date.now;
     const safeEqual = opts.safeEqual || ((a, b) => a === b);
     const sendCode = opts.sendCode || null;
+    const sendText = opts.sendText || null;
     const hashToken = opts.hashToken || ((t) => t);
     const isSample = opts.isSample || (() => false);
 
@@ -92,7 +95,7 @@
       const accepted = j.providerId && ['onway', 'arrived'].includes(j.status);
       return Object.assign(base, {
         loc: j.loc, landmark: j.landmark, hasPhoto: !!j.photo, shared: !!j.shareToken, canReport: A.canReport(j),
-        forOther: j.forOther ? { name: j.forOther.name, phone: j.forOther.phone, code: j.forOther.code } : null,
+        forOther: j.forOther ? { name: j.forOther.name, phone: j.forOther.phone, code: j.forOther.code, sms: j.forOther.sms || null } : null,
         provider: p ? { id: p.id, name: A.short(p.name), trade: p.trade, rating: p.rating, ratingCount: p.ratingCount, fee: p.fee, price: svc(p.trade).price, phone: accepted ? p.phone : null } : null,
         track: A.track(j.id, phone)
       });
@@ -124,7 +127,20 @@
       return () => { const s = listeners.get(phone); if (s) { s.delete(fn); if (!s.size) listeners.delete(phone); } };
     }
 
-    const engine = createEngine({ state, push, log, onChange: broadcast, cover: opts.cover });
+    // A text to someone booked for by another person. The log names the number only in part, unless showSms (the demo).
+    function sms(to, text, done) {
+      const who = opts.showSms ? to : to.slice(0, 7) + '…';
+      if (!sendText || isSample(to)) {
+        log({ type: 'sms', message: `Not texted (${sendText ? 'sample number' : 'no SMS gateway'}): ${who}` });
+        return done('off');
+      }
+      Promise.resolve()
+        .then(() => sendText(to, text))
+        .then(() => { log({ type: 'sms', message: opts.showSms ? `To ${who}: ${text}` : `Texted ${who}` }); done('sent'); },
+          (err) => { log({ type: 'sms', message: `Could not text ${who}: ${String((err && err.message) || err).slice(0, 200)}` }); done('failed'); });
+    }
+
+    const engine = createEngine({ state, push, log, sms, onChange: broadcast, cover: opts.cover });
 
     // ---------- login by one-time code ----------
     // Sign-ins are kept in state (hashed on the server), so a restart does not log everyone out.

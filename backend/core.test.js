@@ -199,3 +199,41 @@ test('a customer can book for someone without a smartphone', () => {
   assert.ok(e.state.jobs.every((j) => j.forOther === null));
 });
 
+test('the person booked for gets a text when a provider accepts, and if it is cancelled', () => {
+  const texts = [];
+  let reply = 'sent';
+  const e = createEngine({ random: () => 0.5, sms: (to, text, done) => { texts.push({ to, text }); done(reply); } });
+  const A = e.api;
+  const C = '74000083';
+  A.createJob({ phone: C, name: 'Neo Sebina', trade: 'Electrician', lat: -24.65, lng: 25.925 }); // makes the user, with a name
+  e.state.jobs.length = 0;
+  const job = A.createJob({ phone: C, trade: 'Plumber', lat: -24.64, lng: 25.93, providerId: 'p1', forOther: { name: 'Mma Dineo Kgari', phone: '71234567', consent: true } });
+  assert.strictEqual(texts.length, 0, 'nothing before a provider accepts');
+  A.accept(job.id, 'p1');
+  assert.strictEqual(texts.length, 1);
+  assert.strictEqual(texts[0].to, '+26771234567');
+  assert.strictEqual(texts[0].text, 'FixIt: Kabo M, a verified plumber, is coming, booked by Neo. At your door they will say 5500. Only open for that code. Kabo M: +267 72 000 002');
+  assert.ok(texts[0].text.length <= 160 && /^[\x20-\x7e]+$/.test(texts[0].text), 'one standard text message');
+  assert.strictEqual(job.forOther.sms, 'sent');
+  A.cancel(job.id, C);
+  assert.strictEqual(texts.length, 2);
+  assert.ok(/cancelled\. Nobody from FixIt is coming/.test(texts[1].text));
+  assert.strictEqual(job.forOther.sms, 'sent', 'the status is about the first text');
+  // a failed text is recorded; a landline gets none
+  reply = 'failed';
+  const j2 = A.createJob({ phone: C, trade: 'Plumber', lat: -24.64, lng: 25.93, providerId: 'p1', forOther: { name: 'Mma Dineo', phone: '71234567', consent: true } });
+  A.accept(j2.id, 'p1');
+  assert.strictEqual(j2.forOther.sms, 'failed');
+  A.cancel(j2.id, C);
+  const j3 = A.createJob({ phone: C, trade: 'Plumber', lat: -24.64, lng: 25.93, providerId: 'p1', forOther: { name: 'Rra Pule', phone: '3912345', consent: true } });
+  const before = texts.length;
+  A.accept(j3.id, 'p1');
+  assert.strictEqual(texts.length, before, 'landlines cannot get texts');
+  assert.strictEqual(j3.forOther.sms, undefined);
+  // without a gateway nothing is sent and the customer is told
+  const e2 = createEngine();
+  const j4 = e2.api.createJob({ phone: C, trade: 'Plumber', lat: -24.64, lng: 25.93, providerId: 'p1', forOther: { name: 'Mma Dineo', phone: '71234567', consent: true } });
+  e2.api.accept(j4.id, 'p1');
+  assert.strictEqual(j4.forOther.sms, 'off');
+});
+

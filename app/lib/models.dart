@@ -386,9 +386,16 @@ class OnBehalf {
   OnBehalf.fromJson(Map<String, dynamic> j)
       : name = j['name'] as String?,
         phone = j['phone'] as String?,
-        code = j['code'] as String?;
+        code = j['code'] as String?,
+        sms = j['sms'] as String?;
 
   final String? name, phone, code;
+
+  /// The text sent when a provider accepts: sending, sent, failed or off (no SMS gateway). Null before that, or for a landline.
+  final String? sms;
+
+  /// Only mobiles can get texts.
+  bool get canText => (phone ?? '').startsWith('+2677');
 
   /// How to name them in short: "Dineo" for "Dineo Kgari", and "Mma Dineo" when the name starts with a title.
   String get firstName => shortName(name ?? '');
