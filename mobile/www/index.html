@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f26b21" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <meta name="apple-mobile-web-app-title" content="FixIt Connect" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>FixIt Connect — Mobile App</title>
+  <link rel="stylesheet" href="vendor/tailwind.css" />
+  <link rel="stylesheet" href="vendor/leaflet.css" />
+  <script src="vendor/leaflet.js"></script>
+  <script src="vendor/lucide.min.js"></script>
+  <style>
+    @font-face { font-family: 'Inter'; src: url(vendor/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+    :root {
+      --or: #f26b21;
+      --or-dark: #d95712;
+      --navy: #0f1b2a;
+      --navy-soft: #1a2c42;
+      --bg: #f4f6f9;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #e9edf2;
+      color: var(--navy);
+      display: flex;
+      justify-content: center;
+      min-height: 100dvh;
+    }
+    .app-shell {
+      width: 100%;
+      max-width: 440px;
+      height: 100dvh;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(15, 27, 42, 0.18);
+    }
+    @media (max-width: 480px) {
+      body { background: #ffffff; }
+      .app-shell { max-width: 100%; box-shadow: none; }
+    }
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: 84px;
+    }
+    .leaflet-container {
+      font-family: 'Inter', system-ui, sans-serif;
+      z-index: 1;
+    }
+    .btn-primary {
+      background: var(--or);
+      color: #fff;
+      font-weight: 700;
+      border-radius: 14px;
+      min-height: 46px;
+      transition: transform 0.1s, background 0.15s;
+    }
+    .btn-primary:active { transform: scale(0.98); background: var(--or-dark); }
+    .btn-navy {
+      background: var(--navy);
+      color: #fff;
+      font-weight: 700;
+      border-radius: 14px;
+      min-height: 46px;
+    }
+    /* iPhone: clear the notch and home bar when installed; 16px fields stop Safari zooming in */
+    .app-shell > header { padding-top: calc(12px + env(safe-area-inset-top)); }
+    .app-shell > nav { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+    #modal-body { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+    #toast-box { top: calc(64px + env(safe-area-inset-top)); }
+    input:not([type=checkbox]), select, textarea { font-size: 16px !important; }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="app">
+    <!-- Top App Bar -->
+    <header class="bg-[#0f1b2a] text-white px-4 py-3 flex items-center justify-between shrink-0 z-20">
+      <div class="flex items-center gap-2.5">
+        <img src="icons/icon-192.png" alt="FixIt Connect" class="w-9 h-9 rounded-xl object-cover border border-white/15" />
+        <div>
+          <div class="font-extrabold text-sm leading-tight tracking-tight">FixIt Connect</div>
+          <div class="text-[11px] text-slate-300 leading-tight" id="header-sub">Demo · sample providers</div>
+        </div>
+      </div>
+      <div class="flex items-center bg-[#1a2c42] p-0.5 rounded-full border border-white/10" role="group" aria-label="App mode">
+        <button id="mode-customer" class="px-3 py-1.5 rounded-full text-xs font-bold transition bg-[#f26b21] text-white">Customer</button>
+        <button id="mode-provider" class="px-3 py-1.5 rounded-full text-xs font-bold transition text-slate-300">Provider</button>
+      </div>
+    </header>
+
+    <!-- Provider Live Sharing Banner (only when provider is on a trip) -->
+    <div id="live-sharing-banner" class="hidden bg-emerald-600 text-white text-xs font-semibold px-4 py-2 flex items-center justify-between shrink-0">
+      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-white animate-pulse"></span> Sharing live location with customer</span>
+      <span id="banner-eta" class="font-bold"></span>
+    </div>
+
+    <!-- Main Scrollable Content -->
+    <main id="main-content" class="scroll-area bg-slate-50"></main>
+
+    <!-- Bottom Navigation -->
+    <nav id="bottom-nav" class="bg-white border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shrink-0 z-20"></nav>
+
+    <!-- Toast Container -->
+    <div id="toast-box" class="fixed top-16 left-1/2 -translate-x-1/2 w-[90%] max-w-[400px] z-50 pointer-events-none flex flex-col gap-2"></div>
+
+    <!-- Modal / Bottom Sheet Overlay -->
+    <div id="modal-overlay" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-[2px] z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div id="modal-sheet" class="bg-white w-full max-w-[440px] rounded-t-3xl sm:rounded-3xl max-h-[88dvh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+          <h3 id="modal-title" class="font-extrabold text-base text-[#0f1b2a]"></h3>
+          <button id="modal-close" class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-600 hover:bg-slate-200" aria-label="Close">✕</button>
+        </div>
+        <div id="modal-body" class="p-5 overflow-y-auto space-y-4"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIXIT_CORE_ENGINE -->
+  <script src="core.js"></script>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const ICON_URL = 'icons/icon-192.png';
+    const ARCGIS_TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+
+    // Persistent or in-memory state
+    const appState = {
+      loggedIn: false,
+      consentStep: false,
+      mode: 'customer',
+      tab: 'home',
+      customer: {
+        phone: '+26771234567',
+        name: 'Kagiso M.',
+        lat: -24.655,
+        lng: 25.910,
+        locationMode: 'pin',
+        selectedCat: 'Home repairs',
+        selectedTrade: null,
+        sortBy: 'nearest'
+      },
+      providerId: 'p1',
+      notifications: [],
+      chats: {},
+      simTimer: null
+    };
+
+    let savedState;
+    try { savedState = JSON.parse(localStorage.getItem('fixit_connect_v2_state')) || undefined; } catch (e) {}
+    const engine = FixItCore.createEngine({
+      state: savedState,
+      offerMinutes: 15,
+      push: (to, msg) => {
+        appState.notifications.unshift({
+          id: Date.now() + Math.random(),
+          to,
+          title: msg.title,
+          body: msg.body,
+          at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
+        if (appState.notifications.length > 40) appState.notifications.pop();
+        showToast(msg.title, msg.body);
+      },
+      onChange: () => {
+        saveLocal();
+        render();
+      }
+    });
+
+    // core.js names distance and time `km` and `eta`, identifies people by id or phone, and gives customers
+    // only the provider's position; the screens below expect d, etaMin and both ends of the trip.
+    const core = engine.api;
+    const api = Object.assign({}, core, {
+      match: (...a) => core.match(...a).map((m) => ({ ...m, d: m.km, etaMin: m.eta })),
+      profile: (...a) => { const p = core.profile(...a); return p && { ...p, d: p.km || 0, etaMin: p.eta }; },
+      updateLocation: (who, lat, lng) => core.updateLocation(who.providerId || who.phone || who, lat, lng),
+      track: (id, who) => { const t = core.track(id, who), j = core.findJob(id); return t && t.provider ? { ...t, customer: j.loc } : t; },
+      shareTrip: (id, phone) => core.shareTrip(id, phone, Math.random().toString(36).slice(2, 10))
+    });
+    setInterval(() => core.expireOffers(), 5000);
+
+    function saveLocal() {
+      try {
+        localStorage.setItem('fixit_connect_v2_prefs', JSON.stringify({
+          loggedIn: appState.loggedIn,
+          mode: appState.mode,
+          customer: appState.customer,
+          providerId: appState.providerId
+        }));
+        localStorage.setItem('fixit_connect_v2_state', JSON.stringify(engine.state)); // bookings survive closing the app
+      } catch (e) {}
+    }
+
+    function loadLocal() {
+      try {
+        const raw = localStorage.getItem('fixit_connect_v2_prefs');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.customer) Object.assign(appState.customer, parsed.customer);
+          if (parsed.providerId) appState.providerId = parsed.providerId;
+          if (parsed.mode) appState.mode = parsed.mode;
+          if (parsed.loggedIn) {
+            appState.loggedIn = true;
+            api.consent(appState.customer.phone, appState.customer.name, appState.customer.locationMode);
+            api.updateLocation({ phone: appState.customer.phone }, appState.customer.lat, appState.customer.lng);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function showToast(title, body) {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto bg-[#0f1b2a] text-white px-4 py-3 rounded-2xl shadow-xl border border-white/10 text-xs transition-all';
+      el.innerHTML = `<div class="font-bold text-[#f26b21]">${esc(title)}</div><div class="text-slate-200 mt-0.5">${esc(body)}</div>`;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3600);
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function openModal(title, html, onMount) {
+      document.getElementById('modal-title').textContent = title;
+      const body = document.getElementById('modal-body');
+      body.innerHTML = html;
+      document.getElementById('modal-overlay').classList.remove('hidden');
+      if (onMount) onMount(body);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeModal() {
+      document.getElementById('modal-overlay').classList.add('hidden');
+    }
+
+    document.getElementById('modal-close').addEventListener('click', closeModal);
+    document.getElementById('modal-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-overlay') closeModal();
+    });
+
+    document.getElementById('mode-customer').addEventListener('click', () => {
+      appState.mode = 'customer';
+      appState.tab = 'home';
+      saveLocal();
+      render();
+    });
+    document.getElementById('mode-provider').addEventListener('click', () => {
+      appState.mode = 'provider';
+      appState.tab = 'jobs';
+      saveLocal();
+      render();
+    });
+
+    let activeMap = null;
+    function destroyMap() {
+      if (activeMap) {
+        try { activeMap.remove(); } catch (e) {}
+        activeMap = null;
+      }
+    }
+
+    function mountMap(elId, center, zoom, setupFn) {
+      const el = document.getElementById(elId);
+      if (!el || typeof L === 'undefined') return;
+      destroyMap();
+      activeMap = L.map(el, { zoomControl: false, attributionControl: true }).setView(center, zoom);
+      L.tileLayer(ARCGIS_TILES, { maxZoom: 18, attribution: 'Tiles &copy; Esri' }).addTo(activeMap);
+      if (setupFn) setupFn(activeMap);
+      setTimeout(() => { if (activeMap) activeMap.invalidateSize(); }, 80);
+    }
+
+    function startDriveSimulation(jobId) {
+      if (appState.simTimer) clearInterval(appState.simTimer);
+      appState.simTimer = setInterval(() => {
+        const job = api.findJob(jobId);
+        if (!job || job.status !== 'onway') {
+          clearInterval(appState.simTimer);
+          appState.simTimer = null;
+          return;
+        }
+        const prov = api.findProvider(job.providerId);
+        if (!prov) return;
+        const dLat = job.loc.lat - prov.lat;
+        const dLng = job.loc.lng - prov.lng;
+        const dist = api.km(prov, job.loc);
+        if (dist <= 0.08) {
+          clearInterval(appState.simTimer);
+          appState.simTimer = null;
+          api.arrive(job.id, prov.id, true);
+          return;
+        }
+        const step = Math.min(1, Math.max(0.18, 0.12 / Math.max(dist, 0.12)));
+        api.updateLocation({ providerId: prov.id }, prov.lat + dLat * step, prov.lng + dLng * step);
+      }, 900);
+    }
+
+    function renderOnboarding(main) {
+      destroyMap();
+      document.getElementById('bottom-nav').innerHTML = '';
+      if (!appState.consentStep) {
+        main.innerHTML = `
+          <div class="p-5 space-y-5">
+            <div class="bg-[#0f1b2a] text-white rounded-3xl p-6 text-center space-y-3">
+              <img src="${ICON_URL}" alt="FixIt Connect" class="w-16 h-16 rounded-2xl mx-auto shadow-lg border border-white/10" />
+              <h1 class="text-2xl font-extrabold tracking-tight">FixIt Connect</h1>
+              <p class="text-sm text-slate-300">Verified local tradespeople & home services across Gaborone, tracked live to your door.</p>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200 space-y-4 shadow-sm">
+              <h2 class="font-bold text-base">Sign in with your mobile number</h2>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Your Name</label>
+                <input id="login-name" type="text" value="${esc(appState.customer.name)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-[#f26b21]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">Botswana Mobile (+267)</label>
+                <input id="login-phone" type="tel" value="${esc(appState.customer.phone)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:border-[#f26b21]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-500 mb-1">One-Time Code (Demo: 1234)</label>
+                <input id="login-otp" type="text" value="1234" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-bold tracking-widest focus:outline-none focus:border-[#f26b21]" />
+              </div>
+              <p class="text-xs text-slate-500 leading-relaxed"><strong>This is a demo.</strong> Providers are samples, and what you enter stays on this phone. By continuing you accept the FixIt Connect Terms & Privacy Notice (Botswana Data Protection Act 18 of 2024). Location is never sold or used for ads.</p>
+              <button id="btn-login-next" class="btn-primary w-full py-3 text-sm">Continue</button>
+            </div>
+          </div>
+        `;
+        document.getElementById('btn-login-next').addEventListener('click', () => {
+          const name = document.getElementById('login-name').value.trim() || 'Kagiso M.';
+          const phone = document.getElementById('login-phone').value.trim() || '+26771234567';
+          appState.customer.name = name;
+          appState.customer.phone = api.norm(phone);
+          appState.consentStep = true;
+          render();
+        });
+      } else {
+        main.innerHTML = `
+          <div class="p-5 space-y-4">
+            <div class="bg-white rounded-3xl p-6 border border-slate-200 space-y-4 shadow-sm">
+              <div class="w-12 h-12 rounded-2xl bg-orange-50 text-[#f26b21] flex items-center justify-center">
+                <i data-lucide="map-pin" class="w-6 h-6"></i>
+              </div>
+              <h2 class="text-xl font-extrabold">Choose how you share location</h2>
+              <p class="text-sm text-slate-600 leading-relaxed">
+                Before booking, providers only see your general area—never your exact pin. Your exact location is shared <strong>only</strong> with the provider who accepts your job, and trip trails are deleted once the job closes.
+              </p>
+              <div class="space-y-2.5 pt-2">
+                <button id="btn-use-gps" class="btn-primary w-full py-3 px-4 text-sm flex items-center justify-center gap-2">
+                  <i data-lucide="navigation" class="w-4 h-4"></i> Use Live GPS (While App Is Open)
+                </button>
+                <button id="btn-use-pin" class="w-full py-3 px-4 rounded-2xl border-2 border-slate-200 font-bold text-sm text-[#0f1b2a] flex items-center justify-center gap-2 hover:bg-slate-50">
+                  <i data-lucide="pin" class="w-4 h-4"></i> Set My Pin by Hand (No GPS)
+                </button>
+              </div>
+              <p class="text-[11px] text-slate-400 text-center">Nothing is blocked if you refuse GPS—you can place your pin anywhere in Gaborone.</p>
+            </div>
+          </div>
+        `;
+        document.getElementById('btn-use-gps').addEventListener('click', () => {
+          appState.customer.locationMode = 'gps';
+          if (navigator.geolocation) {
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                const d = FixItCore.km({ lat: pos.coords.latitude, lng: pos.coords.longitude }, { lat: -24.655, lng: 25.910 });
+                if (d < 40) {
+                  appState.customer.lat = pos.coords.latitude;
+                  appState.customer.lng = pos.coords.longitude;
+                } else {
+                  showToast('Demo area active', 'Using Gaborone CBD so local providers are within 15 km.');
+                }
+                finishOnboarding();
+              },
+              () => {
+                showToast('GPS unavailable', 'Defaulting pin to Gaborone CBD—you can move it anytime.');
+                finishOnboarding();
+              },
+              { timeout: 3500 }
+            );
+          } else {
+            finishOnboarding();
+          }
+        });
+        document.getElementById('btn-use-pin').addEventListener('click', () => {
+          appState.customer.locationMode = 'pin';
+          finishOnboarding();
+        });
+      }
+    }
+
+    function finishOnboarding() {
+      appState.loggedIn = true;
+      appState.consentStep = false;
+      api.consent(appState.customer.phone, appState.customer.name, appState.customer.locationMode);
+      api.updateLocation({ phone: appState.customer.phone }, appState.customer.lat, appState.customer.lng);
+      saveLocal();
+      render();
+    }
+
+    function renderCustomerHome(main) {
+      const area = api.placeName({ lat: appState.customer.lat, lng: appState.customer.lng });
+      const nearby = api.nearby(appState.customer.lat, appState.customer.lng, appState.customer.selectedTrade);
+      const cats = engine.CATEGORIES;
+      const svcs = engine.SERVICES.filter((s) => s.cat === appState.customer.selectedCat);
+
+      let providersHtml = '';
+      if (appState.customer.selectedTrade) {
+        let matches = api.match(appState.customer.selectedTrade, appState.customer.lat, appState.customer.lng);
+        if (appState.customer.sortBy === 'rating') matches.sort((a, b) => b.p.rating - a.p.rating);
+        if (appState.customer.sortBy === 'price') matches.sort((a, b) => a.p.fee - b.p.fee);
+
+        providersHtml = `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-extrabold text-sm">${esc(appState.customer.selectedTrade)}: near ${esc(area)}</h3>
+                <p class="text-xs text-slate-500">${matches.length} verified within 15 km</p>
+              </div>
+              <button id="btn-clear-trade" class="text-xs font-bold text-[#f26b21] px-2 py-1">All trades</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              ${['nearest', 'rating', 'price'].map((s) => `
+                <button data-sort="${s}" class="px-3 py-1.5 rounded-full text-xs font-bold border ${appState.customer.sortBy === s ? 'bg-[#0f1b2a] text-white border-[#0f1b2a]' : 'bg-slate-50 text-slate-600 border-slate-200'}">
+                  ${s === 'nearest' ? 'Nearest' : s === 'rating' ? 'Top rated' : 'Lowest price'}
+                </button>
+              `).join('')}
+            </div>
+            ${matches.length ? `
+              <button id="btn-send-nearest" class="btn-primary w-full py-3 px-4 text-sm flex items-center justify-center gap-2">
+                <i data-lucide="zap" class="w-4 h-4"></i> Just send the nearest (${esc(api.short(matches[0].p.name))} · ${matches[0].etaMin} min)
+              </button>
+              <div class="space-y-2.5">
+                ${matches.map((m) => `
+                  <div class="border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-3 hover:border-[#f26b21] transition">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-bold text-sm truncate">${esc(api.short(m.p.name))}</span>
+                        <span class="inline-flex items-center gap-0.5 text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded-full">✓ Verified</span>
+                      </div>
+                      <div class="text-xs text-slate-500 mt-0.5">★ ${m.p.rating} (${m.p.ratingCount}) · ${m.d.toFixed(1)} km · ~${m.etaMin} min</div>
+                      <div class="text-xs font-bold text-[#0f1b2a] mt-1">${appState.customer.selectedCat === 'Beauty and grooming' ? 'From' : 'Call-out'} P${m.p.fee}</div>
+                    </div>
+                    <button data-profile="${m.p.id}" class="px-3.5 py-2 rounded-xl bg-slate-100 text-[#0f1b2a] text-xs font-bold shrink-0 hover:bg-slate-200">View & Book</button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `<p class="text-xs text-slate-500 py-3">No verified ${esc(api.noun(appState.customer.selectedTrade))} online within 15 km right now.</p>`}
+          </div>
+        `;
+      }
+
+      main.innerHTML = `
+        <div class="p-4 space-y-4">
+          <div class="bg-white rounded-2xl px-3.5 py-2.5 border border-slate-200 flex items-center justify-between gap-2 shadow-sm">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-8 h-8 rounded-xl bg-orange-50 text-[#f26b21] flex items-center justify-center shrink-0">
+                <i data-lucide="map-pin" class="w-4 h-4"></i>
+              </span>
+              <div class="min-w-0">
+                <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wide">${appState.customer.locationMode === 'gps' ? 'Live GPS' : 'Hand-set pin'}</div>
+                <div class="text-sm font-bold truncate">${esc(area)}</div>
+              </div>
+            </div>
+            <button id="btn-change-pin" class="px-3 py-1.5 rounded-xl bg-slate-100 text-xs font-bold text-[#0f1b2a] shrink-0">Change pin</button>
+          </div>
+
+          <div class="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-sm">
+            <div id="customer-map" style="height: 220px; width: 100%;"></div>
+            <div class="px-3.5 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+              <span><strong>${nearby.length}</strong> online providers shown (~500 m privacy grid)</span>
+              <span class="text-[#f26b21] font-semibold">Exact GPS after accept</span>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <h2 class="font-extrabold text-sm px-0.5">What do you need help with?</h2>
+            <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+              ${cats.map((c) => `
+                <button data-cat="${esc(c)}" class="px-3.5 py-2 rounded-full text-xs font-bold whitespace-nowrap border transition ${appState.customer.selectedCat === c ? 'bg-[#f26b21] text-white border-[#f26b21]' : 'bg-white text-slate-700 border-slate-200'}">${esc(c)}</button>
+              `).join('')}
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              ${svcs.map((s) => {
+                const active = appState.customer.selectedTrade === s.name;
+                return `
+                  <button data-trade="${esc(s.name)}" class="text-left p-3 rounded-2xl border transition ${active ? 'bg-[#0f1b2a] text-white border-[#0f1b2a]' : 'bg-white text-[#0f1b2a] border-slate-200 hover:border-[#f26b21]'}">
+                    <div class="font-bold text-xs">${esc(s.name)}</div>
+                    <div class="text-[11px] ${active ? 'text-slate-300' : 'text-slate-400'} mt-0.5">${s.price === 'from' ? 'Starting price' : 'Call-out fee'}</div>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+
+          ${providersHtml}
+        </div>
+      `;
+
+      mountMap('customer-map', [appState.customer.lat, appState.customer.lng], 13, (map) => {
+        L.circleMarker([appState.customer.lat, appState.customer.lng], {
+          radius: 8, color: '#0f1b2a', fillColor: '#f26b21', fillOpacity: 1, weight: 3
+        }).addTo(map).bindPopup('Your location');
+
+        nearby.forEach((p) => {
+          L.circle([p.lat, p.lng], {
+            radius: 320, color: '#0f1b2a', fillColor: '#0f1b2a', fillOpacity: 0.16, weight: 1.5
+          }).addTo(map).bindPopup(`${esc(p.trade)} (~500m area)`);
+        });
+      });
+
+      document.getElementById('btn-change-pin').addEventListener('click', openPinModal);
+      main.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => {
+        appState.customer.selectedCat = b.dataset.cat;
+        appState.customer.selectedTrade = null;
+        render();
+      }));
+      main.querySelectorAll('[data-trade]').forEach((b) => b.addEventListener('click', () => {
+        appState.customer.selectedTrade = b.dataset.trade;
+        render();
+      }));
+      const clr = document.getElementById('btn-clear-trade');
+      if (clr) clr.addEventListener('click', () => { appState.customer.selectedTrade = null; render(); });
+      main.querySelectorAll('[data-sort]').forEach((b) => b.addEventListener('click', () => {
+        appState.customer.sortBy = b.dataset.sort;
+        render();
+      }));
+      const nearestBtn = document.getElementById('btn-send-nearest');
+      if (nearestBtn) nearestBtn.addEventListener('click', () => openBookingModal(appState.customer.selectedTrade, null));
+      main.querySelectorAll('[data-profile]').forEach((b) => b.addEventListener('click', () => openProviderProfile(b.dataset.profile)));
+    }
+
+    function openPinModal() {
+      openModal('Set your pin in Gaborone', `
+        <p class="text-xs text-slate-600">Pick a Gaborone neighbourhood or tap the map to place your pin manually.</p>
+        <div class="flex flex-wrap gap-1.5">
+          ${engine.PLACES.map(([name, lat, lng]) => `
+            <button data-place="${lat},${lng}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-xs font-semibold hover:bg-orange-50 hover:text-[#f26b21]">${esc(name)}</button>
+          `).join('')}
+        </div>
+        <div id="pin-picker-map" style="height: 220px; width: 100%; border-radius: 16px; overflow: hidden;"></div>
+        <button id="btn-save-pin" class="btn-primary w-full py-3 text-sm">Confirm Pin</button>
+      `, (body) => {
+        let tempLat = appState.customer.lat;
+        let tempLng = appState.customer.lng;
+        setTimeout(() => {
+          const el = document.getElementById('pin-picker-map');
+          if (!el || typeof L === 'undefined') return;
+          const pmap = L.map(el, { zoomControl: true, attributionControl: true }).setView([tempLat, tempLng], 13);
+          L.tileLayer(ARCGIS_TILES, { maxZoom: 18, attribution: 'Tiles &copy; Esri' }).addTo(pmap);
+          const marker = L.marker([tempLat, tempLng]).addTo(pmap);
+          pmap.on('click', (e) => {
+            tempLat = e.latlng.lat;
+            tempLng = e.latlng.lng;
+            marker.setLatLng([tempLat, tempLng]);
+          });
+          body.querySelectorAll('[data-place]').forEach((b) => b.addEventListener('click', () => {
+            const [la, ln] = b.dataset.place.split(',').map(Number);
+            tempLat = la; tempLng = ln;
+            marker.setLatLng([la, ln]);
+            pmap.setView([la, ln], 13);
+          }));
+          document.getElementById('btn-save-pin').addEventListener('click', () => {
+            appState.customer.lat = tempLat;
+            appState.customer.lng = tempLng;
+            appState.customer.locationMode = 'pin';
+            api.updateLocation({ phone: appState.customer.phone }, tempLat, tempLng);
+            closeModal();
+            render();
+          });
+        }, 120);
+      });
+    }
+
+    function openProviderProfile(providerId) {
+      const prof = api.profile(providerId, appState.customer.lat, appState.customer.lng);
+      if (!prof) return;
+      openModal(api.short(prof.name), `
+        <div class="flex items-center justify-between">
+          <div>
+            <div class="text-xs font-bold text-[#f26b21]">${esc(prof.trade)} · ${prof.years} yrs exp</div>
+            <div class="text-sm font-bold text-[#0f1b2a] mt-0.5">★ ${prof.rating} (${prof.ratingCount} reviews) · ${prof.d.toFixed(1)} km (~${prof.etaMin} min)</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-slate-400">Fee</div>
+            <div class="text-lg font-extrabold text-[#0f1b2a]">P${prof.fee}</div>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          ${prof.checks.map((c) => `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">✓ ${esc(c)}</span>`).join('')}
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">${esc(prof.bio)}</p>
+        <div class="text-xs text-slate-500"><strong>Languages:</strong> ${esc(prof.languages.join(', '))}</div>
+        <div class="space-y-2 border-t border-slate-100 pt-3">
+          <div class="text-xs font-extrabold uppercase text-slate-400">Recent verified reviews</div>
+          ${prof.reviews.map((r) => `
+            <div class="bg-slate-50 rounded-xl p-2.5 text-xs">
+              <div class="flex justify-between font-bold"><span>${'★'.repeat(r.stars)} ${esc(r.by)}</span><span class="text-slate-400 font-normal">${r.daysAgo}d ago</span></div>
+              <p class="text-slate-600 mt-1">${esc(r.text)}</p>
+            </div>
+          `).join('')}
+        </div>
+        <button id="btn-book-this" class="btn-primary w-full py-3 text-sm">Book ${esc(api.short(prof.name))}</button>
+      `, () => {
+        document.getElementById('btn-book-this').addEventListener('click', () => {
+          closeModal();
+          openBookingModal(prof.trade, prof.id);
+        });
+      });
+    }
+
+    function openBookingModal(trade, providerId) {
+      const prov = providerId ? api.findProvider(providerId) : null;
+      openModal(prov ? `Book ${api.short(prov.name)}` : `Request nearest ${trade}`, `
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Landmark (plot number, gate colour)</label>
+            <input id="bk-landmark" type="text" placeholder="e.g. Plot 412, green sliding gate" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Urgency</label>
+            <select id="bk-urgency" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white">
+              ${engine.URGENCY.map((u) => `<option value="${esc(u)}">${esc(u)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Short description</label>
+            <textarea id="bk-note" rows="2" placeholder="Describe the issue..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"></textarea>
+          </div>
+          <label class="flex items-start gap-2.5 p-3 rounded-xl bg-orange-50/70 border border-orange-200 cursor-pointer">
+            <input id="bk-protect" type="checkbox" checked class="mt-1 accent-[#f26b21]" />
+            <div class="text-xs">
+              <div class="font-bold text-[#0f1b2a]">FixIt Protect included (P0 fee)</div>
+              <div class="text-slate-600">Up to P5,000 cover for 7 days on completed jobs. Demo only: no real cover.</div>
+            </div>
+          </label>
+          <button id="btn-confirm-book" class="btn-primary w-full py-3 text-sm">Send Job Request</button>
+        </div>
+      `, () => {
+        document.getElementById('btn-confirm-book').addEventListener('click', () => {
+          const job = api.createJob({
+            phone: appState.customer.phone,
+            name: appState.customer.name,
+            trade,
+            lat: appState.customer.lat,
+            lng: appState.customer.lng,
+            landmark: document.getElementById('bk-landmark').value.trim(),
+            urgency: document.getElementById('bk-urgency').value,
+            note: document.getElementById('bk-note').value.trim(),
+            providerId: providerId || null,
+            protect: document.getElementById('bk-protect').checked
+          });
+          if (job && !job.error) {
+            closeModal();
+            appState.tab = 'bookings';
+            render();
+          }
+        });
+      });
+    }
+
+    function renderCustomerBookings(main) {
+      const jobs = api.jobsFor(appState.customer.phone).slice().reverse();
+      if (!jobs.length) {
+        destroyMap();
+        main.innerHTML = `
+          <div class="p-6 text-center space-y-3 mt-10">
+            <div class="w-14 h-14 rounded-2xl bg-slate-200/70 text-slate-500 flex items-center justify-center mx-auto"><i data-lucide="clipboard-list" class="w-7 h-7"></i></div>
+            <h2 class="font-extrabold text-base">No bookings yet</h2>
+            <p class="text-xs text-slate-500 max-w-xs mx-auto">Pick a service on the Home tab to see nearby verified providers and track them live.</p>
+            <button id="btn-go-home" class="btn-primary px-6 py-2.5 text-xs">Find a provider</button>
+          </div>
+        `;
+        document.getElementById('btn-go-home').addEventListener('click', () => { appState.tab = 'home'; render(); });
+        return;
+      }
+
+      const activeJob = jobs.find((j) => ['offered', 'onway', 'arrived', 'done'].includes(j.status));
+      let activeHtml = '';
+
+      if (activeJob) {
+        const trackInfo = api.track(activeJob.id, appState.customer.phone);
+        const prov = activeJob.providerId ? api.findProvider(activeJob.providerId) : (activeJob.offeredTo ? api.findProvider(activeJob.offeredTo) : null);
+
+        activeHtml = `
+          <div class="bg-white rounded-3xl p-4 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-orange-50 text-[#f26b21]">${esc(api.label(activeJob.status))}</span>
+              <span class="text-xs font-bold text-slate-400">Job #${activeJob.id}</span>
+            </div>
+            <div>
+              <div class="font-extrabold text-base">${esc(activeJob.trade)}${prov ? ` · ${esc(api.short(prov.name))}` : ''}</div>
+              <div class="text-xs text-slate-500">${esc(activeJob.area)}${activeJob.landmark ? ` · ${esc(activeJob.landmark)}` : ''}</div>
+            </div>
+
+            ${activeJob.status === 'offered' ? `
+              <div class="bg-slate-50 rounded-2xl p-3 text-xs space-y-2">
+                <div class="font-semibold text-slate-700">Waiting for ${prov ? esc(api.short(prov.name)) : 'provider'} to accept…</div>
+                <div class="flex gap-2">
+                  <button data-sim-accept="${activeJob.id}" class="flex-1 py-2 rounded-xl bg-emerald-600 text-white font-bold">Demo: Accept</button>
+                  <button data-sim-decline="${activeJob.id}" class="flex-1 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold">Demo: Pass to Next</button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${activeJob.status === 'onway' && trackInfo ? `
+              <div id="trip-map" style="height: 210px; width: 100%; border-radius: 16px; overflow: hidden;"></div>
+              <div class="flex items-center justify-between bg-[#0f1b2a] text-white rounded-2xl px-4 py-3">
+                <div>
+                  <div class="text-[11px] text-slate-300">Live Distance & ETA</div>
+                  <div class="font-extrabold text-sm">${trackInfo.distKm.toFixed(2)} km · ~${trackInfo.etaMin} min away</div>
+                </div>
+                <button data-sim-drive="${activeJob.id}" class="px-3 py-1.5 rounded-xl bg-[#f26b21] text-white text-xs font-bold">Drive (30x)</button>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button data-share="${activeJob.id}" class="py-2.5 rounded-xl bg-slate-100 text-xs font-bold text-[#0f1b2a]">Share trip</button>
+                <button data-call="${activeJob.id}" class="py-2.5 rounded-xl bg-slate-100 text-xs font-bold text-[#0f1b2a]">Masked call</button>
+                <button data-chat="${activeJob.id}" class="py-2.5 rounded-xl bg-slate-100 text-xs font-bold text-[#0f1b2a]">In-app chat</button>
+              </div>
+            ` : ''}
+
+            ${activeJob.status === 'arrived' ? `
+              <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-3 text-xs text-emerald-800 space-y-2">
+                <div class="font-bold">Provider has arrived at your pin!</div>
+                <div class="flex gap-2">
+                  <button data-chat="${activeJob.id}" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-200 font-bold">Chat</button>
+                  <button data-sim-done="${activeJob.id}" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold">Demo: Mark Job Done</button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${activeJob.status === 'done' ? `
+              <div class="bg-orange-50 border border-orange-200 rounded-2xl p-3.5 space-y-3">
+                <div class="font-extrabold text-sm text-[#0f1b2a]">Job complete — rate ${prov ? esc(api.short(prov.name)) : 'provider'}</div>
+                <div class="flex gap-1.5" id="star-picker">
+                  ${[1, 2, 3, 4, 5].map((s) => `<button data-star="${s}" class="w-9 h-9 rounded-xl bg-white border border-orange-200 font-bold text-base text-[#f26b21]">★</button>`).join('')}
+                </div>
+                <input id="rate-review-text" type="text" placeholder="Optional short review..." class="w-full px-3 py-2 rounded-xl border border-orange-200 text-xs bg-white" />
+                <button id="btn-submit-rate" data-job="${activeJob.id}" class="btn-primary w-full py-2.5 text-xs">Submit Rating & Delete Trip Trail</button>
+              </div>
+            ` : ''}
+
+            ${['offered', 'onway'].includes(activeJob.status) ? `
+              <button data-cancel-job="${activeJob.id}" class="w-full py-2 text-xs font-bold text-rose-600">Cancel booking</button>
+            ` : ''}
+          </div>
+        `;
+      } else {
+        destroyMap();
+      }
+
+      const pastHtml = jobs.filter((j) => j !== activeJob).map((j) => {
+        const p = j.providerId ? api.findProvider(j.providerId) : null;
+        return `
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 flex items-center justify-between gap-3">
+            <div>
+              <div class="font-bold text-xs">${esc(j.trade)} · #${j.id}</div>
+              <div class="text-[11px] text-slate-500">${p ? esc(api.short(p.name)) + ' · ' : ''}${esc(api.label(j.status))}</div>
+            </div>
+            ${j.status === 'rated' && !api.caseFor(j.id) ? `<button data-report="${j.id}" class="px-2.5 py-1.5 rounded-xl bg-slate-100 text-[11px] font-bold">Report issue</button>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      main.innerHTML = `
+        <div class="p-4 space-y-4">
+          ${activeHtml}
+          ${pastHtml ? `<div class="space-y-2"><h3 class="font-extrabold text-xs uppercase text-slate-400 px-1">History</h3>${pastHtml}</div>` : ''}
+        </div>
+      `;
+
+      if (activeJob && activeJob.status === 'onway') {
+        const t = api.track(activeJob.id, appState.customer.phone);
+        if (t) {
+          mountMap('trip-map', [t.provider.lat, t.provider.lng], 13, (map) => {
+            L.circleMarker([t.customer.lat, t.customer.lng], { radius: 8, color: '#0f1b2a', fillColor: '#10b981', fillOpacity: 1, weight: 3 }).addTo(map).bindPopup('Your pin');
+            L.circleMarker([t.provider.lat, t.provider.lng], { radius: 8, color: '#0f1b2a', fillColor: '#f26b21', fillOpacity: 1, weight: 3 }).addTo(map).bindPopup('Provider (live)');
+            if (t.trail && t.trail.length > 1) {
+              L.polyline(t.trail, { color: '#f26b21', weight: 3, dashArray: '6 4' }).addTo(map);
+            }
+            const bounds = L.latLngBounds([[t.customer.lat, t.customer.lng], [t.provider.lat, t.provider.lng]]);
+            map.fitBounds(bounds, { padding: [28, 28] });
+          });
+        }
+      }
+
+      main.querySelectorAll('[data-sim-accept]').forEach((b) => b.addEventListener('click', () => {
+        const j = api.findJob(b.dataset.simAccept);
+        if (j && j.offeredTo) api.accept(j.id, j.offeredTo);
+      }));
+      main.querySelectorAll('[data-sim-decline]').forEach((b) => b.addEventListener('click', () => {
+        const j = api.findJob(b.dataset.simDecline);
+        if (j && j.offeredTo) api.decline(j.id, j.offeredTo);
+      }));
+      main.querySelectorAll('[data-sim-drive]').forEach((b) => b.addEventListener('click', () => {
+        startDriveSimulation(b.dataset.simDrive);
+      }));
+      main.querySelectorAll('[data-sim-done]').forEach((b) => b.addEventListener('click', () => {
+        const j = api.findJob(b.dataset.simDone);
+        if (j && j.providerId) api.markDone(j.id, j.providerId);
+      }));
+      main.querySelectorAll('[data-cancel-job]').forEach((b) => b.addEventListener('click', () => {
+        api.cancel(b.dataset.cancelJob, appState.customer.phone);
+      }));
+      main.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', () => {
+        const res = api.shareTrip(b.dataset.share, appState.customer.phone);
+        if (res.ok) {
+          openModal('Share My Trip', `
+            <p class="text-xs text-slate-600">In the live app, a family member opens a link like this to follow the trip until the job ends. Links do not work in this demo.</p>
+            <div class="p-3 rounded-xl bg-slate-100 font-mono text-xs break-all select-all">/trip/${esc(res.token)}</div>
+          `);
+        }
+      }));
+      main.querySelectorAll('[data-call]').forEach((b) => b.addEventListener('click', () => {
+        openModal('Masked Call', `
+          <div class="text-center space-y-3 py-2">
+            <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto"><i data-lucide="phone-call" class="w-6 h-6"></i></div>
+            <div class="font-extrabold text-sm">Calls are switched off in this demo</div>
+            <p class="text-xs text-slate-500">In the live app, calls go through FixIt so neither side sees the other's personal number.</p>
+          </div>
+        `);
+      }));
+      main.querySelectorAll('[data-chat]').forEach((b) => b.addEventListener('click', () => openChatModal(b.dataset.chat, 'Customer')));
+
+      let chosenStars = 5;
+      main.querySelectorAll('[data-star]').forEach((b) => b.addEventListener('click', () => {
+        chosenStars = Number(b.dataset.star);
+        main.querySelectorAll('[data-star]').forEach((x) => {
+          x.classList.toggle('bg-[#f26b21]', Number(x.dataset.star) <= chosenStars);
+          x.classList.toggle('text-white', Number(x.dataset.star) <= chosenStars);
+        });
+      }));
+      const rateBtn = document.getElementById('btn-submit-rate');
+      if (rateBtn) rateBtn.addEventListener('click', () => {
+        const txt = document.getElementById('rate-review-text').value.trim();
+        api.rate(rateBtn.dataset.job, appState.customer.phone, chosenStars, txt);
+      });
+      main.querySelectorAll('[data-report]').forEach((b) => b.addEventListener('click', () => openCaseModal(b.dataset.report)));
+    }
+
+    function openChatModal(jobId, senderRole) {
+      appState.chats[jobId] = appState.chats[jobId] || [];
+      const msgs = appState.chats[jobId];
+      openModal(`In-app chat · Job #${jobId}`, `
+        <div id="chat-list" class="space-y-2 max-h-56 overflow-y-auto">
+          ${msgs.length ? msgs.map((m) => `
+            <div class="p-2.5 rounded-xl text-xs ${m.by === senderRole ? 'bg-[#f26b21] text-white ml-8' : 'bg-slate-100 text-slate-800 mr-8'}">
+              <div class="font-bold text-[10px] opacity-80">${esc(m.by)} · ${esc(m.at)}</div>
+              <div>${esc(m.text)}</div>
+            </div>
+          `).join('') : '<p class="text-xs text-slate-400 text-center py-4">No messages yet. Phone numbers stay hidden.</p>'}
+        </div>
+        <div class="flex gap-2 pt-2">
+          <input id="chat-input" type="text" placeholder="Type a message..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+          <button id="chat-send" class="px-4 py-2 rounded-xl bg-[#0f1b2a] text-white text-xs font-bold">Send</button>
+        </div>
+      `, () => {
+        document.getElementById('chat-send').addEventListener('click', () => {
+          const inp = document.getElementById('chat-input');
+          const t = inp.value.trim();
+          if (!t) return;
+          appState.chats[jobId].push({ by: senderRole, text: t, at: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+          openChatModal(jobId, senderRole);
+        });
+      });
+    }
+
+    function openCaseModal(jobId) {
+      openModal('Report an issue / FixIt Protect', `
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Reason</label>
+            <select id="case-reason" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs bg-white">
+              ${engine.CASE_REASONS.map((r) => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">Details</label>
+            <textarea id="case-details" rows="3" placeholder="Tell us what happened..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"></textarea>
+          </div>
+          <button id="btn-submit-case" class="btn-primary w-full py-2.5 text-xs">Submit Report</button>
+        </div>
+      `, () => {
+        document.getElementById('btn-submit-case').addEventListener('click', () => {
+          const res = api.openCase({
+            jobId,
+            phone: appState.customer.phone,
+            reason: document.getElementById('case-reason').value,
+            details: document.getElementById('case-details').value.trim()
+          });
+          if (!res.ok) return showToast('Not sent yet', res.msg);
+          closeModal();
+          render();
+        });
+      });
+    }
+
+    function renderProviderJobs(main) {
+      const prov = api.findProvider(appState.providerId) || engine.state.providers[0];
+      const jobs = api.jobsForProvider(prov.id).slice().reverse();
+      const offered = jobs.find((j) => j.status === 'offered' && j.offeredTo === prov.id);
+      const active = jobs.find((j) => ['onway', 'arrived', 'done'].includes(j.status) && j.providerId === prov.id);
+
+      main.innerHTML = `
+        <div class="p-4 space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-bold text-slate-400 uppercase">Active Provider</div>
+                <div class="font-extrabold text-sm">${esc(prov.name)} · ${esc(prov.trade)}</div>
+              </div>
+              <button id="btn-toggle-online" class="px-3.5 py-2 rounded-full text-xs font-extrabold ${prov.online ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">
+                ${prov.online ? '● Online' : '○ Offline'}
+              </button>
+            </div>
+            <select id="prov-switcher" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 font-semibold">
+              ${engine.state.providers.map((p) => `<option value="${p.id}" ${p.id === prov.id ? 'selected' : ''}>${esc(p.name)} (${esc(p.trade)} · ${esc(api.placeName(p))})</option>`).join('')}
+            </select>
+            <p class="text-[11px] text-slate-500">${prov.online ? 'Visible to customers at ~500 m precision.' : 'Offline: location sharing stopped; server ignores updates.'}</p>
+          </div>
+
+          ${offered ? `
+            <div class="bg-[#0f1b2a] text-white rounded-3xl p-5 space-y-3 shadow-lg">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-full bg-[#f26b21] text-[11px] font-extrabold">New Job Request</span>
+                <span class="text-xs text-slate-300">Job #${offered.id}</span>
+              </div>
+              <div class="text-lg font-extrabold">${esc(offered.trade)} in ${esc(offered.area)}</div>
+              <div class="text-xs text-slate-300">${offered.distKm.toFixed(1)} km away · ~${offered.etaMin} min drive · Urgency: ${esc(offered.urgency)}</div>
+              <div class="text-[11px] text-slate-400 bg-white/5 rounded-xl p-2.5">Exact customer pin & landmark are hidden until you accept.</div>
+              <div class="flex gap-2 pt-1">
+                <button data-p-accept="${offered.id}" class="flex-1 py-3 rounded-xl bg-emerald-500 text-white font-extrabold text-xs">Accept Job</button>
+                <button data-p-decline="${offered.id}" class="flex-1 py-3 rounded-xl bg-white/10 text-white font-bold text-xs">Decline</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${active ? `
+            <div class="bg-white rounded-3xl p-4 border border-slate-200 space-y-3 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-700">${esc(api.label(active.status))}</span>
+                <span class="text-xs font-bold text-slate-400">Job #${active.id}</span>
+              </div>
+              <div>
+                <div class="font-extrabold text-sm">Customer: ${esc(active.customerName || 'Verified Customer')}</div>
+                <div class="text-xs text-slate-600 mt-0.5">Area: ${esc(active.area)}${active.landmark ? ` · Landmark: <strong>${esc(active.landmark)}</strong>` : ''}</div>
+                ${active.note ? `<div class="text-xs text-slate-500 mt-1">"${esc(active.note)}"</div>` : ''}
+              </div>
+              ${active.status === 'onway' ? `
+                <div id="prov-trip-map" style="height: 200px; width: 100%; border-radius: 16px; overflow: hidden;"></div>
+                <div class="grid grid-cols-2 gap-2">
+                  <button data-p-drive="${active.id}" class="py-2.5 rounded-xl bg-[#f26b21] text-white text-xs font-bold">Drive to Pin (30x)</button>
+                  <button data-p-arrive="${active.id}" class="py-2.5 rounded-xl bg-[#0f1b2a] text-white text-xs font-bold">I've Arrived</button>
+                </div>
+              ` : ''}
+              ${active.status === 'arrived' ? `
+                <button data-p-done="${active.id}" class="btn-primary w-full py-3 text-xs">Mark Job Done</button>
+              ` : ''}
+              ${active.status === 'done' && !active.customerRating ? `
+                <div class="bg-slate-50 rounded-2xl p-3 space-y-2">
+                  <div class="text-xs font-bold">Rate customer</div>
+                  <div class="flex gap-1.5">
+                    ${[1, 2, 3, 4, 5].map((s) => `<button data-rate-cust="${active.id}:${s}" class="flex-1 py-2 rounded-xl bg-white border border-slate-200 font-bold text-xs text-[#f26b21]">${s}★</button>`).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          ` : (!offered ? `
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 text-center space-y-2">
+              <div class="font-bold text-sm">No active job requests</div>
+              <p class="text-xs text-slate-500">Switch to <strong>Customer</strong> mode at the top and book a <strong>${esc(prov.trade)}</strong> to receive a live request here.</p>
+            </div>
+          ` : '')}
+        </div>
+      `;
+
+      if (active && active.status === 'onway') {
+        mountMap('prov-trip-map', [prov.lat, prov.lng], 13, (map) => {
+          L.circleMarker([active.loc.lat, active.loc.lng], { radius: 8, color: '#0f1b2a', fillColor: '#10b981', fillOpacity: 1, weight: 3 }).addTo(map).bindPopup('Customer pin');
+          L.circleMarker([prov.lat, prov.lng], { radius: 8, color: '#0f1b2a', fillColor: '#f26b21', fillOpacity: 1, weight: 3 }).addTo(map).bindPopup('You');
+          map.fitBounds(L.latLngBounds([[active.loc.lat, active.loc.lng], [prov.lat, prov.lng]]), { padding: [26, 26] });
+        });
+      } else {
+        destroyMap();
+      }
+
+      document.getElementById('btn-toggle-online').addEventListener('click', () => api.setOnline(prov.id, !prov.online));
+      document.getElementById('prov-switcher').addEventListener('change', (e) => {
+        appState.providerId = e.target.value;
+        saveLocal();
+        render();
+      });
+      main.querySelectorAll('[data-p-accept]').forEach((b) => b.addEventListener('click', () => api.accept(b.dataset.pAccept, prov.id)));
+      main.querySelectorAll('[data-p-decline]').forEach((b) => b.addEventListener('click', () => api.decline(b.dataset.pDecline, prov.id)));
+      main.querySelectorAll('[data-p-drive]').forEach((b) => b.addEventListener('click', () => startDriveSimulation(b.dataset.pDrive)));
+      main.querySelectorAll('[data-p-arrive]').forEach((b) => b.addEventListener('click', () => api.arrive(b.dataset.pArrive, prov.id, false)));
+      main.querySelectorAll('[data-p-done]').forEach((b) => b.addEventListener('click', () => api.markDone(b.dataset.pDone, prov.id)));
+      main.querySelectorAll('[data-rate-cust]').forEach((b) => b.addEventListener('click', () => {
+        const [jid, stars] = b.dataset.rateCust.split(':');
+        api.rateCustomer(jid, prov.id, Number(stars));
+      }));
+    }
+
+    function renderProviderProfile(main) {
+      destroyMap();
+      const prov = api.findProvider(appState.providerId) || engine.state.providers[0];
+      main.innerHTML = `
+        <div class="p-4 space-y-4">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 shadow-sm">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="font-extrabold text-base">${esc(prov.name)}</h2>
+                <div class="text-xs text-[#f26b21] font-bold">${esc(prov.trade)} · ★ ${prov.rating} (${prov.ratingCount})</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-bold">${prov.verified ? 'Verified' : 'Pending'}</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${(prov.checks || []).map((c) => `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-[11px] font-semibold">✓ ${esc(c)}</span>`).join('')}
+            </div>
+            <p class="text-xs text-slate-600">${esc(prov.bio)}</p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-3 shadow-sm">
+            <h3 class="font-extrabold text-sm">Register a new provider</h3>
+            <input id="reg-name" type="text" placeholder="Full name" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input id="reg-phone" type="tel" placeholder="+267 7..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <select id="reg-trade" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white">
+              ${engine.TRADES.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}
+            </select>
+            <input id="reg-id" type="text" placeholder="ID number (demo: make up 9 digits)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input id="reg-licence" type="text" placeholder="Licence number (plumber, electrician, pest control)" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <input id="reg-fee" type="number" placeholder="Call-out fee (P)" value="150" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+            <button id="btn-reg-prov" class="btn-navy w-full py-2.5 text-xs">Submit Application (Pending In-Person Check)</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('btn-reg-prov').addEventListener('click', () => {
+        const res = api.registerProvider({
+          name: document.getElementById('reg-name').value.trim(),
+          phone: document.getElementById('reg-phone').value.trim(),
+          trade: document.getElementById('reg-trade').value,
+          idNumber: document.getElementById('reg-id').value.trim(),
+          licenceNo: document.getElementById('reg-licence').value.trim(),
+          fee: Number(document.getElementById('reg-fee').value) || 150,
+          lat: -24.655, lng: 25.910
+        });
+        if (!res.ok) showToast('Check details', res.msg);
+        else {
+          showToast('Application submitted', `${res.provider.name} is Pending until verified in person.`);
+          appState.providerId = res.provider.id;
+          render();
+        }
+      });
+    }
+
+    function renderAlerts(main) {
+      destroyMap();
+      main.innerHTML = `
+        <div class="p-4 space-y-2.5">
+          <h2 class="font-extrabold text-sm px-1">Live Notifications</h2>
+          ${appState.notifications.length ? appState.notifications.map((n) => `
+            <div class="bg-white rounded-2xl p-3.5 border border-slate-200">
+              <div class="flex justify-between text-xs font-bold text-[#0f1b2a]"><span>${esc(n.title)}</span><span class="text-slate-400 font-normal">${esc(n.at)}</span></div>
+              <p class="text-xs text-slate-600 mt-1">${esc(n.body)}</p>
+            </div>
+          `).join('') : '<p class="text-xs text-slate-500 p-4 text-center">No notifications yet.</p>'}
+        </div>
+      `;
+    }
+
+    function renderAccount(main) {
+      destroyMap();
+      main.innerHTML = `
+        <div class="p-4 space-y-3">
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-1">
+            <div class="font-extrabold text-base">${esc(appState.customer.name)}</div>
+            <div class="text-xs text-slate-500">${esc(appState.customer.phone)} · Gaborone, Botswana</div>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5">
+            <h3 class="font-extrabold text-xs uppercase text-slate-400">Install on Smart Device</h3>
+            <p class="text-xs text-slate-600">To install FixIt Connect on your phone home screen: open in Safari (iPhone) → Share → <strong>Add to Home Screen</strong>, or Chrome (Android) → Menu → <strong>Install app</strong>.</p>
+          </div>
+          <div class="bg-white rounded-2xl p-4 border border-slate-200 space-y-2.5">
+            <h3 class="font-extrabold text-xs uppercase text-slate-400">Privacy & Data (Data Protection Act 2024)</h3>
+            <button id="btn-export-data" class="w-full py-2.5 rounded-xl bg-slate-100 text-xs font-bold text-[#0f1b2a]">Download My Data (.json)</button>
+            <button id="btn-delete-acct" class="w-full py-2.5 rounded-xl bg-rose-50 text-xs font-bold text-rose-700">Delete Account & Blur Old Pins</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('btn-export-data').addEventListener('click', () => {
+        const data = JSON.stringify(api.exportData(appState.customer.phone), null, 2);
+        const blob = new Blob([data], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'fixit-connect-my-data.json';
+        a.click();
+        showToast('Data exported', 'Downloaded fixit-connect-my-data.json');
+      });
+      document.getElementById('btn-delete-acct').addEventListener('click', () => {
+        openModal('Delete account?', `
+          <p class="text-xs text-slate-600">Your personal profile will be removed, trip trails deleted, and historical job pins blurred to 500 m.</p>
+          <button id="btn-confirm-del" class="w-full py-3 rounded-xl bg-rose-600 text-white text-xs font-bold">Confirm Account Deletion</button>
+        `, () => {
+          document.getElementById('btn-confirm-del').addEventListener('click', () => {
+            api.deleteAccount(appState.customer.phone);
+            appState.loggedIn = false;
+            try { localStorage.removeItem('fixit_connect_v2_prefs'); localStorage.removeItem('fixit_connect_v2_state'); } catch (e) {}
+            closeModal();
+            render();
+          });
+        });
+      });
+    }
+
+    function renderNav() {
+      const nav = document.getElementById('bottom-nav');
+      if (!appState.loggedIn) { nav.innerHTML = ''; return; }
+      const tabs = appState.mode === 'customer'
+        ? [['home', 'home', 'Home'], ['bookings', 'navigation', 'Bookings'], ['alerts', 'bell', 'Alerts'], ['account', 'user', 'Account']]
+        : [['jobs', 'briefcase', 'Jobs'], ['profile', 'shield-check', 'Profile'], ['alerts', 'bell', 'Alerts'], ['account', 'user', 'Account']];
+      nav.innerHTML = tabs.map(([id, icon, label]) => {
+        const active = appState.tab === id;
+        return `
+          <button data-tab="${id}" class="flex flex-col items-center justify-center py-1 px-3 rounded-xl ${active ? 'text-[#f26b21]' : 'text-slate-400'}">
+            <i data-lucide="${icon}" class="w-5 h-5"></i>
+            <span class="text-[10px] font-bold mt-0.5">${label}</span>
+          </button>
+        `;
+      }).join('');
+      nav.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+        appState.tab = b.dataset.tab;
+        render();
+      }));
+    }
+
+    function render() {
+      const mc = document.getElementById('mode-customer');
+      const mp = document.getElementById('mode-provider');
+      mc.className = `px-3 py-1.5 rounded-full text-xs font-bold transition ${appState.mode === 'customer' ? 'bg-[#f26b21] text-white' : 'text-slate-300'}`;
+      mp.className = `px-3 py-1.5 rounded-full text-xs font-bold transition ${appState.mode === 'provider' ? 'bg-[#f26b21] text-white' : 'text-slate-300'}`;
+
+      const prov = api.findProvider(appState.providerId);
+      const onTrip = appState.loggedIn && appState.mode === 'provider' && prov && api.jobsForProvider(prov.id).some((j) => j.status === 'onway' && j.providerId === prov.id);
+      document.getElementById('live-sharing-banner').classList.toggle('hidden', !onTrip);
+
+      const main = document.getElementById('main-content');
+      if (!appState.loggedIn) {
+        renderOnboarding(main);
+      } else if (appState.mode === 'customer') {
+        if (appState.tab === 'home') renderCustomerHome(main);
+        else if (appState.tab === 'bookings') renderCustomerBookings(main);
+        else if (appState.tab === 'alerts') renderAlerts(main);
+        else renderAccount(main);
+      } else {
+        if (appState.tab === 'jobs') renderProviderJobs(main);
+        else if (appState.tab === 'profile') renderProviderProfile(main);
+        else if (appState.tab === 'alerts') renderAlerts(main);
+        else renderAccount(main);
+      }
+      renderNav();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    loadLocal();
+    render();
+  })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>

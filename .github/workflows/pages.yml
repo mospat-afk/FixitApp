@@ -25,6 +25,8 @@ jobs:
         run: |
           mkdir -p site
           cp prototype/index.html site/index.html
+      - name: Installable mobile web app at /mobile/
+        run: cp -r mobile/www site/mobile
       - name: Investor demo at /demo/ (the real app with the server running in the browser; no backend needed)
         run: |
           (cd app && flutter create --org bw.fixit --project-name fixit_connect --platforms web . && flutter pub get)

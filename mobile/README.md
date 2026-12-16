@@ -1,0 +1,21 @@
+# FixIt Connect — Smart Device Mobile App
+
+Dual-mode mobile app (**Customer** & **Provider**) built on the FixIt Connect v2 engine (`www/core.js`) and Botswana Data Protection Act 18 of 2024 privacy rules.
+
+## Option 1: Install Immediately on Any Smartphone (PWA)
+1. GitHub Pages hosts it at `https://mospat-afk.github.io/FixitApp/mobile/` (repository Settings, Pages, Source: GitHub Actions). Every push to `main` updates it. Any other HTTPS host works too; plain HTTP does not allow GPS or offline use.
+2. Open the URL on your smartphone:
+   - **Android (Chrome):** Tap **Menu → Install app** (or **Add to Home screen**).
+   - **iPhone / iPad (Safari):** Tap **Share → Add to Home Screen**.
+
+## Option 2: Build Native Android (.apk) or iOS (.ipa) with Capacitor
+```bash
+npm install
+npx cap add android   # or: npx cap add ios
+npx cap sync
+npx cap open android  # opens Android Studio to build APK / AAB
+```
+
+## Notes
+- A demo: sample providers, simulated trips, and everything stays on the one phone. `www/core.js` is a copy of `backend/core.js`.
+- The libraries are in `www/vendor`. After changing Tailwind classes in `index.html`, rebuild `vendor/tailwind.css` with Tailwind 3.4.17 (`--content www/index.html`).

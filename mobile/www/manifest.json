@@ -1,0 +1,24 @@
+{
+  "name": "FixIt Connect",
+  "short_name": "FixIt Connect",
+  "description": "Location-based home services & verified tradespeople in Gaborone, Botswana.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#f26b21",
+  "background_color": "#0f1b2a",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

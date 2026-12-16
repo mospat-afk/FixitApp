@@ -1,0 +1,8 @@
+{
+  "appId": "bw.fixitconnect.app",
+  "appName": "FixIt Connect",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
