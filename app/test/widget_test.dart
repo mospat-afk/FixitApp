@@ -43,6 +43,12 @@ void main() {
     expect(old.trade, 'Tiler', reason: 'older data with a list: the first is the trade');
   });
 
+  test('countdowns show minutes and seconds', () {
+    expect(countdown(const Duration(minutes: 15)), '15:00');
+    expect(countdown(const Duration(seconds: 65)), '1:05');
+    expect(countdown(const Duration(seconds: -3)), '0:00');
+  });
+
   test('a job booked for someone without a smartphone', () {
     final j = Job.fromJson({'id': 3, 'status': 'onway', 'forOther': {'name': 'Mma Dineo Kgari', 'phone': '+26771234567', 'code': '5500'}});
     expect(j.forOther!.firstName, 'Mma Dineo', reason: 'a title stays with the name');

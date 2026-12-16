@@ -171,7 +171,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
       <h2>Try it in 10 steps</h2>
       <ol id="tour"></ol>
       <button class="restart" id="reset2">Start over</button>
-      <p class="note">Kabo drives at demo speed. Offers wait 30 seconds before moving to the next nearest plumber, as in the live service.</p>
+      <p class="note">Kabo drives at demo speed. Each provider has 15 minutes to answer, as in the live service, because tradespeople are often busy on a job. To skip the wait, use "Pass to next" in Operations.</p>
     </aside>
 
     <div class="phone" data-pane="customer">
@@ -212,7 +212,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
 
 <section class="about"><div class="in">
   <h2>What the demo shows</h2>
-  <div><h3>Nearest verified pro first</h3><p>Each job goes to the closest available verified provider. If they don't answer within 30 seconds, it moves to the next nearest automatically.</p></div>
+  <div><h3>Nearest verified pro first</h3><p>Each job goes to the closest available verified provider. Tradespeople are often busy on a job, so each one has 15 minutes to answer, with a reminder at 5 minutes left. If they don't answer, it moves to the next nearest automatically.</p></div>
   <div><h3>Live location, only when needed</h3><p>Customers share location while the app is open. Providers share it while online, and every few seconds during a trip. Before acceptance, customers see providers only to about 500 m.</p></div>
   <div><h3>Safety built in</h3><p>Providers are met in person before their first job, with licences checked for regulated trades. Customers can share the trip with family, and ratings go both ways.</p></div>
   <div><h3>Protected bookings</h3><p>FixIt Protect covers damage and work that fails within 7 days, up to a set limit. Customers report a problem from the job, or tap "None: no problem" to confirm it went well; the provider replies to any report and our team decides: a free redo, a refund or a claim. Demo figures until the insurer partner is signed.</p></div>
@@ -345,7 +345,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     ['c', 'Allow location', 'In the customer app, tap "Use my location". The pin lands in Broadhurst.', (s) => s.users[CUSTOMER] && s.users[CUSTOMER].lat != null],
     ['c', 'Find a plumber', 'Tap Plumber, describe the problem, then see the nearest verified plumbers.', (s) => s.jobs.length > 0 || null],
     ['c', 'Book Kabo', 'Open Kabo M\'s profile and book him. The request reaches his phone at once.', (s) => s.jobs.some((j) => j.providerId === KABO || j.offeredTo === KABO)],
-    ['p', 'Accept in 30 seconds', 'On Kabo\'s phone, tap Accept. Only now does he see the exact pin and the photo.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status !== 'offered')],
+    ['p', 'Accept the request', 'On Kabo\'s phone, tap Accept: he has 15 minutes. Only now does he see the exact pin and the photo.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status !== 'offered')],
     ['c', 'Watch him come', 'Kabo drives toward the pin on both maps. Try "Share my trip with family".', (s) => s.jobs.some((j) => j.providerId === KABO && ['arrived', 'done', 'rated'].includes(j.status))],
     ['p', 'Finish the job', 'He arrives automatically within 80 m. On Kabo\'s phone, tap Job done.', (s) => s.jobs.some((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status))],
     ['c', 'Rate both ways', 'Rate Kabo as the customer, and rate the customer from Kabo\'s phone.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status === 'rated')],
@@ -405,8 +405,9 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const jobs = state.jobs.slice().reverse().filter((j) => ['offered', 'onway', 'arrived', 'done', 'unmatched'].includes(j.status)).slice(0, 6);
     const jh = jobs.length ? jobs.map((j) => {
       const pid = j.providerId || j.offeredTo, p = pid && A.findProvider(pid), other = p && p.id !== KABO;
-      const left = j.status === 'offered' && j.offerExpires ? Math.max(0, Math.ceil((j.offerExpires - Date.now()) / 1000)) + ' s' : '';
-      const act = j.status === 'offered' && other ? `<button data-o="accept" data-j="${j.id}">Accept as ${esc(p.name.split(' ')[0])}</button>` : j.status === 'arrived' && other ? `<button data-o="done" data-j="${j.id}">Job done as ${esc(p.name.split(' ')[0])}</button>` : '';
+      const sec = j.status === 'offered' && j.offerExpires ? Math.max(0, Math.ceil((j.offerExpires - Date.now()) / 1000)) : null;
+      const left = sec == null ? '' : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ' left';
+      const act = j.status === 'offered' ? `${other ? `<button data-o="accept" data-j="${j.id}">Accept as ${esc(p.name.split(' ')[0])}</button>` : ''}<button data-o="pass" data-j="${j.id}" title="Skip the 15-minute wait">Pass to next</button>` : j.status === 'arrived' && other ? `<button data-o="done" data-j="${j.id}">Job done as ${esc(p.name.split(' ')[0])}</button>` : '';
       return `<div class="job"><b>#${j.id}</b> ${esc(j.trade)}, ${esc(j.area)}${j.forOther ? ` <span class="mute">for ${esc(A.callName(j.forOther.name))}, no app · code ${esc(j.forOther.code)}</span>` : ''} <span class="st ${j.status}">${esc(A.label(j.status))}${left ? ' · ' + left : ''}${j.status === 'onway' ? ' · ' + j.etaMin + ' min' : ''}</span> ${p ? esc(A.short(p.name)) : ''} ${act}</div>`;
     }).join('') : '<p class="empty">No live jobs. Book one in the customer app.</p>';
 
@@ -452,7 +453,12 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     if (b.dataset.a === 'verify') A.verifyProvider(b.dataset.id);
     if (b.dataset.a === 'q') A.resolveCase(b.dataset.id, { outcome: b.dataset.q, note: b.dataset.q === 'redo' ? 'Another provider will come at no charge.' : '' });
     if (b.dataset.a === 'reject') A.rejectProvider(b.dataset.id, 'Please bring your original Omang to our office so we can check it.');
-    if (b.dataset.o) { const j = A.findJob(b.dataset.j); if (b.dataset.o === 'accept') A.accept(j.id, j.offeredTo); else A.markDone(j.id, j.providerId); }
+    if (b.dataset.o) {
+      const j = A.findJob(b.dataset.j);
+      if (b.dataset.o === 'accept') A.accept(j.id, j.offeredTo);
+      else if (b.dataset.o === 'pass') { j.offerExpires = Date.now(); A.expireOffers(); }
+      else A.markDone(j.id, j.providerId);
+    }
     render();
   });
 

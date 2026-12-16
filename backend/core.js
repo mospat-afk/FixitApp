@@ -29,7 +29,11 @@
     ['Block 8', -24.612, 25.938], ['Village', -24.662, 25.935], ['Gaborone Dam', -24.705, 25.925]
   ];
   const SEARCH_RADIUS_KM = 15;
-  const OFFER_SECONDS = 30;
+  // How long a provider has to answer a request. Tradespeople are often busy on a job and slow to look at their
+  // phone, so never less than 15 minutes. A reminder goes out when REMIND_SECONDS are left.
+  const MIN_OFFER_MINUTES = 15;
+  const OFFER_SECONDS = MIN_OFFER_MINUTES * 60;
+  const REMIND_SECONDS = 5 * 60;
   const ARRIVE_KM = 0.08;
   const CITY_KMH = 28;
   const LOW_RATINGS_FOR_REVIEW = 3; // three ratings of 2 or below trigger a review, both ways
@@ -150,6 +154,7 @@
     const state = opts.state || seed();
     const now = opts.now || (() => Date.now());
     const rand = opts.random || Math.random;
+    const offerSeconds = Math.max(MIN_OFFER_MINUTES, Number(opts.offerMinutes) || MIN_OFFER_MINUTES) * 60;
     // Texts to someone booked for by another person: sms(to, text, done) calls done('sent' | 'failed' | 'off').
     const sms = opts.sms || null;
     const log = opts.log || (() => {});
@@ -300,11 +305,12 @@
     function offer(job, prov) {
       const d = km(prov, job.loc);
       job.offeredTo = prov.id;
-      job.offerExpires = now() + OFFER_SECONDS * 1000;
+      job.offerExpires = now() + offerSeconds * 1000;
+      job.reminded = false;
       job.distKm = d; job.etaMin = etaMin(d);
       touch(job, 'offered');
       // Provider sees distance and area only, not the exact pin, until they accept.
-      push(prov.phone, 'New job request', `${job.trade}, ${job.area}, ${d.toFixed(1)} km away.${job.forOther ? ' Booked for someone without the app: you call them.' : ''} ${OFFER_SECONDS}s to accept.`, { jobId: job.id });
+      push(prov.phone, 'New job request', `${job.trade}, ${job.area}, ${d.toFixed(1)} km away.${job.forOther ? ' Booked for someone without the app: you call them.' : ''} ${offerSeconds / 60} min to accept.`, { jobId: job.id });
       push(job.customerPhone, 'Request sent', `Asking ${short(prov.name)} (${d.toFixed(1)} km away).`, { jobId: job.id });
     }
 
@@ -342,10 +348,20 @@
       return { ok: true };
     }
 
-    // Call on a timer: offers older than OFFER_SECONDS move to the next nearest provider.
+    // Call on a timer: a reminder when REMIND_SECONDS are left, then unanswered offers move to the next nearest provider.
     function expireOffers() {
+      state.jobs.filter((j) => j.status === 'offered' && j.offerExpires && !j.reminded && j.offerExpires > now() && j.offerExpires - now() <= REMIND_SECONDS * 1000)
+        .forEach((j) => {
+          j.reminded = true;
+          const p = findProvider(j.offeredTo);
+          if (p) push(p.phone, 'Still waiting for you', `${j.trade}, ${j.area}. ${Math.ceil((j.offerExpires - now()) / 60000)} min left to accept.`, { jobId: j.id });
+        });
       state.jobs.filter((j) => j.status === 'offered' && j.offerExpires && j.offerExpires <= now())
-        .forEach((j) => decline(j.id, j.offeredTo, 'did not answer in time'));
+        .forEach((j) => {
+          const p = findProvider(j.offeredTo);
+          if (p) push(p.phone, 'Request passed on', `You did not answer in ${offerSeconds / 60} min, so the ${noun(j.trade)} job in ${j.area} went to the next nearest provider.`, { jobId: j.id });
+          decline(j.id, j.offeredTo, 'did not answer in time');
+        });
     }
 
     function arrive(jobId, providerId, auto) {
@@ -709,7 +725,7 @@
     }
 
     return {
-      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED, COVER, CASE_REASONS, CASE_OUTCOMES,
+      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS: offerSeconds, LICENSED, COVER, CASE_REASONS, CASE_OUTCOMES,
       api: {
         consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, createJob, accept, decline, expireOffers,
         arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, advanceApplication, rejectProvider, applicationStatus, exportData, deleteAccount,

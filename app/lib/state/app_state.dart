@@ -40,6 +40,9 @@ class AppState extends ChangeNotifier {
   /// FixIt Protect terms for new bookings, and the reasons a customer can report a problem.
   Cover? cover;
   List<QueryReason> queryReasons = [];
+
+  /// How long each provider has to answer a request (server setting, never under 15 minutes).
+  int offerMinutes = 15;
   List<String> categories = [];
   List<Job> activeJobs = [];
   List<Job> history = [];
@@ -157,6 +160,7 @@ class AppState extends ChangeNotifier {
     categories = (s['categories'] as List).whereType<String>().toList();
     services = (s['services'] as List).whereType<Map<String, dynamic>>().map(Service.fromJson).toList();
     cover = s['cover'] is Map<String, dynamic> ? Cover.fromJson(s['cover'] as Map<String, dynamic>) : null;
+    if (s['offerMinutes'] is num) offerMinutes = (s['offerMinutes'] as num).round();
     queryReasons = s['queryReasons'] is List
         ? (s['queryReasons'] as List).whereType<Map<String, dynamic>>().map(QueryReason.fromJson).toList()
         : <QueryReason>[];

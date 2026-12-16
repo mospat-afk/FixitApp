@@ -140,7 +140,7 @@
           (err) => { log({ type: 'sms', message: `Could not text ${who}: ${String((err && err.message) || err).slice(0, 200)}` }); done('failed'); });
     }
 
-    const engine = createEngine({ state, push, log, sms, onChange: broadcast, cover: opts.cover });
+    const engine = createEngine({ state, push, log, sms, onChange: broadcast, cover: opts.cover, offerMinutes: opts.offerMinutes });
 
     // ---------- login by one-time code ----------
     // Sign-ins are kept in state (hashed on the server), so a restart does not log everyone out.
@@ -267,7 +267,7 @@
 
       if (method === 'GET' && path === '/api/stream') return { stream: phone };
       if (method === 'GET' && path === '/api/me') return ok(200, meView(phone));
-      if (method === 'GET' && path === '/api/services') return ok(200, { categories: CATEGORIES, services: SERVICES, cover: engine.COVER, queryReasons: engine.CASE_REASONS });
+      if (method === 'GET' && path === '/api/services') return ok(200, { categories: CATEGORIES, services: SERVICES, cover: engine.COVER, queryReasons: engine.CASE_REASONS, offerMinutes: engine.OFFER_SECONDS / 60 });
       if (method === 'PUT' && path === '/api/me/consent') { A.consent(phone, null, body.locationConsent === 'while-using' ? 'while-using' : 'manual'); return ok(200, meView(phone)); }
       if (method === 'PUT' && path === '/api/me/location') {
         const lat = Number(body.lat), lng = Number(body.lng);

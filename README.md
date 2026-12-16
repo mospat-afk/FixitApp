@@ -73,7 +73,7 @@ Its **Live on real phones** button (on a phone: Steps, then *Try it live on real
 
 ## Verified
 
-- Engine rules (`backend/core.test.js`): nearest provider first and hand-over after 30 s, arrival within 80 m, trail deleted after rating, share links only while a job is active, three ratings of 2 or below trigger a review both ways.
+- Engine rules (`backend/core.test.js`): nearest provider first, a reminder with 5 minutes left and hand-over after 15 minutes, arrival within 80 m, trail deleted after rating, share links only while a job is active, three ratings of 2 or below trigger a review both ways.
 - API (`backend/smoke-test.mjs`): login, matching, profile, booking with a photo, privacy of the pin and photo before acceptance, accept, share my trip (no phone numbers, link expires when the job ends), GPS arrival, done, ratings both ways, licence required for regulated trades, data export.
 - Flutter app: `flutter analyze` (no errors or warnings) and `flutter test` pass on Flutter 3.50. The web build was driven in a browser as two people at once, customer and Kabo the plumber: log in, book with a photo, the offer arriving live on Kabo's screen, accept, Kabo sees the photo, live "on the way" tracking, share my trip opened as a family member, arrival, job done, ratings both ways.
 - Prototype: every flow in the brief clicked through in a browser with no errors, including refusing location and the hand-over to the next nearest provider.
@@ -97,7 +97,7 @@ CI runs the engine rules, the API test, `flutter analyze`, `flutter test`, the A
 - Request a service: landmark, urgency, description and an optional photo (camera or gallery), which the provider sees only after accepting.
 - Results sorted by nearest, top rated or lowest price, each with its latest review.
 - Provider profile before booking: checks (ID, phone, licence, met in person), rating breakdown, written reviews, experience, languages, price, availability and distance.
-- Live job screen: 30-second countdown while the provider decides, automatic hand-over to the next nearest, then the provider moving on the map with ETA and distance, arrival detected by GPS, call, cancel.
+- Live job screen: a countdown (15 minutes by default) while the provider decides, automatic hand-over to the next nearest, then the provider moving on the map with ETA and distance, arrival detected by GPS, call, cancel.
 - Share my trip: a link for a family member showing who is coming and where they are (destination only to about 500 m), valid until the job ends.
 - Rate 1 to 5 stars with a written review, which appears on the provider's profile.
 - **FixIt Protect**: a switch on the booking form, on by default. It covers damage to the customer's property during the job and work that fails within 7 days, up to a limit. The name, fee, limit, number of days and insurer are server settings (`COVER_NAME`, `COVER_FEE`, `COVER_LIMIT`, `COVER_DAYS`, `COVER_INSURER`); the defaults (included free, up to P5,000, 7 days) are example figures to replace with what your insurer partner agrees. The terms are fixed on each job when it is booked.
@@ -112,7 +112,7 @@ CI runs the engine rules, the API test, `flutter analyze`, `flutter test`, the A
   3. *Check and send*: a summary with tap-to-edit lines, what happens next, and the provider agreement.
 - Application tracker: received, documents checked, met in person, verified, with a notification at each step. A declined application shows the team's reason and an "Apply again" button with the details filled in.
 - Online switch. Location is shared only while online with the app open.
-- Incoming request card: service, area, distance, drive time and note, but not the exact address, with a 30-second countdown; Accept or Decline.
+- Incoming request card: service, area, distance, drive time and note, but not the exact address, with a 15-minute countdown (tradespeople are often busy on a job), a reminder push with 5 minutes left, and a notice if it passes to someone else; Accept or Decline. The window is the server setting `OFFER_MINUTES` (default and minimum 15).
 - Trip screen after accepting: the customer's exact pin and landmark, Navigate (opens Google Maps), Call, "I've arrived" (also detected automatically within 80 m), Job done. Location keeps updating with the screen off, through a foreground service with a visible notification.
 - Rate the customer after the job. Three ratings of 2 or below, either way, put the person on the operations team's review list (`/admin/reviews`).
 - Profile editing (about, price, years, languages), jobs history, download or delete data.
@@ -155,7 +155,7 @@ Emulators start in California, so first set each one's location to Gaborone (abo
 1. **Customer:** log in with any 8-digit number, for example 74000003. Pick live GPS or set a pin near Gaborone.
 2. **Provider:** on the second device, log in as Kabo the plumber with **72000002**. All 28 sample providers use numbers 72000002 and 72000010 to 72000036. Switch Online.
 3. **Customer:** choose Plumber, open Kabo's profile, and book him.
-4. **Provider:** accept within 30 seconds. Then walk or drive toward the pin, or change the emulator's location, and watch the customer's map.
+4. **Provider:** accept within 15 minutes. Then walk or drive toward the pin, or change the emulator's location, and watch the customer's map.
 5. **Finish:** tap Job done as Kabo, then rate the job as the customer.
 
 **To test a new provider:** on the login screen tap "Join as a service provider" and apply. Then open the verification page at `/admin` (for example `localhost:3000/admin`), sign in with the `ADMIN_TOKEN` (`change-me` locally; on Render it is in the service's Environment tab), and move the application along: Documents checked, Met in person, then Approve or Decline with a reason. Document photos are shown only on this page and are deleted when you approve or decline.

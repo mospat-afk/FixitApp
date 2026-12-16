@@ -30,14 +30,27 @@ test('three low ratings from providers put a customer under review', () => {
   assert.ok(e.state.users['+26774000020'].underReview);
 });
 
-test('the nearest free provider gets the offer, then the next after 30 s', () => {
+test('the nearest free provider gets 15 minutes, a reminder, then the offer moves on', () => {
   let t = 0;
-  const e = createEngine({ now: () => t });
+  const pushes = [];
+  const e = createEngine({ now: () => t, push: (to, m) => pushes.push({ to, title: m.title, body: m.body }) });
   const j = e.api.createJob({ phone: '74000030', trade: 'Plumber', lat: -24.669, lng: 25.971 });
   assert.strictEqual(j.offeredTo, 'p1'); // Kabo is closest to Tlokweng
-  t += 31000; e.api.expireOffers();
+  assert.strictEqual(j.offerExpires, 15 * 60000);
+  assert.ok(pushes.some((p) => p.title === 'New job request' && /15 min to accept/.test(p.body)));
+  t = 9 * 60000; e.api.expireOffers();
+  assert.strictEqual(j.offeredTo, 'p1', 'still his after 9 minutes');
+  assert.ok(!pushes.some((p) => p.title === 'Still waiting for you'), 'no reminder yet');
+  t = 10 * 60000; e.api.expireOffers(); e.api.expireOffers();
+  assert.strictEqual(pushes.filter((p) => p.title === 'Still waiting for you').length, 1, 'one reminder with 5 minutes left');
+  assert.ok(/5 min left/.test(pushes.find((p) => p.title === 'Still waiting for you').body));
+  t = 15 * 60000 + 1000; e.api.expireOffers();
   assert.notStrictEqual(j.offeredTo, 'p1');
   assert.strictEqual(j.status, 'offered');
+  assert.ok(pushes.some((p) => p.title === 'Request passed on' && p.to === '+26772000002'), 'Kabo is told it moved on');
+  // the window can be longer, never shorter
+  assert.strictEqual(createEngine({ offerMinutes: 5 }).OFFER_SECONDS, 15 * 60);
+  assert.strictEqual(createEngine({ offerMinutes: 20 }).OFFER_SECONDS, 20 * 60);
 });
 
 test('arrival is detected within 80 m and the trail is deleted after rating', () => {

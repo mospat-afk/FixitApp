@@ -250,7 +250,7 @@ class _Stat extends StatelessWidget {
       );
 }
 
-/// An incoming request: area and distance only, with 30 seconds to answer.
+/// An incoming request: area and distance only, with at least 15 minutes to answer (providers are often busy on a job).
 class OfferSheet extends StatefulWidget {
   const OfferSheet({super.key, required this.job});
   final Job job;
@@ -286,7 +286,7 @@ class _OfferSheetState extends State<OfferSheet> {
   @override
   Widget build(BuildContext context) {
     final j = widget.job;
-    final total = const Duration(seconds: 30).inMilliseconds;
+    final total = Duration(minutes: context.read<AppState>().offerMinutes).inMilliseconds;
     final leftMs = j.offerExpires == null ? 0 : j.offerExpires!.difference(DateTime.now()).inMilliseconds.clamp(0, total);
     return Material(
       elevation: 16,
@@ -300,7 +300,7 @@ class _OfferSheetState extends State<OfferSheet> {
             Row(children: [
               const Pill('New request', color: Brand.orange),
               const Spacer(),
-              Text('${(leftMs / 1000).ceil()}s to answer', style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text('${countdown(Duration(milliseconds: leftMs))} to answer', style: const TextStyle(fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 8),
             Text('${j.trade} · ${j.distKm?.toStringAsFixed(1) ?? '?'} km', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),

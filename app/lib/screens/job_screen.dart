@@ -214,11 +214,13 @@ class _JobScreenState extends State<JobScreen> {
     final t = j.track;
     switch (j.status) {
       case 'offered':
-        final left = j.offerExpires?.difference(DateTime.now()).inSeconds.clamp(0, 999);
+        final left = j.offerExpires?.difference(DateTime.now());
+        final s = context.read<AppState>();
         return [
           Muted('Asking ${p?.name ?? 'the nearest provider'}${j.distKm != null ? ' · ${j.distKm!.toStringAsFixed(1)} km away' : ''}'),
-          Text('Waiting${left != null ? ' ${left}s' : ''}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-          Muted("If they don't answer, we ask the next-nearest ${context.read<AppState>().service(j.trade)?.noun ?? 'provider'}."),
+          Text(left != null ? 'Waiting · ${countdown(left)} left' : 'Waiting', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+          Muted('Providers are often busy on a job, so each one has up to ${s.offerMinutes} minutes to answer. '
+              "If they don't, we ask the next-nearest ${s.service(j.trade)?.noun ?? 'provider'}."),
         ];
       case 'onway':
         return [

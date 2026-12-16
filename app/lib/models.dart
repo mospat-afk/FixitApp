@@ -418,3 +418,9 @@ String shortName(String full) {
   return w.length > 1 && _titles.contains(w.first.toLowerCase().replaceAll('.', '')) ? '${w[0]} ${w[1]}' : w.first;
 }
 
+/// "14:05" for a countdown; "0:09" near the end.
+String countdown(Duration d) {
+  final s = d.inSeconds < 0 ? 0 : d.inSeconds;
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}
+

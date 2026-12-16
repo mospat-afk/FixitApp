@@ -173,7 +173,7 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       <ol>
         <li><b>Customer:</b> log in, tick the terms, then choose <b>Use my location</b> (or refuse it and set your pin by hand on the map).</li>
         <li>Pick <b>Plumber</b>, add a landmark and a photo if you like, then open <b>Kabo's</b> profile and book him.</li>
-        <li><b>Kabo's phone:</b> the request shows the area and distance, not the address. Accept within 30 seconds, or let it run out and watch the job move to the next nearest plumber on the operations map.</li>
+        <li><b>Kabo's phone:</b> the request shows the area and distance, not the address. Kabo has 15 minutes to accept, because tradespeople are often busy on a job. Accept, or skip the wait and watch the job move to the next nearest plumber on the operations map.</li>
         <li>Watch Kabo drive to the pin on both phones and the map. Arrival is detected within 80 m. Try <b>Share my trip</b> on the customer's job screen.</li>
         <li>Tap <b>Job done</b> as Kabo and rate each other. Then try Account: download your data, offer your services (verify yourself on the operations panel), or delete the account.</li>
       </ol>
@@ -255,7 +255,11 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
     ['Block 8', -24.612, 25.938], ['Village', -24.662, 25.935], ['Gaborone Dam', -24.705, 25.925]
   ];
   const SEARCH_RADIUS_KM = 15;
-  const OFFER_SECONDS = 30;
+  // How long a provider has to answer a request. Tradespeople are often busy on a job and slow to look at their
+  // phone, so never less than 15 minutes. A reminder goes out when REMIND_SECONDS are left.
+  const MIN_OFFER_MINUTES = 15;
+  const OFFER_SECONDS = MIN_OFFER_MINUTES * 60;
+  const REMIND_SECONDS = 5 * 60;
   const ARRIVE_KM = 0.08;
   const CITY_KMH = 28;
   const LOW_RATINGS_FOR_REVIEW = 3; // three ratings of 2 or below trigger a review, both ways
@@ -375,6 +379,10 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
     opts = opts || {};
     const state = opts.state || seed();
     const now = opts.now || (() => Date.now());
+    const rand = opts.random || Math.random;
+    const offerSeconds = Math.max(MIN_OFFER_MINUTES, Number(opts.offerMinutes) || MIN_OFFER_MINUTES) * 60;
+    // Texts to someone booked for by another person: sms(to, text, done) calls done('sent' | 'failed' | 'off').
+    const sms = opts.sms || null;
     const log = opts.log || (() => {});
     const onChange = opts.onChange || (() => {});
     const pushOut = opts.push || (() => {});
@@ -389,6 +397,11 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       return s;
     };
     const short = (name) => { const [f, l] = name.split(' '); return l ? `${f} ${l[0]}` : f; };
+    // "+267 71 234 567" or "+267 391 2345" for messages
+    const phoneText = (ph) => { const d = String(ph).replace(/^\+267/, ''); return d === String(ph) ? ph : d.length === 8 ? `+267 ${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5)}` : `+267 ${d.slice(0, 3)} ${d.slice(3)}`; };
+    // Someone booked for: "Dineo", or "Mma Dineo" when the name starts with a title.
+    const TITLES = ['mma', 'rra', 'mme', 'mrs', 'mr', 'ms', 'miss', 'dr', 'gogo', 'nkuku', 'ntate'];
+    const callName = (name) => { const w = String(name || '').trim().split(/\s+/); return w.length > 1 && TITLES.includes(w[0].toLowerCase().replace('.', '')) ? `${w[0]} ${w[1]}` : w[0]; };
     const findProvider = (id) => state.providers.find((x) => x.id === id);
     const findJob = (id) => state.jobs.find((j) => String(j.id) === String(id));
     const label = (s) => ({ offered: 'Finding your provider', onway: 'On the way', arrived: 'Arrived', done: 'Done - please rate', rated: 'Completed', unmatched: 'No provider free yet', cancelled: 'Cancelled' }[s] || s);
@@ -467,8 +480,34 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
     // A problem photo, kept small: a JPEG or PNG data URL from the phone's camera or gallery.
     const cleanPhoto = (ph) => (typeof ph === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(ph) && ph.length <= 900000 ? ph : null);
 
-    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId, photo, protect, followUpOf, exclude }) {
+    // Booking for someone without a smartphone (a parent, a neighbour): their name and a phone that takes calls.
+    // The job pin is their address. The provider calls them; a safety code, which the booker passes on by phone,
+    // lets them check the provider at the door. Returns { error } when the details are not usable.
+    function onBehalf(forOther, bookerPhone) {
+      if (!forOther) return null;
+      const n = String(forOther.name || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+      const digits = String(forOther.phone || '').replace(/[^\d+]/g, '');
+      const ph = /^\d{7}$/.test(digits) ? '+267' + digits : norm(digits); // 7 digits: a landline
+      if (n.length < 2) return { error: 'Enter the name of the person you are booking for.' };
+      if (!/^\+267(7\d{7}|[2-6]\d{6})$/.test(ph)) return { error: 'Enter their phone number: 8 digits for a mobile, or 7 for a landline.' };
+      if (ph === bookerPhone) return { error: 'That is your own number. Choose "Me" to book for yourself.' };
+      if (forOther.consent !== true) return { error: 'Confirm they agreed to a call and a text about this job.' };
+      return { name: n, phone: ph, code: String(1000 + Math.floor(rand() * 9000)) };
+    }
+
+    // Only mobiles get texts; landlines rely on the booker's call. `track` records the status the customer sees.
+    function textOther(job, text, track) {
+      const o = job.forOther;
+      if (!o || !/^\+2677\d{7}$/.test(o.phone)) return;
+      if (!sms) { if (track) o.sms = 'off'; return; }
+      if (track) o.sms = 'sending';
+      sms(o.phone, text, (status) => { if (track && job.forOther) { job.forOther.sms = status; onChange(); } });
+    }
+
+    function createJob({ phone, name, trade, lat, lng, landmark, urgency, note, providerId, photo, protect, followUpOf, exclude, forOther }) {
       phone = norm(phone);
+      const other = onBehalf(forOther, phone);
+      if (other && other.error) return { error: other.error };
       const u = ensureUser(phone, name);
       const job = {
         id: state.nextJobId++, customerPhone: phone, customerName: u.name, trade, urgency: urgency || 'Now', note: note || '',
@@ -478,10 +517,11 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
         photo: cleanPhoto(photo), customerRating: null, shareToken: null,
         // FixIt Protect is on unless the customer turned it off; the terms are fixed at booking time.
         cover: protect === false ? null : { name: COVER.name, fee: COVER.fee, limit: COVER.limit, days: COVER.days },
-        followUpOf: followUpOf || null
+        followUpOf: followUpOf || null,
+        forOther: other // { name, phone, code } when booked for someone without the app
       };
       state.jobs.push(job);
-      log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}${job.cover ? ' (protected)' : ''}${followUpOf ? `, free follow-up for #${followUpOf}` : ''}` });
+      log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}${job.cover ? ' (protected)' : ''}${followUpOf ? `, free follow-up for #${followUpOf}` : ''}${other ? `, booked for ${callName(other.name)} (no app)` : ''}` });
       const first = providerId ? findProvider(providerId) : (match(trade, lat, lng, exclude)[0] || {}).p;
       if (first) offer(job, first); else noneFree(job);
       onChange();
@@ -491,11 +531,12 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
     function offer(job, prov) {
       const d = km(prov, job.loc);
       job.offeredTo = prov.id;
-      job.offerExpires = now() + OFFER_SECONDS * 1000;
+      job.offerExpires = now() + offerSeconds * 1000;
+      job.reminded = false;
       job.distKm = d; job.etaMin = etaMin(d);
       touch(job, 'offered');
       // Provider sees distance and area only, not the exact pin, until they accept.
-      push(prov.phone, 'New job request', `${job.trade}, ${job.area}, ${d.toFixed(1)} km away. ${OFFER_SECONDS}s to accept.`, { jobId: job.id });
+      push(prov.phone, 'New job request', `${job.trade}, ${job.area}, ${d.toFixed(1)} km away.${job.forOther ? ' Booked for someone without the app: you call them.' : ''} ${offerSeconds / 60} min to accept.`, { jobId: job.id });
       push(job.customerPhone, 'Request sent', `Asking ${short(prov.name)} (${d.toFixed(1)} km away).`, { jobId: job.id });
     }
 
@@ -511,7 +552,13 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       job.providerId = prov.id; job.offeredTo = null; job.offerExpires = null;
       job.trail = [[prov.lat, prov.lng]];
       touch(job, 'onway');
-      push(job.customerPhone, `${short(prov.name)} is on the way`, `About ${job.etaMin} min away. Track them live in the app.`, { jobId: job.id });
+      const o = job.forOther, mobile = o && /^\+2677/.test(o.phone);
+      push(job.customerPhone, `${short(prov.name)} is on the way`, o
+        ? `About ${job.etaMin} min away. ${mobile ? `We are texting ${callName(o.name)} the safety code ${o.code}` : `Call ${callName(o.name)} with the safety code ${o.code}`}: ${short(prov.name)} will say it at the door and call ${phoneText(o.phone)} when close.`
+        : `About ${job.etaMin} min away. Track them live in the app.`, { jobId: job.id });
+      // Plain letters only, so it fits one standard text message.
+      const booker = ((state.users[job.customerPhone] || {}).name || job.customerName || '').split(' ')[0];
+      if (o) textOther(job, `FixIt: ${short(prov.name)}, a verified ${noun(job.trade)}, is coming${booker ? `, booked by ${booker}` : ''}. At your door they will say ${o.code}. Only open for that code. ${short(prov.name)}: ${phoneText(prov.phone)}`, true);
       onChange();
       return { ok: true, msg: 'Accepted. Navigate to the customer.' };
     }
@@ -527,10 +574,20 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       return { ok: true };
     }
 
-    // Call on a timer: offers older than OFFER_SECONDS move to the next nearest provider.
+    // Call on a timer: a reminder when REMIND_SECONDS are left, then unanswered offers move to the next nearest provider.
     function expireOffers() {
+      state.jobs.filter((j) => j.status === 'offered' && j.offerExpires && !j.reminded && j.offerExpires > now() && j.offerExpires - now() <= REMIND_SECONDS * 1000)
+        .forEach((j) => {
+          j.reminded = true;
+          const p = findProvider(j.offeredTo);
+          if (p) push(p.phone, 'Still waiting for you', `${j.trade}, ${j.area}. ${Math.ceil((j.offerExpires - now()) / 60000)} min left to accept.`, { jobId: j.id });
+        });
       state.jobs.filter((j) => j.status === 'offered' && j.offerExpires && j.offerExpires <= now())
-        .forEach((j) => decline(j.id, j.offeredTo, 'did not answer in time'));
+        .forEach((j) => {
+          const p = findProvider(j.offeredTo);
+          if (p) push(p.phone, 'Request passed on', `You did not answer in ${offerSeconds / 60} min, so the ${noun(j.trade)} job in ${j.area} went to the next nearest provider.`, { jobId: j.id });
+          decline(j.id, j.offeredTo, 'did not answer in time');
+        });
     }
 
     function arrive(jobId, providerId, auto) {
@@ -581,8 +638,13 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       if (!job || job.customerPhone !== norm(phone) || !['offered', 'onway', 'unmatched'].includes(job.status)) return { ok: false };
       const pid = job.providerId || job.offeredTo;
       job.offeredTo = null; job.trail = []; job.shareToken = null;
+      const wasComing = job.status === 'onway';
       touch(job, 'cancelled');
       if (pid) push(findProvider(pid).phone, 'Job cancelled', `The customer cancelled #${job.id}.`, { jobId: job.id });
+      if (wasComing && job.forOther) {
+        const booker = ((state.users[job.customerPhone] || {}).name || '').split(' ')[0];
+        textOther(job, `FixIt: the ${noun(job.trade)} visit${booker ? ` booked by ${booker}` : ''} is cancelled. Nobody from FixIt is coming for it.`, false);
+      }
       onChange();
       return { ok: true };
     }
@@ -844,7 +906,7 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
         if (outcome === 'claim_paid') { c.claim.status = 'paid'; c.claim.amount = Math.min(Math.round(Number(amount) || c.claim.amount), job.cover.limit); } else c.claim.status = 'declined';
       }
       if (outcome === 'redo' && job) {
-        const f = createJob({ phone: job.customerPhone, trade: job.trade, lat: job.loc.lat, lng: job.loc.lng, landmark: job.landmark, urgency: 'Today', note: `Free follow-up for #${job.id}: ${c.details}`.slice(0, 280), protect: true, followUpOf: job.id, exclude: [c.providerId] });
+        const f = createJob({ phone: job.customerPhone, trade: job.trade, lat: job.loc.lat, lng: job.loc.lng, landmark: job.landmark, urgency: 'Today', note: `Free follow-up for #${job.id}: ${c.details}`.slice(0, 280), protect: true, followUpOf: job.id, exclude: [c.providerId], forOther: job.forOther ? { name: job.forOther.name, phone: job.forOther.phone, consent: true } : null });
         c.followUpJobId = f.id;
       }
       const words = CASE_OUTCOMES[outcome] + (outcome === 'claim_paid' ? ` (P${c.claim.amount})` : '');
@@ -879,7 +941,7 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
         if (j.customerPhone === phone) {
           if (['offered', 'onway', 'unmatched'].includes(j.status)) touch(j, 'cancelled');
           j.customerPhone = 'deleted'; j.customerName = null; j.note = ''; j.landmark = '';
-          j.loc = { lat: coarse(j.loc.lat), lng: coarse(j.loc.lng) }; j.trail = []; j.photo = null; j.shareToken = null;
+          j.loc = { lat: coarse(j.loc.lat), lng: coarse(j.loc.lng) }; j.trail = []; j.photo = null; j.shareToken = null; j.forOther = null;
         }
       });
       state.cases.forEach((c) => { if (c.customerPhone === phone) { c.customerPhone = 'deleted'; c.customerName = null; c.photo = null; } });
@@ -889,14 +951,14 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
     }
 
     return {
-      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS, LICENSED, COVER, CASE_REASONS, CASE_OUTCOMES,
+      state, TRADES, SERVICES, CATEGORIES, URGENCY, PLACES, OFFER_SECONDS: offerSeconds, LICENSED, COVER, CASE_REASONS, CASE_OUTCOMES,
       api: {
         consent, updateLocation, setOnline, nearby, match, profile, registerProvider, updateProviderProfile, createJob, accept, decline, expireOffers,
         arrive, markDone, rate, rateCustomer, cancel, track, shareTrip, sharedTrip, verifyProvider, advanceApplication, rejectProvider, applicationStatus, exportData, deleteAccount,
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
         openCase, confirmNoProblem, replyToCase, resolveCase, canReport, caseFor, findCase,
-        findProvider, findJob, label, short, norm, km, etaMin, placeName, noun
+        findProvider, findJob, label, short, callName, norm, km, etaMin, placeName, noun
       }
     };
   }
@@ -909,6 +971,8 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
 <script>
 {
 const C = FixItCore;
+// "14:05": minutes and seconds left on an offer
+const mmss = (sec) => { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // The provider application as the applicant sees it: a step tracker, or the reason it was declined.
 function appCard(p) {
@@ -1220,7 +1284,7 @@ function jobView(j, s) {
   let body = '';
   if (j.status === 'offered') {
     const left = Math.max(0, Math.ceil((j.offerExpires - Date.now()) / 1000));
-    body = `<div class="meta">Asking ${esc(A.short(p.name))} &middot; ${j.distKm.toFixed(1)} km away</div><div class="big">Waiting ${left}s</div><div class="meta">If they don't answer, we ask the next-nearest ${esc(sv.noun)}.</div><button class="cta danger" data-a="cancel">Cancel request</button>`;
+    body = `<div class="meta">Asking ${esc(A.short(p.name))} &middot; ${j.distKm.toFixed(1)} km away</div><div class="big">Waiting &middot; ${mmss(left)} left</div><div class="meta">Providers are often busy on a job, so each one has up to ${engine.OFFER_SECONDS / 60} minutes to answer. If they don't, we ask the next-nearest ${esc(sv.noun)}.</div><button class="cta danger" data-a="cancel">Cancel request</button>`;
   } else if (j.status === 'onway') {
     body = `<div class="meta">${esc(A.short(p.name))} is on the way</div><div class="big">${j.etaMin} min</div><div class="meta">${j.distKm.toFixed(1)} km away</div>`;
   } else if (j.status === 'arrived') {
@@ -1321,7 +1385,7 @@ const prov = {
     this.host.innerHTML = `<div class="notch"><span>${clock()}</span><span>${p.online || trip ? '<span class="gps">&#9679; GPS</span> ' : ''}4G</span></div>
       ${s.toast ? `<div class="toast" role="status"><b>${esc(s.toast.title)}</b><br>${esc(s.toast.body)}</div>` : ''}
       <div class="ab">${main}</div>
-      ${offer && !trip ? `<div class="offer" role="alertdialog" aria-label="New request"><div style="display:flex;justify-content:space-between"><span class="pill or">New request</span><b>${Math.ceil(left)}s to answer</b></div>
+      ${offer && !trip ? `<div class="offer" role="alertdialog" aria-label="New request"><div style="display:flex;justify-content:space-between"><span class="pill or">New request</span><b>${mmss(left)} to answer</b></div>
         <div class="big" style="margin-top:6px">${esc(offer.trade)} &middot; ${offer.distKm.toFixed(1)} km</div><div class="meta">${esc(offer.area)} &middot; ${esc(offer.urgency)} &middot; about ${offer.etaMin} min drive</div>
         ${offer.note ? `<div class="quote">&ldquo;${esc(offer.note)}&rdquo;</div>` : ''}<div class="timer"><i style="width:${(left / engine.OFFER_SECONDS * 100).toFixed(0)}%"></i></div>
         <div class="meta">Exact address shown after you accept.</div>

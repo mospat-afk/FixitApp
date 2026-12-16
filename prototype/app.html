@@ -173,7 +173,7 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       <ol>
         <li><b>Customer:</b> log in, tick the terms, then choose <b>Use my location</b> (or refuse it and set your pin by hand on the map).</li>
         <li>Pick <b>Plumber</b>, add a landmark and a photo if you like, then open <b>Kabo's</b> profile and book him.</li>
-        <li><b>Kabo's phone:</b> the request shows the area and distance, not the address. Accept within 30 seconds, or let it run out and watch the job move to the next nearest plumber on the operations map.</li>
+        <li><b>Kabo's phone:</b> the request shows the area and distance, not the address. Kabo has 15 minutes to accept, because tradespeople are often busy on a job. Accept, or skip the wait and watch the job move to the next nearest plumber on the operations map.</li>
         <li>Watch Kabo drive to the pin on both phones and the map. Arrival is detected within 80 m. Try <b>Share my trip</b> on the customer's job screen.</li>
         <li>Tap <b>Job done</b> as Kabo and rate each other. Then try Account: download your data, offer your services (verify yourself on the operations panel), or delete the account.</li>
       </ol>
@@ -227,6 +227,8 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
 <script>
 {
 const C = FixItCore;
+// "14:05": minutes and seconds left on an offer
+const mmss = (sec) => { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // The provider application as the applicant sees it: a step tracker, or the reason it was declined.
 function appCard(p) {
@@ -538,7 +540,7 @@ function jobView(j, s) {
   let body = '';
   if (j.status === 'offered') {
     const left = Math.max(0, Math.ceil((j.offerExpires - Date.now()) / 1000));
-    body = `<div class="meta">Asking ${esc(A.short(p.name))} &middot; ${j.distKm.toFixed(1)} km away</div><div class="big">Waiting ${left}s</div><div class="meta">If they don't answer, we ask the next-nearest ${esc(sv.noun)}.</div><button class="cta danger" data-a="cancel">Cancel request</button>`;
+    body = `<div class="meta">Asking ${esc(A.short(p.name))} &middot; ${j.distKm.toFixed(1)} km away</div><div class="big">Waiting &middot; ${mmss(left)} left</div><div class="meta">Providers are often busy on a job, so each one has up to ${engine.OFFER_SECONDS / 60} minutes to answer. If they don't, we ask the next-nearest ${esc(sv.noun)}.</div><button class="cta danger" data-a="cancel">Cancel request</button>`;
   } else if (j.status === 'onway') {
     body = `<div class="meta">${esc(A.short(p.name))} is on the way</div><div class="big">${j.etaMin} min</div><div class="meta">${j.distKm.toFixed(1)} km away</div>`;
   } else if (j.status === 'arrived') {
@@ -639,7 +641,7 @@ const prov = {
     this.host.innerHTML = `<div class="notch"><span>${clock()}</span><span>${p.online || trip ? '<span class="gps">&#9679; GPS</span> ' : ''}4G</span></div>
       ${s.toast ? `<div class="toast" role="status"><b>${esc(s.toast.title)}</b><br>${esc(s.toast.body)}</div>` : ''}
       <div class="ab">${main}</div>
-      ${offer && !trip ? `<div class="offer" role="alertdialog" aria-label="New request"><div style="display:flex;justify-content:space-between"><span class="pill or">New request</span><b>${Math.ceil(left)}s to answer</b></div>
+      ${offer && !trip ? `<div class="offer" role="alertdialog" aria-label="New request"><div style="display:flex;justify-content:space-between"><span class="pill or">New request</span><b>${mmss(left)} to answer</b></div>
         <div class="big" style="margin-top:6px">${esc(offer.trade)} &middot; ${offer.distKm.toFixed(1)} km</div><div class="meta">${esc(offer.area)} &middot; ${esc(offer.urgency)} &middot; about ${offer.etaMin} min drive</div>
         ${offer.note ? `<div class="quote">&ldquo;${esc(offer.note)}&rdquo;</div>` : ''}<div class="timer"><i style="width:${(left / engine.OFFER_SECONDS * 100).toFixed(0)}%"></i></div>
         <div class="meta">Exact address shown after you accept.</div>
