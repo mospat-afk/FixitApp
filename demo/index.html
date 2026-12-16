@@ -366,12 +366,12 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const PANE = { c: 'customer', p: 'provider', o: 'ops' };
     const GO = { customer: 'Open customer', provider: "Open Kabo's phone", ops: 'Open operations' };
     if (now < 0) {
-      $('nextN').textContent = 'All 10 steps done'; $('nextT').textContent = 'Explore freely, or start over'; $('nextD').textContent = '';
+      $('nextN').textContent = `All ${STEPS.length} steps done`; $('nextT').textContent = 'Explore freely, or start over'; $('nextD').textContent = '';
       $('nextGo').hidden = true;
     } else {
-      const [w, t, d] = STEPS[now], want = now === 7 && pane === 'provider' ? (state.providers.some((p) => p.status === 'pending') ? 'ops' : 'provider') : PANE[w];
-      $('nextN').textContent = `Step ${now + 1} of 8 · ${WHO[w]}`; $('nextT').textContent = t; $('nextD').textContent = d;
-      $('nextGo').hidden = !tabs() || want === pane; $('nextGo').textContent = GO[want]; $('nextGo').dataset.to = want;
+      const [w, t, d] = STEPS[now], applying = w === 'o' && !state.providers.some((p) => p.status === 'pending'), want = applying ? 'provider' : PANE[w]; // apply on the provider phone first, then approve
+      $('nextN').textContent = `Step ${now + 1} of ${STEPS.length} · ${applying ? 'New provider' : WHO[w]}`; $('nextT').textContent = t; $('nextD').textContent = d;
+      $('nextGo').hidden = !tabs() || want === pane; $('nextGo').textContent = applying ? 'Open provider' : GO[want]; $('nextGo').dataset.to = want;
     }
     const kaboOffer = state.jobs.some((j) => j.status === 'offered' && j.offeredTo === KABO);
     const need = {

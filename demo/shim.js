@@ -106,6 +106,26 @@
     try { Object.defineProperty(navigator, 'permissions', { configurable: true, get: () => permissions }); } catch (_) {}
   }
 
+  // ---------------------------------------------------------------- calls and texts
+  // The sample people have made-up numbers that could belong to someone, so the demo never dials or texts them.
+  if (!LIVE) {
+    const realOpen = window.open.bind(window);
+    let note = null, timer = 0;
+    window.open = (url, ...rest) => {
+      if (!/^(tel|sms):/i.test(String(url))) return realOpen(url, ...rest);
+      if (!note) {
+        note = document.createElement('div');
+        note.setAttribute('role', 'status');
+        note.style.cssText = 'position:fixed;left:16px;right:16px;top:16px;z-index:99999;background:#0f1b2a;color:#fff;border-radius:12px;padding:14px 16px;font:600 15px/1.4 Roboto,Arial,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3);pointer-events:none';
+        document.body.appendChild(note);
+      }
+      note.textContent = 'Demo: calls are switched off. In the live app this rings the other person.';
+      note.style.display = 'block';
+      clearTimeout(timer); timer = setTimeout(() => { note.style.display = 'none'; }, 4000);
+      return null;
+    };
+  }
+
   // ---------------------------------------------------------------- map tiles
   const ROADS = [
     [[-24.55, 25.975], [-24.566, 25.965], [-24.612, 25.938], [-24.655, 25.91], [-24.69, 25.903], [-24.72, 25.9]],

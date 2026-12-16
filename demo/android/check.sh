@@ -7,14 +7,10 @@ adb logcat -c
 adb shell cmd connectivity airplane-mode enable || true   # the demo must work offline
 adb shell am start -W -n bw.fixit.demo/.MainActivity
 sleep 100
-adb exec-out screencap -p > "$C/1-customer.png"
-W=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); X=${W%x*}; Y=${W#*x}; echo "screen ${X}x${Y}"
-adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml > "$C/ui.xml" || true
-tap() { # centre of the first node whose text starts with $1
-  read -r a b c d < <(tr '>' '\n' < "$C/ui.xml" | grep -m1 "text=\"$1" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
-  [ -n "${d:-}" ] && adb shell input tap $(((a+c)/2)) $(((b+d)/2)) && echo "tapped $1"
-}
-tap Provider; sleep 25; adb exec-out screencap -p > "$C/2-provider.png"
-tap Operations; sleep 6; adb exec-out screencap -p > "$C/3-operations.png"
-adb logcat -d | grep -E 'chromium|AndroidRuntime|bw.fixit' | tail -80 > "$C/log.txt"
+adb exec-out screencap -p > "$C/1-start.png"
+tap() { adb shell input tap "$1" "$2"; sleep "$3"; }  # positions for a 1080x2400 screen (pixel_6 profile)
+tap 541 2043 20; adb exec-out screencap -p > "$C/2-customer-home.png"
+tap 541 200 25; adb exec-out screencap -p > "$C/3-provider.png"
+tap 883 200 8; adb exec-out screencap -p > "$C/4-operations.png"
+adb logcat -d | grep -E 'E AndroidRuntime|bw.fixit|I chromium' | tail -60 > "$C/log.txt"
 adb shell pidof bw.fixit.demo && echo "still running"
