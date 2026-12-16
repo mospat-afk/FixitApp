@@ -82,6 +82,17 @@ if (ADMIN) {
   em = await call('GET', '/api/me', null, E);
   ok(em.json.provider.verified && em.json.provider.checks.includes('Licence checked'), 'verified with checks');
   ok((await call('POST', '/api/provider/online', { online: true }, E)).status === 200, 'goes online after approval');
+  // in-app ads: added by the team, shown to the right audience, views and taps counted
+  const added = await admin('POST', '/admin/ads', { advertiser: 'Smoke Test Hardware', headline: 'Trade prices on fittings', audience: 'customers', cpm: 40, cpc: 2 });
+  ok(added.status === 201, 'admin adds an ad');
+  const ad = added.json.ads.find((a) => a.advertiser === 'Smoke Test Hardware');
+  ok((await call('GET', '/api/ads', null, C)).json.some((a) => a.id === ad.id), 'customer sees the ad');
+  ok(!(await call('GET', '/api/ads', null, E)).json.some((a) => a.id === ad.id), 'a provider does not see a customer ad');
+  ok((await call('POST', `/api/ads/${ad.id}/view`, {}, C)).status === 200 && (await call('POST', `/api/ads/${ad.id}/tap`, {}, C)).status === 200, 'view and tap recorded');
+  const st = (await admin('GET', '/admin/ads')).json.ads.find((a) => a.id === ad.id);
+  ok(st.views === 1 && st.taps === 1 && st.earned === 2.04, 'ad earnings: 1 view and 1 tap = P2.04');
+  ok((await admin('POST', `/admin/ads/${ad.id}/pause`)).json.ok && !(await call('GET', '/api/ads', null, C)).json.some((a) => a.id === ad.id), 'paused ad hidden');
+  ok((await call('POST', `/api/ads/${ad.id}/view`, {}, C)).status === 404, 'paused ad takes no views');
 } else console.log('skip - admin flow (pass the ADMIN_TOKEN as the second argument)');
 const exp = await call('GET', '/api/me/export', null, C); ok(exp.status === 200, 'export data');
 const web = await fetch(B + '/'); ok(web.status === 200, 'root responds ' + web.headers.get('content-type'));

@@ -41,8 +41,8 @@ class AppState extends ChangeNotifier {
   Cover? cover;
   List<QueryReason> queryReasons = [];
 
-  /// How long each provider has to answer a request (server setting, never under 15 minutes).
-  int offerMinutes = 15;
+  /// How long each provider has to answer a request (server setting, never under 5 minutes).
+  int offerMinutes = 5;
   List<String> categories = [];
   List<Job> activeJobs = [];
   List<Job> history = [];
@@ -395,6 +395,17 @@ class AppState extends ChangeNotifier {
   Future<List<NearbyDot>> nearby({String? trade}) async {
     final list = await api.get('/api/nearby', {'lat': myLocation.latitude, 'lng': myLocation.longitude, 'trade': trade});
     return (list as List).whereType<Map<String, dynamic>>().map(NearbyDot.fromJson).toList();
+  }
+
+  /// Ads for this person (customer or provider). [trade] puts ads for that service first.
+  Future<List<Ad>> ads({String? trade}) async {
+    final list = await api.get('/api/ads', {if (trade != null) 'trade': trade});
+    return (list as List).whereType<Map<String, dynamic>>().map(Ad.fromJson).toList();
+  }
+
+  /// Counts an ad as seen or tapped. Never blocks the screen: a failure only loses one count.
+  void adEvent(String id, String kind) {
+    api.post('/api/ads/${Uri.encodeComponent(id)}/$kind').catchError((_) => null);
   }
 
   /// Providers near the job: [at] is the job's pin when booking for someone else, otherwise the customer's own.

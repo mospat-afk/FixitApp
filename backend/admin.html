@@ -46,6 +46,10 @@ dt{color:var(--mute)}dd{margin:0}
 .reject{display:grid;gap:8px;margin-top:10px}
 .empty{background:#fff;border:1px dashed #c9d2db;border-radius:14px;padding:20px;color:var(--mute);margin-top:12px}
 table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14px}
+select{font:inherit;border:1px solid #c9d2db;border-radius:9px;padding:8px 10px;width:100%;background:#fff}
+.adform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;margin-top:10px}
+.adform label{font-size:13.5px;color:var(--mute);display:grid;gap:3px}
+.swatch{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
 th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{color:var(--mute);font-weight:600}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;display:none}
 </style>
@@ -60,7 +64,7 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
   const $ = (id) => document.getElementById(id);
   const DOC_NAMES = { idPhoto: 'Omang photo', selfie: 'Selfie', licencePhoto: 'Licence photo' };
   let token = sessionStorage.getItem('fixit-admin') || '';
-  let apps = [], queries = [], reviews = { providers: [], customers: [] }, filter = 'pending', rejecting = null;
+  let apps = [], queries = [], ads = { ads: [], views: 0, taps: 0, earned: 0 }, reviews = { providers: [], customers: [] }, filter = 'pending', rejecting = null;
   const shown = {}; // id -> { doc: dataUrl }
 
   const toast = (t) => { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => (el.style.display = 'none'), 2600); };
@@ -84,7 +88,7 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
 
   async function load() {
     try {
-      [apps, queries, reviews] = await Promise.all([call('/admin/applications'), call('/admin/queries'), call('/admin/reviews')]);
+      [apps, queries, reviews, ads] = await Promise.all([call('/admin/applications'), call('/admin/queries'), call('/admin/reviews'), call('/admin/ads')]);
       render();
     } catch (e) { if (e.message !== 'forbidden') toast(e.message); }
   }
@@ -150,6 +154,27 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
       <h2>Customer queries (${queries.filter((q) => q.status === 'open').length} open)</h2>
       <div class="mute">Problems customers reported, with any FixIt Protect claim. Read the provider's reply before deciding. A decision other than "not upheld" counts against the provider; two, or one upheld safety report, put them under review.</div>
       ${queries.length ? queries.map(queryCard).join('') : '<div class="empty">No customer queries.</div>'}
+      <h2>In-app ads (${ads.ads.filter((a) => a.active).length} live)</h2>
+      <div class="mute">Ads show on the customer and provider home screens and while a customer waits for an answer, never on an offer, a trip or a report. A view counts once per person per 30 minutes. Earned is views ÷ 1,000 × the rate per 1,000 views, plus taps × the rate per tap.</div>
+      ${ads.ads.length ? `<table style="margin-top:10px"><tr><th>Advertiser</th><th>Shown to</th><th>Views</th><th>Taps</th><th>Earned</th><th></th></tr>
+        ${rows(ads.ads, (a) => `<tr><td><span class="swatch" style="background:${esc(a.color)}"></span><b>${esc(a.advertiser)}</b>${a.sample ? ' <span class="tag pending">sample</span>' : ''}<div class="mute">${esc(a.headline)} · P${esc(a.cpm)} per 1,000 views, P${esc(a.cpc)} per tap</div></td>
+          <td>${esc(a.audience)}${a.trades.length ? '<div class="mute">' + esc(a.trades.join(', ')) + ' first</div>' : ''}</td><td>${esc(a.views)}</td><td>${esc(a.taps)}</td><td>P${esc(a.earned.toFixed(2))}</td>
+          <td><button data-ad="${esc(a.id)}" data-adact="${a.active ? 'pause' : 'resume'}">${a.active ? 'Pause' : 'Resume'}</button></td></tr>`)}
+        <tr><th>Total</th><th></th><th>${esc(ads.views)}</th><th>${esc(ads.taps)}</th><th>P${esc(ads.earned.toFixed(2))}</th><th></th></tr></table>`
+      : '<div class="empty">No ads yet. Add the first advertiser below.</div>'}
+      <form class="card" id="adForm"><b>Add an ad</b>
+        <div class="adform">
+          <label>Advertiser<input name="advertiser" maxlength="40" required></label>
+          <label>Headline<input name="headline" maxlength="70" required></label>
+          <label>Details<input name="body" maxlength="140"></label>
+          <label>Button<input name="cta" maxlength="20" placeholder="Learn more"></label>
+          <label>Shown to<select name="audience"><option value="customers">Customers</option><option value="providers">Providers</option></select></label>
+          <label>Advertiser phone (optional)<input name="phone" inputmode="tel" placeholder="71 234 567"></label>
+          <label>Website, https:// (optional)<input name="url" type="url" placeholder="https://"></label>
+          <label>Pula per 1,000 views<input name="cpm" type="number" min="0" step="1" required></label>
+          <label>Pula per tap<input name="cpc" type="number" min="0" step="0.5" required></label>
+        </div>
+        <div class="acts"><button class="pri">Publish ad</button></div></form>
       <h2>Under review after low ratings</h2>
       ${reviews.providers.length + reviews.customers.length ? `<table><tr><th>Who</th><th>Name</th><th>Phone</th><th>Ratings of 2 or less</th></tr>
         ${rows(reviews.providers, (p) => `<tr><td>Provider · ${esc(p.trade)}</td><td>${esc(p.name)}</td><td>${esc(p.phone)}</td><td>${esc(p.lowRatings)}</td></tr>`)}
@@ -184,6 +209,12 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
       } catch (err) { if (err.message !== 'forbidden') toast(err.message); b.disabled = false; }
       return;
     }
+    if (b.dataset.adact) {
+      b.disabled = true;
+      try { await call(`/admin/ads/${encodeURIComponent(b.dataset.ad)}/${b.dataset.adact}`, { method: 'POST', body: '{}' }); await load(); }
+      catch (err) { if (err.message !== 'forbidden') toast(err.message); b.disabled = false; }
+      return;
+    }
     const { act, id } = b.dataset;
     if (!act) return;
     if (act === 'reject') { rejecting = id; render(); document.querySelector('textarea[name=reason]')?.focus(); return; }
@@ -197,6 +228,13 @@ th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line)}th{co
   });
 
   document.addEventListener('submit', async (e) => {
+    if (e.target.id === 'adForm') {
+      e.preventDefault();
+      const body = Object.fromEntries(new FormData(e.target));
+      try { await call('/admin/ads', { method: 'POST', body: JSON.stringify(body) }); toast('Ad published. It shows in the app now.'); await load(); }
+      catch (err) { if (err.message !== 'forbidden') toast(err.message); }
+      return;
+    }
     const f = e.target.closest('form[data-reject]');
     if (!f) return;
     e.preventDefault();

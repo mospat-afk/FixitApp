@@ -37,13 +37,13 @@ details.tour li{margin:4px 0}
 .tabs .dot[hidden]{display:none}
 @media(min-width:1180px){.tabs{display:none}}
 .stage{max-width:1320px;margin:0 auto;padding:20px 16px 28px;display:grid;gap:24px}
-@media(min-width:1180px){.stage{grid-template-columns:330px 330px minmax(0,1fr)}.panel{display:block!important}}
+@media(min-width:1180px){.stage{grid-template-columns:340px 340px minmax(0,1fr)}.panel{display:block!important}}
 .panel{display:none}.panel.on{display:block}
 .panel>h2{font-size:20px;margin:0 0 2px;line-height:1.2}
 .panel>.who{color:var(--mute);font-size:14px;margin:0 0 14px}
 
 /* phones */
-.sp{width:310px;height:640px;margin:0 auto;border-radius:44px;background:#11161c;padding:12px;box-shadow:0 18px 40px -18px #000a}
+.sp{width:min(100%,340px);height:min(640px,82dvh);min-height:480px;margin:0 auto;border-radius:44px;background:#11161c;padding:12px;box-shadow:0 18px 40px -18px #000a}
 .scr{height:100%;border-radius:34px;overflow:hidden;background:#fff;color:#0f1b2a;display:flex;flex-direction:column;position:relative;font-size:15px}
 .notch{height:26px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font-size:12px;font-weight:700;flex:none}
 .notch .gps{color:#1a73e8}
@@ -70,6 +70,10 @@ details.tour li{margin:4px 0}
 .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:12px}
 .chk input{width:20px;height:20px;flex:none;margin-top:2px}
 .card{background:#f4f7fa;border-radius:14px;padding:12px;margin-top:10px;font-size:14px}
+.adslot{margin-top:12px}.adcard{display:flex;gap:10px;align-items:center;width:100%;text-align:left;border-radius:14px;padding:9px 10px;border:1px solid;font:inherit;color:inherit;cursor:pointer}
+.adcard i{width:34px;height:34px;border-radius:10px;flex:none;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800}
+.adcard small{display:block;font-size:11px;color:#5b6876;font-weight:600}.adcard b{font-size:13.5px;line-height:1.2;display:block}.adcard em{font-style:normal;font-size:12.5px;display:block;margin-top:3px}
+.adcard span.go{flex:none;color:#fff;border-radius:9px;padding:6px 8px;font-size:12px;font-weight:700}
 .seg{display:flex;background:#eef2f5;border-radius:10px;padding:3px}
 .seg button{flex:1;border:0;background:none;border-radius:8px;padding:7px 0;font-weight:600;font-size:13.5px;color:#0f1b2a;min-height:38px}
 .seg button.on{background:#fff;box-shadow:0 1px 3px #0002}
@@ -173,7 +177,7 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       <ol>
         <li><b>Customer:</b> log in, tick the terms, then choose <b>Use my location</b> (or refuse it and set your pin by hand on the map).</li>
         <li>Pick <b>Plumber</b>, add a landmark and a photo if you like, then open <b>Kabo's</b> profile and book him.</li>
-        <li><b>Kabo's phone:</b> the request shows the area and distance, not the address. Kabo has 15 minutes to accept, because tradespeople are often busy on a job. Accept, or skip the wait and watch the job move to the next nearest plumber on the operations map.</li>
+        <li><b>Kabo's phone:</b> the request shows the area and distance, not the address. Kabo has 5 minutes to accept. Accept, or skip the wait and watch the job move to the next nearest plumber on the operations map.</li>
         <li>Watch Kabo drive to the pin on both phones and the map. Arrival is detected within 80 m. Try <b>Share my trip</b> on the customer's job screen.</li>
         <li>Tap <b>Job done</b> as Kabo and rate each other. Then try Account: download your data, offer your services (verify yourself on the operations panel), or delete the account.</li>
       </ol>
@@ -214,6 +218,7 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
         <h3>Jobs</h3><div id="jobs"></div>
         <h3>Waiting for verification</h3><div id="pending"></div>
         <h3>Under review</h3><div id="reviews"></div>
+        <h3>In-app ads</h3><div id="ads"></div>
       </div>
       <div>
         <h3>Live event log</h3>
@@ -256,10 +261,10 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
   ];
   const SEARCH_RADIUS_KM = 15;
   // How long a provider has to answer a request. Tradespeople are often busy on a job and slow to look at their
-  // phone, so never less than 15 minutes. A reminder goes out when REMIND_SECONDS are left.
-  const MIN_OFFER_MINUTES = 15;
+  // phone: 5 minutes, never less. A reminder goes out when REMIND_SECONDS are left.
+  const MIN_OFFER_MINUTES = 5;
   const OFFER_SECONDS = MIN_OFFER_MINUTES * 60;
-  const REMIND_SECONDS = 5 * 60;
+  const REMIND_SECONDS = 2 * 60;
   const ARRIVE_KM = 0.08;
   const CITY_KMH = 28;
   const LOW_RATINGS_FOR_REVIEW = 3; // three ratings of 2 or below trigger a review, both ways
@@ -364,6 +369,22 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
     return st;
   }
 
+  // ---------- in-app advertising ----------
+  // Ads are a second income line: local businesses pay per 1,000 views (cpm, in pula) and per tap (cpc).
+  // Sample ads are made-up businesses for the demo and for testing. The live server shows them only with SAMPLE_ADS=1.
+  // Ads never appear on safety screens (an incoming offer, a trip, a report): only on home screens and while waiting.
+  const AD_AUDIENCES = ['customers', 'providers'];
+  const AD_COLORS = ['#1F6FB2', '#0F8A5F', '#B4531A', '#7A3FA0', '#9A6B00', '#0E7C86'];
+  const SAMPLE_ADS = [
+    { advertiser: 'Mmila Paint Co.', headline: 'Summer repaint? 10% off 20 L interior white', body: 'Show this ad at the counter. Colour matching while you wait.', cta: 'See offer', audience: 'customers', trades: ['Painter'], icon: 'paint', color: '#1F6FB2' },
+    { advertiser: 'Letsatsi Solar Geysers', headline: 'Hot water through load-shedding', body: 'Solar geysers supplied and fitted, with a free site visit in Gaborone.', cta: 'Book a visit', audience: 'customers', trades: ['Plumber', 'Electrician'], icon: 'solar', color: '#9A6B00' },
+    { advertiser: 'Tshimo Garden Centre', headline: 'Seedlings, compost and shade cloth', body: 'Free delivery in Gaborone on orders over P300.', cta: 'Shop now', audience: 'customers', trades: ['Gardener'], icon: 'garden', color: '#0F8A5F' },
+    { advertiser: 'Thebe Tools & Hardware', headline: 'Trade prices for verified FixIt pros', body: 'Pipes, fittings, cable and fixings. Show your FixIt profile at the till.', cta: 'Get trade price', audience: 'providers', trades: [], icon: 'tools', color: '#B4531A' },
+    { advertiser: 'Kopano Tool Hire', headline: 'Tile cutter or drain snake for the day', body: 'Hire by the day, collect from Broadhurst from 7 am.', cta: 'See prices', audience: 'providers', trades: [], icon: 'hire', color: '#7A3FA0' }
+  ];
+  // Example rates for the demo, not real prices: set each advertiser's own rates when you sell the space.
+  const AD_EXAMPLE_RATES = { cpm: 40, cpc: 2 };
+
   // ---------- geo helpers ----------
   const rad = (d) => (d * Math.PI) / 180;
   function km(a, b) {
@@ -389,6 +410,8 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
     const COVER = Object.assign({}, COVER_DEFAULTS, opts.cover || {});
     state.cases = state.cases || [];
     state.nextCaseId = state.nextCaseId || 101;
+    state.ads = state.ads || [];
+    state.nextAdId = state.nextAdId || 1;
 
     const norm = (ph) => {
       let s = String(ph || '').replace(/[^\d+]/g, '');
@@ -925,6 +948,72 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       return { ok: true, case: c };
     }
 
+    // ---------- in-app advertising ----------
+    const seenAds = new Map(); // adId:phone -> last counted view; a view counts once per person per 30 minutes
+    function addAd(a, sample) {
+      a = a || {};
+      const rate = (v, dflt) => (v == null || v === '' ? dflt : Math.max(0, Number(v) || 0));
+      const text = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+      const ad = {
+        id: 'ad' + state.nextAdId, advertiser: text(a.advertiser, 40), headline: text(a.headline, 70), body: text(a.body, 140), cta: text(a.cta, 20) || 'Learn more',
+        audience: AD_AUDIENCES.includes(a.audience) ? a.audience : 'customers', trades: (Array.isArray(a.trades) ? a.trades : []).filter((t) => TRADES.includes(t)),
+        phone: a.phone ? norm(a.phone) : null, url: /^https:\/\/[^\s]+$/.test(String(a.url || '')) ? String(a.url).slice(0, 200) : null,
+        icon: text(a.icon, 12) || 'shop', color: AD_COLORS.includes(a.color) ? a.color : AD_COLORS[(state.nextAdId - 1) % AD_COLORS.length],
+        cpm: rate(a.cpm, AD_EXAMPLE_RATES.cpm), cpc: rate(a.cpc, AD_EXAMPLE_RATES.cpc),
+        sample: !!sample, active: true, views: 0, taps: 0, createdAt: now()
+      };
+      if (ad.advertiser.length < 2 || ad.headline.length < 4) return { ok: false, msg: 'An ad needs an advertiser and a headline.' };
+      if (ad.phone && !/^\+267\d{7,8}$/.test(ad.phone)) return { ok: false, msg: 'Enter a Botswana phone number for the advertiser, or leave it empty.' };
+      state.nextAdId++;
+      state.ads.push(ad);
+      log({ type: 'ads', message: `Ad ${ad.id} live for ${ad.audience}: ${ad.advertiser}` });
+      onChange();
+      return { ok: true, ad };
+    }
+    if (opts.sampleAds && !state.ads.some((a) => a.sample)) SAMPLE_ADS.forEach((a) => addAd(a, true));
+    const adView = (a) => ({ id: a.id, advertiser: a.advertiser, headline: a.headline, body: a.body, cta: a.cta, phone: a.phone, url: a.url, icon: a.icon, color: a.color, sample: a.sample });
+    // Ads for one person: customers or providers, with ads for their own trade (or the service they are waiting on) first.
+    function adsFor(phone, trade) {
+      const prov = state.providers.find((p) => p.phone === norm(phone));
+      const audience = prov ? 'providers' : 'customers';
+      const want = trade || (prov && prov.trade);
+      return state.ads.filter((a) => a.active && a.audience === audience)
+        .map((a, i) => [a, (want && a.trades.includes(want) ? -100 : 0) + i])
+        .sort((x, y) => x[1] - y[1]).map(([a]) => adView(a));
+    }
+    function adSeen(id, phone) {
+      const a = state.ads.find((x) => x.id === id);
+      if (!a || !a.active) return { ok: false };
+      const key = id + ':' + norm(phone), t = now(), last = seenAds.get(key);
+      if (last !== undefined && t - last < 30 * 60e3) return { ok: true, counted: false };
+      seenAds.set(key, t);
+      if (seenAds.size > 100000) seenAds.clear();
+      a.views++;
+      onChange();
+      return { ok: true, counted: true };
+    }
+    function adTapped(id) {
+      const a = state.ads.find((x) => x.id === id);
+      if (!a || !a.active) return { ok: false };
+      a.taps++;
+      log({ type: 'ads', message: `Ad tap: ${a.advertiser} (${a.taps} taps)` });
+      onChange();
+      return { ok: true };
+    }
+    function setAdActive(id, active) {
+      const a = state.ads.find((x) => x.id === id);
+      if (!a) return false;
+      a.active = !!active;
+      log({ type: 'ads', message: `Ad ${a.id} ${a.active ? 'live' : 'paused'}: ${a.advertiser}` });
+      onChange();
+      return true;
+    }
+    const adEarned = (a) => Math.round((a.views / 1000 * a.cpm + a.taps * a.cpc) * 100) / 100;
+    function adStats() {
+      const ads = state.ads.map((a) => Object.assign(adView(a), { audience: a.audience, trades: a.trades, active: a.active, views: a.views, taps: a.taps, cpm: a.cpm, cpc: a.cpc, earned: adEarned(a) }));
+      return { ads, views: ads.reduce((n, a) => n + a.views, 0), taps: ads.reduce((n, a) => n + a.taps, 0), earned: Math.round(ads.reduce((n, a) => n + a.earned, 0) * 100) / 100 };
+    }
+
     function exportData(phone) {
       phone = norm(phone);
       return {
@@ -958,12 +1047,13 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
         openCase, confirmNoProblem, replyToCase, resolveCase, canReport, caseFor, findCase,
+        addAd, adsFor, adSeen, adTapped, setAdActive, adStats,
         findProvider, findJob, label, short, callName, norm, km, etaMin, placeName, noun
       }
     };
   }
 
-  const exported = { createEngine, seed, COVER_DEFAULTS, CASE_REASONS, CASE_OUTCOMES, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, PLACES, km };
+  const exported = { createEngine, seed, SAMPLE_ADS, AD_EXAMPLE_RATES, COVER_DEFAULTS, CASE_REASONS, CASE_OUTCOMES, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, PLACES, km };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   else root.FixItCore = exported;
 })(typeof window !== 'undefined' ? window : this);
@@ -1057,6 +1147,23 @@ function mapPoint(e, el) {
 /* ---------------- engine ---------------- */
 let engine, A, events = [], phones = {}, pending = false;
 const CUST = '+26774000003', KABO = 'p1';
+// In-app ads: one strip that turns every 6 s (made-up sample businesses). Views are counted by the engine.
+const AD_TURN = 6000, adOpen = new Set();
+function adCard(phone, trade) {
+  const list = A.adsFor(phone, trade);
+  if (!list.length) return '';
+  const a = list[Math.floor(Date.now() / AD_TURN) % list.length];
+  setTimeout(() => A.adSeen(a.id, phone)); // counted after drawing, once per person per 30 minutes
+  return `<button class="adcard" data-ad="${esc(a.id)}" style="background:${a.color}14;border-color:${a.color}44"><i style="background:${a.color}">${esc(a.advertiser[0])}</i>
+    <span style="flex:1"><small>Sponsored &middot; sample &middot; ${esc(a.advertiser)}</small><b>${esc(a.headline)}</b>${adOpen.has(a.id) ? `<em>${esc(a.body)}</em>` : ''}</span><span class="go" style="background:${a.color}">${esc(a.cta)}</span></button>`;
+}
+const adStrip = (phone, trade) => `<div class="adslot" data-ph="${esc(phone)}" data-tr="${esc(trade || '')}">${adCard(phone, trade)}</div>`;
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.adcard'); if (!b) return;
+  A.adTapped(b.dataset.ad); adOpen.add(b.dataset.ad);
+  const slot = b.closest('.adslot'); slot.innerHTML = adCard(slot.dataset.ph, slot.dataset.tr || null);
+});
+setInterval(() => document.querySelectorAll('.adslot').forEach((s) => { const h = adCard(s.dataset.ph, s.dataset.tr || null); if (s.innerHTML !== h) s.innerHTML = h; }), AD_TURN);
 function onPush(to, msg) { const d = phones[to]; if (d) d.toast(msg); }
 function refresh() {
   if (pending) return; pending = true;
@@ -1127,6 +1234,7 @@ const cust = {
         ${mapBox(170, { vb: view([me], 1.55, 4.5), tap: 'pin', marks: [...dots.map((d) => ({ kind: 'dot', lat: d.lat, lng: d.lng, color: CAT_COLOR[svcOf(d.trade).cat] })), { kind: s.gps ? 'me' : 'pin', ...me }], cap: `${dots.length} pros online nearby · shown to about 500 m`, label: 'Providers near you' })}
         <p class="meta" style="margin:4px 0 0">Tap the map to move your pin.</p>
         ${live.map(jobCard).join('')}
+        ${adStrip(CUST)}
         <h3 style="font-size:19px;margin-top:12px">What do you need?</h3>
         ${C.CATEGORIES.map((cat) => `<div class="cat">${esc(cat)}</div><div class="grid">${C.SERVICES.filter((x) => x.cat === cat).map((x) => `<button class="tile" data-a="trade" data-v="${esc(x.name)}">${icon(cat, CAT_COLOR[cat])}${esc(x.name)}</button>`).join('')}</div>`).join('')}`;
     } else if (s.screen === 'request') {
@@ -1284,7 +1392,7 @@ function jobView(j, s) {
   let body = '';
   if (j.status === 'offered') {
     const left = Math.max(0, Math.ceil((j.offerExpires - Date.now()) / 1000));
-    body = `<div class="meta">Asking ${esc(A.short(p.name))} &middot; ${j.distKm.toFixed(1)} km away</div><div class="big">Waiting &middot; ${mmss(left)} left</div><div class="meta">Providers are often busy on a job, so each one has up to ${engine.OFFER_SECONDS / 60} minutes to answer. If they don't, we ask the next-nearest ${esc(sv.noun)}.</div><button class="cta danger" data-a="cancel">Cancel request</button>`;
+    body = `<div class="meta">Asking ${esc(A.short(p.name))} &middot; ${j.distKm.toFixed(1)} km away</div><div class="big">Waiting &middot; ${mmss(left)} left</div><div class="meta">Providers are often busy on a job, so each one has up to ${engine.OFFER_SECONDS / 60} minutes to answer. If they don't, we ask the next-nearest ${esc(sv.noun)}.</div>${adStrip(CUST, j.trade)}<button class="cta danger" data-a="cancel">Cancel request</button>`;
   } else if (j.status === 'onway') {
     body = `<div class="meta">${esc(A.short(p.name))} is on the way</div><div class="big">${j.etaMin} min</div><div class="meta">${j.distKm.toFixed(1)} km away</div>`;
   } else if (j.status === 'arrived') {
@@ -1371,6 +1479,7 @@ const prov = {
         ${mapBox(190, { vb: view([p], 1.45, 3), marks: p.online ? [{ kind: 'me', lat: p.lat, lng: p.lng }] : [], cap: p.online ? 'Waiting for nearby jobs' : 'Location sharing is off', label: 'Your position' })}
         ${doneJob ? `<div class="card">Job #${doneJob.id} is done. Live location sharing has stopped.<br><b>How was ${esc((doneJob.customerName || 'the customer').split(' ')[0])}?</b><div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-a="ratec" data-v="${doneJob.id}:${n}" aria-label="${n} stars">${n}&#9733;</button>`).join('')}</div><div class="meta" style="margin-top:6px">Only the FixIt team sees this. Three low ratings lead to a review.</div></div>` : ''}
         <div class="stats"><div><b>${p.rating.toFixed(1)}&#9733;</b>${p.ratingCount} ratings</div><div><b>P${p.fee}</b>call-out</div><div><b>${jobs.filter((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status)).length}</b>jobs today</div></div>
+        ${adStrip('+26772000002', p.trade)}
         <p class="meta">While you're online, FixIt sees your location so it can send you the nearest jobs. Customers see only a rough area until you accept. Going offline stops sharing.</p>`;
     } else if (s.tab === 'jobs') {
       const mine = jobs.filter((j) => j.providerId === KABO).reverse();
@@ -1444,7 +1553,11 @@ function renderOps() {
   }).join('')}</tbody></table>` : '<p class="empty">Nobody waiting. Apply from the customer app: Account, Become a provider.</p>';
   const rp = st.providers.filter((p) => p.underReview), rc = Object.values(st.users).filter((u) => u.underReview);
   document.getElementById('reviews').innerHTML = rp.length || rc.length ? [...rp.map((p) => `<div class="kpi" style="margin-bottom:6px">Provider ${esc(p.name)}: ${p.lowRatings} ratings of 2 or below</div>`), ...rc.map((u) => `<div class="kpi" style="margin-bottom:6px">Customer ${esc(u.name || 'unknown')}: ${u.lowRatings} ratings of 2 or below</div>`)].join('') : '<p class="empty">No one. Three ratings of 2 or below, either way, put a person here.</p>';
-  const TAG = { push: 'Push', engine: 'Engine', review: 'Review' };
+  const ad = A.adStats();
+  document.getElementById('ads').innerHTML = `<div class="kpi" style="margin-bottom:6px">${ad.views} views &middot; ${ad.taps} taps &middot; P${ad.earned.toFixed(2)} at example rates (P${C.AD_EXAMPLE_RATES.cpm} per 1,000 views, P${C.AD_EXAMPLE_RATES.cpc} per tap)</div>
+    <table class="stack"><thead><tr><th>Advertiser</th><th>Shown to</th><th>Views</th><th>Taps</th></tr></thead><tbody>${ad.ads.map((a) => `<tr><td>${esc(a.advertiser)}</td><td>${esc(a.audience)}</td><td>${a.views}</td><td>${a.taps}</td></tr>`).join('')}</tbody></table>
+    <p class="meta">Sample ads from made-up businesses.</p>`;
+  const TAG = { push: 'Push', engine: 'Engine', review: 'Review', ads: 'Ads' };
   document.getElementById('log').innerHTML = events.length ? events.slice(0, 80).map((e) => `<li><span class="tag t-${e.type}">${TAG[e.type] || e.type}</span><span>${esc(e.message)}</span></li>`).join('') : '<li><span></span><span class="empty">Nothing yet. Log in on the customer app.</span></li>';
 }
 document.querySelector('.ops').addEventListener('click', (e) => {
@@ -1473,7 +1586,7 @@ function dots() {
 /* ---------------- boot ---------------- */
 function boot() {
   events = []; phones = {};
-  engine = C.createEngine({ log: (e) => events.unshift(Object.assign({ at: Date.now() }, e)), push: onPush, onChange: refresh });
+  engine = C.createEngine({ sampleAds: true, log: (e) => events.unshift(Object.assign({ at: Date.now() }, e)), push: onPush, onChange: refresh });
   A = engine.api;
   cust.reset(); prov.reset(); renderOps(); dots();
 }

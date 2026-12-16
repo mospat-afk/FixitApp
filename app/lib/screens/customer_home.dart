@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 import '../models.dart';
 import '../state/app_state.dart';
+import '../ui/ad_banner.dart';
 import '../ui/map_view.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -112,7 +113,9 @@ class _HomeTabState extends State<HomeTab> {
         const SizedBox(height: 6),
         const Muted('Tap the map to move your pin.', size: 12.5),
         for (final j in live) ...[const SizedBox(height: 10), ActiveJobCard(job: j)],
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
+        const AdBanner(),
+        const SizedBox(height: 14),
         const Text('What do you need?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         for (final cat in s.categories) ...[
           SectionTitle(cat, top: 14),

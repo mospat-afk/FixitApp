@@ -10,6 +10,7 @@ import '../config.dart';
 import '../models.dart';
 import '../services/location_service.dart';
 import '../state/app_state.dart';
+import '../ui/ad_banner.dart';
 import '../ui/map_view.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -228,6 +229,8 @@ class _Home extends StatelessWidget {
         const SizedBox(width: 8),
         Expanded(child: _Stat(priceLabel(p.fee, p.price), 'your price')),
       ]),
+      const SizedBox(height: 14),
+      AdBanner(trade: p.trade),
       const SizedBox(height: 12),
       const Muted(
         "While you're online, FixIt sees your location so it can send you the nearest jobs. Customers see only a rough area until you accept. Going offline stops sharing.",
@@ -250,7 +253,7 @@ class _Stat extends StatelessWidget {
       );
 }
 
-/// An incoming request: area and distance only, with at least 15 minutes to answer (providers are often busy on a job).
+/// An incoming request: area and distance only, with 5 minutes to answer (the server's OFFER_MINUTES).
 class OfferSheet extends StatefulWidget {
   const OfferSheet({super.key, required this.job});
   final Job job;

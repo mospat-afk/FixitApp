@@ -424,3 +424,25 @@ String countdown(Duration d) {
   return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
 }
 
+
+/// An in-app ad from a local business. [sample] ads are made-up businesses for the demo.
+class Ad {
+  Ad.fromJson(Map<String, dynamic> j)
+      : id = _s(j['id']),
+        advertiser = _s(j['advertiser']),
+        headline = _s(j['headline']),
+        body = _s(j['body']),
+        cta = _s(j['cta'], 'Learn more'),
+        phone = j['phone'] as String?,
+        url = j['url'] as String?,
+        icon = _s(j['icon'], 'shop'),
+        color = _s(j['color'], '#1F6FB2'),
+        sample = j['sample'] == true;
+
+  final String id, advertiser, headline, body, cta, icon, color;
+  final String? phone, url;
+  final bool sample;
+
+  /// '#1F6FB2' as a Color value.
+  int get colorValue => 0xFF000000 | (RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(color) ? int.parse(color.substring(1), radix: 16) : 0x1F6FB2);
+}

@@ -30,27 +30,27 @@ test('three low ratings from providers put a customer under review', () => {
   assert.ok(e.state.users['+26774000020'].underReview);
 });
 
-test('the nearest free provider gets 15 minutes, a reminder, then the offer moves on', () => {
+test('the nearest free provider gets 5 minutes, a reminder, then the offer moves on', () => {
   let t = 0;
   const pushes = [];
   const e = createEngine({ now: () => t, push: (to, m) => pushes.push({ to, title: m.title, body: m.body }) });
   const j = e.api.createJob({ phone: '74000030', trade: 'Plumber', lat: -24.669, lng: 25.971 });
   assert.strictEqual(j.offeredTo, 'p1'); // Kabo is closest to Tlokweng
-  assert.strictEqual(j.offerExpires, 15 * 60000);
-  assert.ok(pushes.some((p) => p.title === 'New job request' && /15 min to accept/.test(p.body)));
-  t = 9 * 60000; e.api.expireOffers();
-  assert.strictEqual(j.offeredTo, 'p1', 'still his after 9 minutes');
+  assert.strictEqual(j.offerExpires, 5 * 60000);
+  assert.ok(pushes.some((p) => p.title === 'New job request' && /5 min to accept/.test(p.body)));
+  t = 2.5 * 60000; e.api.expireOffers();
+  assert.strictEqual(j.offeredTo, 'p1', 'still his after 2.5 minutes');
   assert.ok(!pushes.some((p) => p.title === 'Still waiting for you'), 'no reminder yet');
-  t = 10 * 60000; e.api.expireOffers(); e.api.expireOffers();
-  assert.strictEqual(pushes.filter((p) => p.title === 'Still waiting for you').length, 1, 'one reminder with 5 minutes left');
-  assert.ok(/5 min left/.test(pushes.find((p) => p.title === 'Still waiting for you').body));
-  t = 15 * 60000 + 1000; e.api.expireOffers();
+  t = 3 * 60000; e.api.expireOffers(); e.api.expireOffers();
+  assert.strictEqual(pushes.filter((p) => p.title === 'Still waiting for you').length, 1, 'one reminder with 2 minutes left');
+  assert.ok(/2 min left/.test(pushes.find((p) => p.title === 'Still waiting for you').body));
+  t = 5 * 60000 + 1000; e.api.expireOffers();
   assert.notStrictEqual(j.offeredTo, 'p1');
   assert.strictEqual(j.status, 'offered');
   assert.ok(pushes.some((p) => p.title === 'Request passed on' && p.to === '+26772000002'), 'Kabo is told it moved on');
   // the window can be longer, never shorter
-  assert.strictEqual(createEngine({ offerMinutes: 5 }).OFFER_SECONDS, 15 * 60);
-  assert.strictEqual(createEngine({ offerMinutes: 20 }).OFFER_SECONDS, 20 * 60);
+  assert.strictEqual(createEngine({ offerMinutes: 2 }).OFFER_SECONDS, 5 * 60);
+  assert.strictEqual(createEngine({ offerMinutes: 10 }).OFFER_SECONDS, 10 * 60);
 });
 
 test('arrival is detected within 80 m and the trail is deleted after rating', () => {
@@ -250,3 +250,28 @@ test('the person booked for gets a text when a provider accepts, and if it is ca
   assert.strictEqual(j4.forOther.sms, 'off');
 });
 
+
+test('ads: sample ads only when asked, by audience, trade first, views counted once per 30 minutes', () => {
+  let t = 0;
+  assert.strictEqual(createEngine({}).api.adsFor('+26774000003').length, 0, 'no sample ads unless switched on');
+  const e = createEngine({ sampleAds: true, now: () => t });
+  const forCustomer = e.api.adsFor('+26774000003', 'Gardener');
+  assert.ok(forCustomer.length >= 3 && forCustomer.every((a) => a.sample));
+  assert.strictEqual(forCustomer[0].advertiser, 'Tshimo Garden Centre', 'the ad for the service being booked comes first');
+  const forKabo = e.api.adsFor('+26772000002');
+  assert.ok(forKabo.length >= 2 && !forKabo.some((a) => forCustomer.some((c) => c.id === a.id)), 'providers see their own ads');
+  const id = forCustomer[0].id;
+  e.api.adSeen(id, '74000003'); e.api.adSeen(id, '74000003');
+  t = 31 * 60000; e.api.adSeen(id, '74000003');
+  e.api.adTapped(id);
+  const row = e.api.adStats().ads.find((a) => a.id === id);
+  assert.strictEqual(row.views, 2);
+  assert.strictEqual(row.taps, 1);
+  assert.strictEqual(row.earned, Math.round((2 / 1000 * row.cpm + row.cpc) * 100) / 100);
+  e.api.setAdActive(id, false);
+  assert.ok(!e.api.adsFor('+26774000003').some((a) => a.id === id), 'a paused ad is not shown');
+  assert.ok(!e.api.adSeen(id, '74000004').ok);
+  const r = e.api.addAd({ advertiser: 'A real shop', headline: 'Open late on Fridays', audience: 'providers', cpm: 0, cpc: 0, url: 'javascript:alert(1)' });
+  assert.ok(r.ok && r.ad.cpm === 0 && r.ad.url === null && !r.ad.sample);
+  assert.ok(!e.api.addAd({ advertiser: 'X', headline: '' }).ok);
+});

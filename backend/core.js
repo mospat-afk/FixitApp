@@ -30,10 +30,10 @@
   ];
   const SEARCH_RADIUS_KM = 15;
   // How long a provider has to answer a request. Tradespeople are often busy on a job and slow to look at their
-  // phone, so never less than 15 minutes. A reminder goes out when REMIND_SECONDS are left.
-  const MIN_OFFER_MINUTES = 15;
+  // phone: 5 minutes, never less. A reminder goes out when REMIND_SECONDS are left.
+  const MIN_OFFER_MINUTES = 5;
   const OFFER_SECONDS = MIN_OFFER_MINUTES * 60;
-  const REMIND_SECONDS = 5 * 60;
+  const REMIND_SECONDS = 2 * 60;
   const ARRIVE_KM = 0.08;
   const CITY_KMH = 28;
   const LOW_RATINGS_FOR_REVIEW = 3; // three ratings of 2 or below trigger a review, both ways
@@ -138,6 +138,22 @@
     return st;
   }
 
+  // ---------- in-app advertising ----------
+  // Ads are a second income line: local businesses pay per 1,000 views (cpm, in pula) and per tap (cpc).
+  // Sample ads are made-up businesses for the demo and for testing. The live server shows them only with SAMPLE_ADS=1.
+  // Ads never appear on safety screens (an incoming offer, a trip, a report): only on home screens and while waiting.
+  const AD_AUDIENCES = ['customers', 'providers'];
+  const AD_COLORS = ['#1F6FB2', '#0F8A5F', '#B4531A', '#7A3FA0', '#9A6B00', '#0E7C86'];
+  const SAMPLE_ADS = [
+    { advertiser: 'Mmila Paint Co.', headline: 'Summer repaint? 10% off 20 L interior white', body: 'Show this ad at the counter. Colour matching while you wait.', cta: 'See offer', audience: 'customers', trades: ['Painter'], icon: 'paint', color: '#1F6FB2' },
+    { advertiser: 'Letsatsi Solar Geysers', headline: 'Hot water through load-shedding', body: 'Solar geysers supplied and fitted, with a free site visit in Gaborone.', cta: 'Book a visit', audience: 'customers', trades: ['Plumber', 'Electrician'], icon: 'solar', color: '#9A6B00' },
+    { advertiser: 'Tshimo Garden Centre', headline: 'Seedlings, compost and shade cloth', body: 'Free delivery in Gaborone on orders over P300.', cta: 'Shop now', audience: 'customers', trades: ['Gardener'], icon: 'garden', color: '#0F8A5F' },
+    { advertiser: 'Thebe Tools & Hardware', headline: 'Trade prices for verified FixIt pros', body: 'Pipes, fittings, cable and fixings. Show your FixIt profile at the till.', cta: 'Get trade price', audience: 'providers', trades: [], icon: 'tools', color: '#B4531A' },
+    { advertiser: 'Kopano Tool Hire', headline: 'Tile cutter or drain snake for the day', body: 'Hire by the day, collect from Broadhurst from 7 am.', cta: 'See prices', audience: 'providers', trades: [], icon: 'hire', color: '#7A3FA0' }
+  ];
+  // Example rates for the demo, not real prices: set each advertiser's own rates when you sell the space.
+  const AD_EXAMPLE_RATES = { cpm: 40, cpc: 2 };
+
   // ---------- geo helpers ----------
   const rad = (d) => (d * Math.PI) / 180;
   function km(a, b) {
@@ -163,6 +179,8 @@
     const COVER = Object.assign({}, COVER_DEFAULTS, opts.cover || {});
     state.cases = state.cases || [];
     state.nextCaseId = state.nextCaseId || 101;
+    state.ads = state.ads || [];
+    state.nextAdId = state.nextAdId || 1;
 
     const norm = (ph) => {
       let s = String(ph || '').replace(/[^\d+]/g, '');
@@ -699,6 +717,72 @@
       return { ok: true, case: c };
     }
 
+    // ---------- in-app advertising ----------
+    const seenAds = new Map(); // adId:phone -> last counted view; a view counts once per person per 30 minutes
+    function addAd(a, sample) {
+      a = a || {};
+      const rate = (v, dflt) => (v == null || v === '' ? dflt : Math.max(0, Number(v) || 0));
+      const text = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
+      const ad = {
+        id: 'ad' + state.nextAdId, advertiser: text(a.advertiser, 40), headline: text(a.headline, 70), body: text(a.body, 140), cta: text(a.cta, 20) || 'Learn more',
+        audience: AD_AUDIENCES.includes(a.audience) ? a.audience : 'customers', trades: (Array.isArray(a.trades) ? a.trades : []).filter((t) => TRADES.includes(t)),
+        phone: a.phone ? norm(a.phone) : null, url: /^https:\/\/[^\s]+$/.test(String(a.url || '')) ? String(a.url).slice(0, 200) : null,
+        icon: text(a.icon, 12) || 'shop', color: AD_COLORS.includes(a.color) ? a.color : AD_COLORS[(state.nextAdId - 1) % AD_COLORS.length],
+        cpm: rate(a.cpm, AD_EXAMPLE_RATES.cpm), cpc: rate(a.cpc, AD_EXAMPLE_RATES.cpc),
+        sample: !!sample, active: true, views: 0, taps: 0, createdAt: now()
+      };
+      if (ad.advertiser.length < 2 || ad.headline.length < 4) return { ok: false, msg: 'An ad needs an advertiser and a headline.' };
+      if (ad.phone && !/^\+267\d{7,8}$/.test(ad.phone)) return { ok: false, msg: 'Enter a Botswana phone number for the advertiser, or leave it empty.' };
+      state.nextAdId++;
+      state.ads.push(ad);
+      log({ type: 'ads', message: `Ad ${ad.id} live for ${ad.audience}: ${ad.advertiser}` });
+      onChange();
+      return { ok: true, ad };
+    }
+    if (opts.sampleAds && !state.ads.some((a) => a.sample)) SAMPLE_ADS.forEach((a) => addAd(a, true));
+    const adView = (a) => ({ id: a.id, advertiser: a.advertiser, headline: a.headline, body: a.body, cta: a.cta, phone: a.phone, url: a.url, icon: a.icon, color: a.color, sample: a.sample });
+    // Ads for one person: customers or providers, with ads for their own trade (or the service they are waiting on) first.
+    function adsFor(phone, trade) {
+      const prov = state.providers.find((p) => p.phone === norm(phone));
+      const audience = prov ? 'providers' : 'customers';
+      const want = trade || (prov && prov.trade);
+      return state.ads.filter((a) => a.active && a.audience === audience)
+        .map((a, i) => [a, (want && a.trades.includes(want) ? -100 : 0) + i])
+        .sort((x, y) => x[1] - y[1]).map(([a]) => adView(a));
+    }
+    function adSeen(id, phone) {
+      const a = state.ads.find((x) => x.id === id);
+      if (!a || !a.active) return { ok: false };
+      const key = id + ':' + norm(phone), t = now(), last = seenAds.get(key);
+      if (last !== undefined && t - last < 30 * 60e3) return { ok: true, counted: false };
+      seenAds.set(key, t);
+      if (seenAds.size > 100000) seenAds.clear();
+      a.views++;
+      onChange();
+      return { ok: true, counted: true };
+    }
+    function adTapped(id) {
+      const a = state.ads.find((x) => x.id === id);
+      if (!a || !a.active) return { ok: false };
+      a.taps++;
+      log({ type: 'ads', message: `Ad tap: ${a.advertiser} (${a.taps} taps)` });
+      onChange();
+      return { ok: true };
+    }
+    function setAdActive(id, active) {
+      const a = state.ads.find((x) => x.id === id);
+      if (!a) return false;
+      a.active = !!active;
+      log({ type: 'ads', message: `Ad ${a.id} ${a.active ? 'live' : 'paused'}: ${a.advertiser}` });
+      onChange();
+      return true;
+    }
+    const adEarned = (a) => Math.round((a.views / 1000 * a.cpm + a.taps * a.cpc) * 100) / 100;
+    function adStats() {
+      const ads = state.ads.map((a) => Object.assign(adView(a), { audience: a.audience, trades: a.trades, active: a.active, views: a.views, taps: a.taps, cpm: a.cpm, cpc: a.cpc, earned: adEarned(a) }));
+      return { ads, views: ads.reduce((n, a) => n + a.views, 0), taps: ads.reduce((n, a) => n + a.taps, 0), earned: Math.round(ads.reduce((n, a) => n + a.earned, 0) * 100) / 100 };
+    }
+
     function exportData(phone) {
       phone = norm(phone);
       return {
@@ -732,12 +816,13 @@
         jobsFor: (phone) => state.jobs.filter((j) => j.customerPhone === norm(phone)),
         jobsForProvider: (pid) => state.jobs.filter((j) => j.providerId === pid || j.offeredTo === pid),
         openCase, confirmNoProblem, replyToCase, resolveCase, canReport, caseFor, findCase,
+        addAd, adsFor, adSeen, adTapped, setAdActive, adStats,
         findProvider, findJob, label, short, callName, norm, km, etaMin, placeName, noun
       }
     };
   }
 
-  const exported = { createEngine, seed, COVER_DEFAULTS, CASE_REASONS, CASE_OUTCOMES, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, PLACES, km };
+  const exported = { createEngine, seed, SAMPLE_ADS, AD_EXAMPLE_RATES, COVER_DEFAULTS, CASE_REASONS, CASE_OUTCOMES, TRADES, SERVICES, CATEGORIES, URGENCY, LICENSED, PLACES, km };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   else root.FixItCore = exported;
 })(typeof window !== 'undefined' ? window : this);

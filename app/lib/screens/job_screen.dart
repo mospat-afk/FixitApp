@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../models.dart';
 import '../state/app_state.dart';
+import '../ui/ad_banner.dart';
 import '../ui/map_view.dart';
 import '../ui/theme.dart';
 import '../ui/widgets.dart';
@@ -135,6 +136,7 @@ class _JobScreenState extends State<JobScreen> {
         _Progress(step: j.step),
         const SizedBox(height: 12),
         ..._status(j),
+        if (j.status == 'offered') ...[const SizedBox(height: 14), AdBanner(trade: j.trade)],
         if (j.forOther case final o?) ...[
           const SizedBox(height: 12),
           ForOtherCard(job: j, other: o, onCall: () => _call(o.phone ?? '')),

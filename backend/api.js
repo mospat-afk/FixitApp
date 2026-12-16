@@ -140,7 +140,7 @@
           (err) => { log({ type: 'sms', message: `Could not text ${who}: ${String((err && err.message) || err).slice(0, 200)}` }); done('failed'); });
     }
 
-    const engine = createEngine({ state, push, log, sms, onChange: broadcast, cover: opts.cover, offerMinutes: opts.offerMinutes });
+    const engine = createEngine({ state, push, log, sms, onChange: broadcast, cover: opts.cover, offerMinutes: opts.offerMinutes, sampleAds: opts.sampleAds });
 
     // ---------- login by one-time code ----------
     // Sign-ins are kept in state (hashed on the server), so a restart does not log everyone out.
@@ -255,6 +255,9 @@
           const r = A.resolveCase(m[1], { outcome: body.outcome, note: body.note, amount: body.amount });
           return r.ok ? ok(200, { ok: true }) : ok(400, { error: r.msg });
         }
+        if (path === '/admin/ads' && !post) return ok(200, A.adStats());
+        if (path === '/admin/ads' && post) { const r = A.addAd(body, false); return r.ok ? ok(201, A.adStats()) : ok(400, { error: r.msg }); }
+        if (post && (m = path.match(/^\/admin\/ads\/(ad\d+)\/(pause|resume)$/))) return ok(200, { ok: A.setAdActive(m[1], m[2] === 'resume') });
         if (path === '/admin/state') return ok(200, state);
         return ok(404, { error: 'not found' });
       }
@@ -279,6 +282,11 @@
       if (method === 'GET' && path === '/api/me/export') return ok(200, A.exportData(phone));
       if (method === 'DELETE' && path === '/api/me') { A.deleteAccount(phone); for (const [k, v] of Object.entries(sessions)) if (v && v.phone === phone) delete sessions[k]; onSave(); return ok(200, { ok: true }); }
 
+      if (method === 'GET' && path === '/api/ads') return ok(200, A.adsFor(phone, q('trade')));
+      if ((m = path.match(/^\/api\/ads\/(ad\d+)\/(view|tap)$/)) && method === 'POST') {
+        const r = m[2] === 'view' ? A.adSeen(m[1], phone) : A.adTapped(m[1]);
+        return r.ok ? ok(200, { ok: true }) : ok(404, { error: 'This ad has ended.' });
+      }
       if (method === 'GET' && path === '/api/nearby') return ok(200, A.nearby(Number(q('lat')), Number(q('lng')), q('trade') || null));
       if (method === 'GET' && path === '/api/match') {
         const list = A.match(q('trade'), Number(q('lat')), Number(q('lng')));

@@ -7,8 +7,9 @@
  *   ADMIN_TOKEN=change-me               admin endpoints (header X-Admin-Token)
  *   DATA_FILE=./data.json               swap for PostgreSQL + PostGIS before launch
  *   NODE_ENV=production                 production settings
- *   OFFER_MINUTES=15                    how long each provider has to answer a request before it goes to the next nearest. Never less than 15
+ *   OFFER_MINUTES=5                     how long each provider has to answer a request before it goes to the next nearest. Never less than 5
  *   SHOW_CODES=1|0                      show login codes on screen, or not. Default: shown only while no SMS gateway is set
+ *   SAMPLE_ADS=1                        show the five made-up sample ads (for testing). Default: off; add real ads in /admin
  *   SAMPLE_DATA=on|off                  the 28 sample providers on a new data file. Default: off once an SMS gateway is set
  *
  * SMS, to real phone numbers: login codes, and the text to someone without a smartphone that a customer booked for
@@ -145,6 +146,7 @@ const api = createApi({
   sendCode: SMS ? (phone, code) => SMS.send(phone, code) : null,
   sendText: SMS ? (phone, text) => SMS.text(phone, text) : null,
   offerMinutes: Number(process.env.OFFER_MINUTES) || undefined,
+  sampleAds: process.env.SAMPLE_ADS === '1',
   isSample: (phone) => SAMPLE_PHONES.has(phone),
   hashToken: (t) => crypto.createHash('sha256').update(t).digest('hex'),
   publicUrl: process.env.PUBLIC_URL || null,

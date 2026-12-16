@@ -44,9 +44,17 @@ void main() {
   });
 
   test('countdowns show minutes and seconds', () {
-    expect(countdown(const Duration(minutes: 15)), '15:00');
+    expect(countdown(const Duration(minutes: 5)), '5:00');
     expect(countdown(const Duration(seconds: 65)), '1:05');
     expect(countdown(const Duration(seconds: -3)), '0:00');
+  });
+
+  test('ads read from the server', () {
+    final ad = Ad.fromJson({'id': 'ad1', 'advertiser': 'Mmila Paint Co.', 'headline': '10% off', 'color': '#0F8A5F', 'sample': true});
+    expect(ad.colorValue, 0xFF0F8A5F);
+    expect(ad.cta, 'Learn more');
+    expect(ad.sample, isTrue);
+    expect(Ad.fromJson({'id': 'ad2', 'color': 'bad'}).colorValue, 0xFF1F6FB2);
   });
 
   test('a job booked for someone without a smartphone', () {

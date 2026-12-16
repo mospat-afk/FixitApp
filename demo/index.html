@@ -44,13 +44,13 @@ main{max-width:1480px;margin:0 auto;padding:18px 20px 30px}
 .tour .who{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:0 6px;margin-right:4px;vertical-align:1px}
 .who.c{background:#e3effa;color:#174ea6}.who.p{background:#ffe9db;color:#a6460f}.who.o{background:#e6ecef;color:#33414f}
 .note{font-size:13px;color:var(--mute);margin-top:12px}
-.phone{width:376px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.phone{width:364px;max-width:100%;display:flex;flex-direction:column;align-items:center;gap:8px}
 .ptitle{display:flex;gap:6px;align-items:center;font-weight:800;font-size:15px;min-height:36px;flex-wrap:wrap;justify-content:center}
 .ptabs{display:flex;gap:4px;background:var(--card);border-radius:999px;padding:3px}
 .ptabs button{border:0;background:transparent;color:var(--ink);border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;min-height:36px}
 .ptabs button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.device{position:relative;width:376px;height:772px;border-radius:46px;background:#0b121b;padding:12px;box-shadow:0 18px 40px -18px rgba(15,27,42,.55)}
-.screen{position:relative;width:352px;height:748px;border-radius:36px;overflow:hidden;background:#fff}
+.device{position:relative;width:100%;height:min(764px,82dvh);min-height:520px;border-radius:46px;background:#0b121b;padding:12px;box-shadow:0 18px 40px -18px rgba(15,27,42,.55)}
+.screen{position:relative;width:100%;height:100%;border-radius:36px;overflow:hidden;background:#fff}
 .screen iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 .screen iframe.off{visibility:hidden;pointer-events:none}
 .loading{position:absolute;inset:0;display:grid;place-items:center;background:#6da9d2;color:#fff;font-weight:800;text-align:center;padding:24px;transition:opacity .4s}
@@ -69,7 +69,7 @@ main{max-width:1480px;margin:0 auto;padding:18px 20px 30px}
 .app{display:grid;gap:4px;padding:10px 0;border-top:1px solid var(--line)}
 .app:first-of-type{border-top:0;padding-top:0}
 .app .row{display:flex;gap:6px;flex-wrap:wrap}
-.app button,.jobs button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 10px;font-weight:700;font-size:14px;min-height:38px}
+.app button,.jobs button,#ads button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:6px 10px;font-weight:700;font-size:14px;min-height:38px}
 .app button.go{background:var(--ok);border-color:var(--ok);color:#fff}
 .app button.bad{color:var(--bad)}
 .steps{display:flex;gap:3px;margin:2px 0}.steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--ok)}
@@ -82,7 +82,10 @@ main{max-width:1480px;margin:0 auto;padding:18px 20px 30px}
 #log{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto;font-size:13.5px;display:grid;gap:4px}
 #log li{display:flex;gap:8px}
 #log em{font-style:normal;font-size:11.5px;font-weight:800;border-radius:6px;padding:0 6px;background:var(--card);flex:none;height:fit-content;margin-top:2px}
-#log em.push{background:#ffe9db;color:#a6460f}#log em.login{background:#e3effa;color:#174ea6}#log em.sms{background:#e6f4ea;color:#137333}
+#log em.push{background:#ffe9db;color:#a6460f}#log em.login{background:#e3effa;color:#174ea6}#log em.sms{background:#e6f4ea;color:#137333}#log em.ads{background:#efe6f7;color:#6a2e91}
+.adrow{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.adrow:first-of-type{border-top:0}.adrow i{width:12px;height:12px;border-radius:4px;flex:none}.adrow div{flex:1}
+.adtot{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;margin:2px 0 8px}.adtot b{font-size:20px;display:block}
 .family{border-left:4px solid var(--or)}
 section.about{background:var(--navy);color:#eef2f6;margin-top:10px}
 section.about .in{max-width:1480px;margin:0 auto;padding:34px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:22px 30px}
@@ -172,7 +175,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
       <h2>Try it in 10 steps</h2>
       <ol id="tour"></ol>
       <button class="restart" id="reset2">Start over</button>
-      <p class="note">Kabo drives at demo speed. Each provider has 15 minutes to answer, as in the live service, because tradespeople are often busy on a job. To skip the wait, use "Pass to next" in Operations.</p>
+      <p class="note">Kabo drives at demo speed. Each provider has 5 minutes to answer, as in the live service. To skip the wait, use "Pass to next" in Operations.</p>
     </aside>
 
     <div class="phone" data-pane="customer">
@@ -206,6 +209,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
       <div class="card"><h2>Live jobs</h2><div class="jobs" id="jobs"></div></div>
       <div class="card"><h2>Customer queries</h2><div id="queries"></div></div>
       <div class="card"><h2>Provider applications</h2><div id="apps"></div></div>
+      <div class="card"><h2>In-app ads</h2><div id="ads"></div></div>
       <div class="card"><h2>What the server is doing</h2><ul id="log" aria-live="polite"></ul></div>
     </section>
   </div>
@@ -213,11 +217,12 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
 
 <section class="about"><div class="in">
   <h2>What the demo shows</h2>
-  <div><h3>Nearest verified pro first</h3><p>Each job goes to the closest available verified provider. Tradespeople are often busy on a job, so each one has 15 minutes to answer, with a reminder at 5 minutes left. If they don't answer, it moves to the next nearest automatically.</p></div>
+  <div><h3>Nearest verified pro first</h3><p>Each job goes to the closest available verified provider. Tradespeople are often busy on a job, so each one has 5 minutes to answer, with a reminder at 2 minutes left. If they don't answer, it moves to the next nearest automatically.</p></div>
   <div><h3>Live location, only when needed</h3><p>Customers share location while the app is open. Providers share it while online, and every few seconds during a trip. Before acceptance, customers see providers only to about 500 m.</p></div>
   <div><h3>Safety built in</h3><p>Providers are met in person before their first job, with licences checked for regulated trades. Customers can share the trip with family, and ratings go both ways.</p></div>
   <div><h3>Protected bookings</h3><p>FixIt Protect covers damage and work that fails within 7 days, up to a set limit. Customers report a problem from the job, or tap "None: no problem" to confirm it went well; the provider replies to any report and our team decides: a free redo, a refund or a claim. Demo figures until the insurer partner is signed.</p></div>
   <div><h3>For people without a smartphone too</h3><p>A son, daughter or neighbour books for them: their name, a basic phone or landline number, and a pin on their home. When a provider accepts, they get a text with the provider's name and a safety code; the provider calls them and says the code at the door.</p></div>
+  <div><h3>In-app ads from local businesses</h3><p>A second income line: hardware stores, paint shops and other local businesses pay per view and per tap. Customers see a strip on the home screen and while they wait for a provider, providers see trade offers on theirs; never on an offer, a trip or a report. The demo runs made-up sample ads.</p></div>
   <div><h3>No USSD, no SMS clutter</h3><p>Texts only where they are needed: the login code, and the provider's name and safety code for someone booked by another person. Everything else is in-app notifications.</p></div>
 </div></section>
 <footer>Demo build: sample providers, sample reviews and a simplified map of Gaborone. Nothing you enter leaves your browser, and the demo starts fresh when you reload. The production service uses OpenStreetMap, real GPS and SMS login codes.</footer>
@@ -242,6 +247,8 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
       state, adminToken: 'demo', showCodes: true, publicUrl: 'https://fixit.demo',
       // texts to people booked for are shown in Operations, not sent
       sendText: () => Promise.resolve(), showSms: true,
+      // made-up local businesses, so the ad strips run in both apps
+      sampleAds: true,
       randomCode: () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)),
       randomToken: (n) => rnd(n),
       log: (e) => { if (e.type !== 'login') events.unshift({ t: e.type, m: e.message, at: new Date() }); if (events.length > 120) events.pop(); },
@@ -346,7 +353,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     ['c', 'Allow location', 'In the customer app, tap "Use my location". The pin lands in Broadhurst.', (s) => s.users[CUSTOMER] && s.users[CUSTOMER].lat != null],
     ['c', 'Find a plumber', 'Tap Plumber, describe the problem, then see the nearest verified plumbers.', (s) => s.jobs.length > 0 || null],
     ['c', 'Book Kabo', 'Open Kabo M\'s profile and book him. The request reaches his phone at once.', (s) => s.jobs.some((j) => j.providerId === KABO || j.offeredTo === KABO)],
-    ['p', 'Accept the request', 'On Kabo\'s phone, tap Accept: he has 15 minutes. Only now does he see the exact pin and the photo.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status !== 'offered')],
+    ['p', 'Accept the request', 'On Kabo\'s phone, tap Accept: he has 5 minutes. Only now does he see the exact pin and the photo.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status !== 'offered')],
     ['c', 'Watch him come', 'Kabo drives toward the pin on both maps. Try "Share my trip with family".', (s) => s.jobs.some((j) => j.providerId === KABO && ['arrived', 'done', 'rated'].includes(j.status))],
     ['p', 'Finish the job', 'He arrives automatically within 80 m. On Kabo\'s phone, tap Job done.', (s) => s.jobs.some((j) => j.providerId === KABO && ['done', 'rated'].includes(j.status))],
     ['c', 'Rate both ways', 'Rate Kabo as the customer, and rate the customer from Kabo\'s phone.', (s) => s.jobs.some((j) => j.providerId === KABO && j.status === 'rated')],
@@ -408,7 +415,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
       const pid = j.providerId || j.offeredTo, p = pid && A.findProvider(pid), other = p && p.id !== KABO;
       const sec = j.status === 'offered' && j.offerExpires ? Math.max(0, Math.ceil((j.offerExpires - Date.now()) / 1000)) : null;
       const left = sec == null ? '' : Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') + ' left';
-      const act = j.status === 'offered' ? `${other ? `<button data-o="accept" data-j="${j.id}">Accept as ${esc(p.name.split(' ')[0])}</button>` : ''}<button data-o="pass" data-j="${j.id}" title="Skip the 15-minute wait">Pass to next</button>` : j.status === 'arrived' && other ? `<button data-o="done" data-j="${j.id}">Job done as ${esc(p.name.split(' ')[0])}</button>` : '';
+      const act = j.status === 'offered' ? `${other ? `<button data-o="accept" data-j="${j.id}">Accept as ${esc(p.name.split(' ')[0])}</button>` : ''}<button data-o="pass" data-j="${j.id}" title="Skip the 5-minute wait">Pass to next</button>` : j.status === 'arrived' && other ? `<button data-o="done" data-j="${j.id}">Job done as ${esc(p.name.split(' ')[0])}</button>` : '';
       return `<div class="job"><b>#${j.id}</b> ${esc(j.trade)}, ${esc(j.area)}${j.forOther ? ` <span class="mute">for ${esc(A.callName(j.forOther.name))}, no app · code ${esc(j.forOther.code)}</span>` : ''} <span class="st ${j.status}">${esc(A.label(j.status))}${left ? ' · ' + left : ''}${j.status === 'onway' ? ' · ' + j.etaMin + ' min' : ''}</span> ${p ? esc(A.short(p.name)) : ''} ${act}</div>`;
     }).join('') : '<p class="empty">No live jobs. Book one in the customer app.</p>';
 
@@ -427,7 +434,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
     const t = shared && A.sharedTrip(shared.shareToken);
     const fh = t && !t.ended ? `<h2>What the family link shows</h2><b>${esc(t.provider.name)}</b>, ${esc(t.provider.trade || '').toLowerCase()} · ${t.etaMin != null ? esc(t.etaMin) + ' min away' : esc(A.label(shared.status))}<div class="mute">A live map with the provider's position and the destination to about 500 m. No phone numbers. The link stops working when the job ends.</div>` : '';
 
-    const logh = events.slice(0, 40).map((e) => `<li><em class="${esc(e.t)}">${e.t === 'push' ? 'Push' : e.t === 'engine' ? 'Engine' : e.t === 'sms' ? 'SMS' : esc(e.t)}</em><span>${esc(e.m)}</span></li>`).join('') || '<li class="empty">Nothing yet.</li>';
+    const logh = events.slice(0, 40).map((e) => `<li><em class="${esc(e.t)}">${e.t === 'push' ? 'Push' : e.t === 'engine' ? 'Engine' : e.t === 'sms' ? 'SMS' : e.t === 'ads' ? 'Ads' : esc(e.t)}</em><span>${esc(e.m)}</span></li>`).join('') || '<li class="empty">Nothing yet.</li>';
     // customer queries: open first
     const OUT = { redo: 'Free redo', refund: 'Refund call-out', claim_paid: 'Pay claim', not_upheld: 'Not upheld' };
     const qs = (state.cases || []).slice().reverse().sort((a, b) => (a.status === 'open' ? 0 : 1) - (b.status === 'open' ? 0 : 1));
@@ -439,10 +446,15 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
         ${c.status === 'open' ? `<div class="row">${Object.entries(OUT).filter(([k]) => k !== 'claim_paid' || c.claim).map(([k, l]) => `<button class="${k === 'not_upheld' ? 'bad' : k === 'claim_paid' ? 'go' : ''}" data-a="q" data-q="${k}" data-id="${esc(c.id)}">${esc(l)}</button>`).join('')}</div>`
         : `<div class="mute">Decided: ${esc(FixItCore.CASE_OUTCOMES[c.outcome])}${c.followUpJobId ? ' · follow-up #' + esc(c.followUpJobId) : ''}</div>`}</div>`;
     }).join('') : '<p class="empty">No queries. After a job, tap "Report a problem" in the customer app.</p>';
-    const ops = jh + ah + qh + fh + logh;
+    // in-app ads: views, taps and what they would earn at the example rates
+    const ad = A.adStats(), money = (n) => 'P' + n.toFixed(2);
+    const adh = `<div class="adtot"><span><b>${ad.views}</b>views</span><span><b>${ad.taps}</b>taps</span><span><b>${money(ad.earned)}</b>earned at example rates</span></div>
+      ${ad.ads.map((a) => `<div class="adrow"><i style="background:${esc(a.color)}"></i><div><b>${esc(a.advertiser)}</b> <span class="mute">· ${a.audience === 'providers' ? 'to providers' : 'to customers'}${a.active ? '' : ' · paused'}</span><div class="mute">${a.views} views · ${a.taps} taps · ${money(a.earned)}</div></div><button data-ad="${esc(a.id)}" data-on="${a.active ? '0' : '1'}">${a.active ? 'Pause' : 'Resume'}</button></div>`).join('')}
+      <p class="mute">Sample ads from made-up businesses. A view counts once per person per 30 minutes. Example rates: P${FixItCore.AD_EXAMPLE_RATES.cpm} per 1,000 views and P${FixItCore.AD_EXAMPLE_RATES.cpc} per tap; each advertiser's real rates are set in the admin page.</p>`;
+    const ops = jh + ah + qh + fh + logh + adh;
     if (ops !== lastOps) {
       lastOps = ops;
-      $('jobs').innerHTML = jh; $('queries').innerHTML = qh; $('apps').innerHTML = ah; $('log').innerHTML = logh;
+      $('jobs').innerHTML = jh; $('queries').innerHTML = qh; $('apps').innerHTML = ah; $('log').innerHTML = logh; $('ads').innerHTML = adh;
       $('family').hidden = !fh; $('family').innerHTML = fh;
     }
   }
@@ -450,6 +462,7 @@ footer{max-width:1480px;margin:0 auto;padding:16px 20px 30px;color:var(--mute);f
   document.querySelector('.ops').addEventListener('click', (e) => {
     const A = api.engine.api, b = e.target.closest('button');
     if (!b) return;
+    if (b.dataset.ad) A.setAdActive(b.dataset.ad, b.dataset.on === '1');
     if (b.dataset.a === 'advance') A.advanceApplication(b.dataset.id);
     if (b.dataset.a === 'verify') A.verifyProvider(b.dataset.id);
     if (b.dataset.a === 'q') A.resolveCase(b.dataset.id, { outcome: b.dataset.q, note: b.dataset.q === 'redo' ? 'Another provider will come at no charge.' : '' });
