@@ -15,4 +15,4 @@ The screenshots are the real Flutter app, captured from the demo build with samp
 Also needed in the Play Console: category (House & Home), "Contains ads" (yes), the content rating questionnaire,
 the data safety form, a public privacy policy link, and your developer name and contact details.
 
-The Flutter app still uses Flutter's default launcher icon: replace it with this icon before building the release.
+The app icon comes from `app/branding/` (icon.svg is the master); `app/tool/icons.sh` puts it on the generated platform folders.

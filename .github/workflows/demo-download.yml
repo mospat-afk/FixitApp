@@ -22,7 +22,7 @@ jobs:
         with: { channel: stable, cache: true }
       - name: One-file demo
         run: |
-          (cd app && flutter create --org bw.fixit --project-name fixit_connect --platforms web . && flutter pub get)
+          (cd app && flutter create --org bw.fixit --project-name fixit_connect --platforms web . && flutter pub get && bash tool/icons.sh)
           bash demo/build.sh
           python3 demo/onefile.py
       - uses: gradle/actions/setup-gradle@v4

@@ -39,6 +39,7 @@ jobs:
           flutter create --org bw.fixit --project-name fixit_connect --platforms android,ios,web .
           dart run tool/patch_platforms.dart
           flutter pub get
+          bash tool/icons.sh
       - name: Analyze
         working-directory: app
         run: flutter analyze --no-fatal-infos

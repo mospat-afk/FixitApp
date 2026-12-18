@@ -23,6 +23,25 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/brand/mark.png
+
+# App icons: after `flutter create .` and `flutter pub get`, run `bash tool/icons.sh`.
+# The sources are in branding/ (icon.svg is the master).
+flutter_launcher_icons:
+  android: true
+  ios: true
+  remove_alpha_ios: true
+  image_path: branding/icon-1024.png
+  adaptive_icon_background: "#0F1B29"
+  adaptive_icon_foreground: branding/foreground-1024.png
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: branding/icon-1024.png
+    background_color: "#0F1B29"
+    theme_color: "#0F1B29"

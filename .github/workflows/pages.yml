@@ -29,7 +29,7 @@ jobs:
         run: cp -r mobile/www site/mobile
       - name: Investor demo at /demo/ (the real app with the server running in the browser; no backend needed)
         run: |
-          (cd app && flutter create --org bw.fixit --project-name fixit_connect --platforms web . && flutter pub get)
+          (cd app && flutter create --org bw.fixit --project-name fixit_connect --platforms web . && flutter pub get && bash tool/icons.sh)
           bash demo/build.sh
           cp -r demo/dist site/demo
           python3 demo/onefile.py
@@ -40,6 +40,7 @@ jobs:
         run: |
           flutter create --org bw.fixit --project-name fixit_connect --platforms web .
           flutter pub get
+          bash tool/icons.sh
           flutter build web --release --no-web-resources-cdn --base-href /${{ github.event.repository.name }}/app/ --dart-define=API_BASE=${{ vars.API_BASE }}
           cp -r build/web ../site/app
       - uses: actions/configure-pages@v5

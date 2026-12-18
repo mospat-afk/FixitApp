@@ -19,9 +19,9 @@ class Logo extends StatelessWidget {
         Container(
           width: size * 1.8,
           height: size * 1.8,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(color: Brand.orange, borderRadius: BorderRadius.circular(size * 0.5)),
-          child: Text('F', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size)),
+          padding: EdgeInsets.all(size * 0.2),
+          decoration: BoxDecoration(color: const Color(0xFF0F1B29), borderRadius: BorderRadius.circular(size * 0.45)),
+          child: Image.asset('assets/brand/mark.png', fit: BoxFit.contain, semanticLabel: 'FixIt Connect logo'),
         ),
         const SizedBox(width: 10),
         Text('FixIt Connect', style: TextStyle(fontSize: size, fontWeight: FontWeight.w800)),
