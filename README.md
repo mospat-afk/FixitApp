@@ -65,7 +65,7 @@ The app signs people in with their own mobile number and a 6-digit code. On a se
 What the server does once SMS is on:
 
 - **Limits on codes.** Each text message costs money, so a number can ask for one code a minute and five an hour, and one device for twenty an hour. The app offers *Send me a new code* after a minute.
-- **No sample data.** The server starts without the 28 sample providers, whose made-up numbers could belong to real people, and never texts those numbers. Set `SAMPLE_DATA=on` to keep them for a demo.
+- **No sample data.** The server starts without the 29 sample providers, whose made-up numbers could belong to real people, and never texts those numbers. Set `SAMPLE_DATA=on` to keep them for a demo.
 - **Sign-ins survive restarts.** Sign-ins are stored only as hashes. Pending changes are written to disk when the host restarts the server.
 - **Stand-in gateway for tests.** `SMS_API_URL` sends the messages to a test gateway instead of the real one.
 
@@ -97,7 +97,7 @@ CI runs the engine rules, the API test, `flutter analyze`, `flutter test`, the A
 **Customer mode**
 - Log in with a one-time code; accept the terms.
 - Choose live GPS or set a pin by hand. The app works fully without GPS.
-- Home map of providers online nearby, shown only to within about 500 m. 18 services in four groups.
+- Home map of providers online nearby, shown only to within about 500 m. 19 services in four groups.
 - Request a service: landmark, urgency, description and an optional photo (camera or gallery), which the provider sees only after accepting.
 - Results sorted by nearest, top rated or lowest price, each with its latest review.
 - Provider profile before booking: checks (ID, phone, licence, met in person), rating breakdown, written reviews, experience, languages, price, availability and distance.
@@ -158,7 +158,7 @@ Run the app on two devices or emulators, pointed at the same backend.
 Emulators start in California, so first set each one's location to Gaborone (about -24.65, 25.91) in the emulator's Extended controls, Location panel. Otherwise providers are more than 15 km from every customer. To start again with fresh sample data, stop the backend and delete `backend/data.json`.
 
 1. **Customer:** log in with any 8-digit number, for example 74000003. Pick live GPS or set a pin near Gaborone.
-2. **Provider:** on the second device, log in as Kabo the plumber with **72000002**. All 28 sample providers use numbers 72000002 and 72000010 to 72000036. Switch Online.
+2. **Provider:** on the second device, log in as Kabo the plumber with **72000002**. All 29 sample providers use numbers 72000002 and 72000010 to 72000037. Switch Online.
 3. **Customer:** choose Plumber, open Kabo's profile, and book him.
 4. **Provider:** accept within 5 minutes. Then walk or drive toward the pin, or change the emulator's location, and watch the customer's map.
 5. **Finish:** tap Job done as Kabo, then rate the job as the customer.

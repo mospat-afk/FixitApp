@@ -1,7 +1,7 @@
 FixIt Connect finds a trusted, verified tradesperson near you and shows them coming to your door, live on the map.
 
 FIND THE NEAREST VERIFIED PRO
-• Plumbers, electricians, handymen, carpenters, painters, tilers, locksmiths, cleaners, gardeners, pest control, appliance and fridge repair, mobile mechanics, hairdressers, barbers, makeup artists and nail technicians.
+• Plumbers, electricians, handymen, carpenters, painters, tilers, locksmiths, security device installers (CCTV, alarms, electric fences), cleaners, gardeners, pest control, appliance and fridge repair, mobile mechanics, hairdressers, barbers, makeup artists and nail technicians.
 • See who is nearest, top rated or lowest priced, with real reviews from other customers.
 • Every provider is checked before their first job: Omang, phone number, trade licence where the law requires one, and a meeting in person.
 

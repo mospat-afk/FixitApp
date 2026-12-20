@@ -12,6 +12,7 @@ const serviceIcons = <String, IconData>{
   'Painter': Icons.format_paint,
   'Tiler': Icons.grid_on,
   'Locksmith': Icons.key,
+  'Security device installer': Icons.videocam,
   'Cleaner / maid': Icons.cleaning_services,
   'Carpet cleaner': Icons.layers,
   'Gardener': Icons.yard,

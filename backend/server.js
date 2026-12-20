@@ -26,7 +26,7 @@
  *   POST /api/otp/verify          { phone, code, name, locationConsent }  -> { token, me }
  * Me
  *   GET  /api/me                                                    -> role, name, provider profile if any
- *   GET  /api/services                                              -> 18 services in 4 categories
+ *   GET  /api/services                                              -> 19 services in 4 categories
  *   PUT  /api/me/location         { lat, lng }
  *   PUT  /api/me/consent          { locationConsent: "while-using"|"manual" }
  *   GET  /api/me/export   DELETE /api/me
