@@ -9,6 +9,9 @@ Dual-mode mobile app (**Customer** & **Provider**) built on the FixIt Connect v2
    - **iPhone / iPad (Safari):** Tap **Share → Add to Home Screen**.
 
 ## Option 2: Build Native Android (.apk) or iOS (.ipa) with Capacitor
+GitHub builds the Android app on every push to `main` (`.github/workflows/demo-download.yml`, using `build-android.sh`) and puts **FixIt-Connect-Mobile.apk** on the `demo-files` branch, after opening it on an Android emulator (`check.sh`).
+To build it yourself with Node, Java 17+ and the Android SDK: `bash mobile/build-android.sh`. By hand:
+
 ```bash
 npm install
 npx cap add android   # or: npx cap add ios
