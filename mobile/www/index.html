@@ -82,6 +82,17 @@
     input:not([type=checkbox]), select, textarea { font-size: 16px !important; }
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* In-app ads */
+    .ad-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px; border-radius: 18px; border: 1px solid; }
+    .ad-icon { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; flex-shrink: 0; }
+    .ad-label { font-size: 11px; font-weight: 600; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ad-head { font-size: 14px; font-weight: 800; color: #0f1b2a; line-height: 1.25; }
+    .ad-cta { padding: 8px 12px; border-radius: 12px; color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; flex-shrink: 0; }
+    .ad-dots { display: flex; justify-content: center; gap: 2px; margin-top: 2px; }
+    .ad-dot { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+    .ad-dot span { width: 6px; height: 6px; border-radius: 999px; background: #cbd5e1; transition: width .2s; }
+    .ad-dot[aria-current="true"] span { width: 16px; background: #64748b; }
+    @media (prefers-reduced-motion: reduce) { .ad-dot span { transition: none; } }
   </style>
 </head>
 <body>
@@ -162,9 +173,11 @@
 
     let savedState;
     try { savedState = JSON.parse(localStorage.getItem('fixit_connect_v2_state')) || undefined; } catch (e) {}
+    let booted = false; // the engine adds the sample ads while it starts: render only once everything below exists
     const engine = FixItCore.createEngine({
       state: savedState,
-      offerMinutes: 15,
+      offerMinutes: 5, // tradespeople are often busy on a job: each gets 5 minutes to answer
+      sampleAds: true, // made-up local businesses, each labelled "sample"; real advertisers are added in the admin page
       push: (to, msg) => {
         appState.notifications.unshift({
           id: Date.now() + Math.random(),
@@ -177,6 +190,7 @@
         showToast(msg.title, msg.body);
       },
       onChange: () => {
+        if (!booted) return;
         saveLocal();
         render();
       }
@@ -193,6 +207,7 @@
       shareTrip: (id, phone) => core.shareTrip(id, phone, Math.random().toString(36).slice(2, 10))
     });
     setInterval(() => core.expireOffers(), 5000);
+    booted = true;
 
     function saveLocal() {
       try {
@@ -248,6 +263,59 @@
     function closeModal() {
       document.getElementById('modal-overlay').classList.add('hidden');
     }
+
+    // ---------- in-app ads ----------
+    // A slot is a placeholder in a screen; mountAds() fills it after each render. Ads rotate every 6 seconds
+    // (not with Reduce Motion: then the dots switch them). A view is counted only while the app is on screen,
+    // and the engine counts one view per person per ad every 30 minutes. Ads never go on offers, trips or reports.
+    const AD_ICONS = { paint: 'paintbrush', solar: 'sun', garden: 'sprout', tools: 'hammer', hire: 'wrench', shop: 'store' };
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let adTick = 0;
+    function adSlot(phone, trade) {
+      return `<div class="ad-slot" data-ad-phone="${esc(phone)}" data-ad-trade="${esc(trade || '')}"></div>`;
+    }
+    function fillAdSlot(slot) {
+      const phone = slot.dataset.adPhone, ads = core.adsFor(phone, slot.dataset.adTrade || undefined);
+      if (!ads.length) { slot.innerHTML = ''; return; }
+      const i = adTick % ads.length, a = ads[i];
+      slot.innerHTML = `
+        <button class="ad-card" data-ad-open="${esc(a.id)}" style="background:${a.color}12;border-color:${a.color}40" aria-label="Sponsored, sample ad from ${esc(a.advertiser)}: ${esc(a.headline)}. ${esc(a.cta)}">
+          <span class="ad-icon" style="background:${a.color}"><i data-lucide="${AD_ICONS[a.icon] || 'megaphone'}" class="w-5 h-5"></i></span>
+          <span class="min-w-0 flex-1">
+            <span class="ad-label block">Sponsored${a.sample ? ' · sample' : ''} · ${esc(a.advertiser)}</span>
+            <span class="ad-head block">${esc(a.headline)}</span>
+          </span>
+          <span class="ad-cta" style="background:${a.color}">${esc(a.cta)}</span>
+        </button>
+        ${ads.length > 1 ? `<div class="ad-dots">${ads.map((x, n) => `<button class="ad-dot" data-ad-go="${n}" aria-label="Ad ${n + 1} of ${ads.length}" ${n === i ? 'aria-current="true"' : ''}><span></span></button>`).join('')}</div>` : ''}`;
+      if (document.visibilityState === 'visible') core.adSeen(a.id, phone);
+    }
+    function mountAds() {
+      document.querySelectorAll('.ad-slot').forEach(fillAdSlot);
+      if (window.lucide) lucide.createIcons();
+    }
+    if (!reduceMotion) setInterval(() => { if (document.visibilityState === 'visible' && document.querySelector('.ad-slot')) { adTick++; mountAds(); } }, 6000);
+    document.addEventListener('click', (e) => {
+      const go = e.target.closest('[data-ad-go]');
+      if (go) { adTick = Number(go.dataset.adGo); mountAds(); return; }
+      const open = e.target.closest('[data-ad-open]');
+      if (!open) return;
+      const a = engine.state.ads.find((x) => x.id === open.dataset.adOpen);
+      if (!a) return;
+      core.adTapped(a.id);
+      openModal(a.advertiser, `
+        <div class="space-y-3">
+          <div class="flex items-center gap-3">
+            <span class="ad-icon" style="background:${a.color}"><i data-lucide="${AD_ICONS[a.icon] || 'megaphone'}" class="w-5 h-5"></i></span>
+            <div class="ad-label">Sponsored${a.sample ? ' · sample' : ''}</div>
+          </div>
+          <div class="text-lg font-extrabold leading-snug">${esc(a.headline)}</div>
+          ${a.body ? `<p class="text-sm text-slate-600">${esc(a.body)}</p>` : ''}
+          ${a.phone ? `<a href="tel:${esc(a.phone)}" class="flex items-center justify-center gap-2 py-3 rounded-xl text-white font-extrabold text-sm" style="background:${a.color}"><i data-lucide="phone" class="w-4 h-4"></i> Call ${esc(a.advertiser)}</a>` : ''}
+          ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener" class="flex items-center justify-center gap-2 py-3 rounded-xl border border-slate-200 font-extrabold text-sm"><i data-lucide="external-link" class="w-4 h-4"></i> Visit website</a>` : ''}
+          ${a.sample ? `<p class="text-xs text-slate-500">This is a sample ad from a made-up business, to show how ads look in FixIt Connect. Ads help keep the app free; they never use your location or your jobs.</p>` : ''}
+        </div>`);
+    });
 
     document.getElementById('modal-close').addEventListener('click', closeModal);
     document.getElementById('modal-overlay').addEventListener('click', (e) => {
@@ -486,6 +554,8 @@
             </div>
           </div>
 
+          ${adSlot(appState.customer.phone)}
+
           <div class="space-y-2.5">
             <h2 class="font-extrabold text-sm px-0.5">What do you need help with?</h2>
             <div class="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
@@ -714,6 +784,7 @@
                   <button data-sim-decline="${activeJob.id}" class="flex-1 py-2 rounded-xl bg-slate-200 text-slate-700 font-bold">Demo: Pass to Next</button>
                 </div>
               </div>
+              ${adSlot(appState.customer.phone, activeJob.trade)}
             ` : ''}
 
             ${activeJob.status === 'onway' && trackInfo ? `
@@ -931,6 +1002,8 @@
             </select>
             <p class="text-[11px] text-slate-500">${prov.online ? 'Visible to customers at ~500 m precision.' : 'Offline: location sharing stopped; server ignores updates.'}</p>
           </div>
+
+          ${!offered && !active ? adSlot(prov.phone) : ''}
 
           ${offered ? `
             <div class="bg-[#0f1b2a] text-white rounded-3xl p-5 space-y-3 shadow-lg">
@@ -1171,6 +1244,7 @@
         else renderAccount(main);
       }
       renderNav();
+      mountAds();
       if (window.lucide) lucide.createIcons();
     }
 

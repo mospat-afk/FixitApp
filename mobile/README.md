@@ -18,4 +18,6 @@ npx cap open android  # opens Android Studio to build APK / AAB
 
 ## Notes
 - A demo: sample providers, simulated trips, and everything stays on the one phone. `www/core.js` is a copy of `backend/core.js`.
+- Each provider has 5 minutes to answer a request, as in the main app.
+- In-app ads: five made-up local businesses, each labelled "sample", rotate every 6 seconds on the customer's home screen, while a customer waits for an answer, and on the provider's screen when no job is open. Never on offers, trips or reports. Tapping one opens its details; views (one per person per ad every 30 minutes) and taps are counted by the engine, as in the main app.
 - The libraries are in `www/vendor`. After changing Tailwind classes in `index.html`, rebuild `vendor/tailwind.css` with Tailwind 3.4.17 (`--content www/index.html`).
