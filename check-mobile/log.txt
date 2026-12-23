@@ -1,0 +1,35 @@
+12-23 20:11:57.896   523   555 I ActivityManager: Start proc 4988:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {bw.fixitconnect.app/org.chromium.content.app.SandboxedProcessService0:0}
+12-23 20:11:57.936  4913  4991 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+12-23 20:11:57.955  4913  5008 E chromium: [ERROR:simple_backend_impl.cc(749)] Simple Cache Backend: cache directory inaccessible right after creation; path: /data/user/0/bw.fixitconnect.app/cache/WebView/Default/HTTP Cache/Code Cache/js
+12-23 20:11:57.963  4913  5012 E chromium: [ERROR:disk_cache.cc(205)] Unable to create cache
+12-23 20:11:57.963  4913  4991 E chromium: [ERROR:simple_file_enumerator.cc(21)] opendir /data/user/0/bw.fixitconnect.app/cache/WebView/Default/HTTP Cache/Code Cache/wasm: No such file or directory (2)
+12-23 20:11:57.963  4913  4991 E chromium: [ERROR:simple_index_file.cc(614)] Could not reconstruct index from disk
+12-23 20:11:58.024  4913  4913 D Capacitor: Starting BridgeActivity
+12-23 20:11:58.047  4913  4913 D Capacitor: Registering plugin instance: CapacitorCookies
+12-23 20:11:58.052  4913  4913 D Capacitor: Registering plugin instance: WebView
+12-23 20:11:58.055  4913  4913 D Capacitor: Registering plugin instance: CapacitorHttp
+12-23 20:11:58.057  4913  4913 D Capacitor: Registering plugin instance: Geolocation
+12-23 20:11:58.101  4988  4988 I cr_WebViewApkApp: Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-23 20:11:58.107  4913  4913 W Capacitor: Unable to read file at path public/plugins
+12-23 20:11:58.119  4913  4913 D Capacitor: Loading app at https://localhost
+12-23 20:11:58.190  4913  4913 D Capacitor: App started
+12-23 20:11:58.195  4913  4913 D Capacitor: App resumed
+12-23 20:11:58.214  4913  4991 D Capacitor: Handling local request: https://localhost/
+12-23 20:11:58.404  4913  4992 D Capacitor: Handling local request: https://localhost/vendor/tailwind.css
+12-23 20:11:58.416  4913  4995 D Capacitor: Handling local request: https://localhost/vendor/leaflet.css
+12-23 20:11:58.421  4913  4996 D Capacitor: Handling local request: https://localhost/vendor/leaflet.js
+12-23 20:11:58.425  4913  5006 D Capacitor: Handling local request: https://localhost/vendor/lucide.min.js
+12-23 20:11:59.009  4913  4991 D Capacitor: Handling local request: https://localhost/core.js
+12-23 20:11:59.037  4913  4991 D Capacitor: Handling local request: https://localhost/icons/icon-192.png
+12-23 20:11:59.122  4913  4991 D Capacitor: Handling local request: https://localhost/vendor/inter.woff2
+12-23 20:11:59.264  4913  4991 D Capacitor: Handling local request: https://localhost/favicon.ico
+12-23 20:11:59.327   523   555 I ActivityManager: Start proc 5120:com.google.android.webview:webview_apk/u0a135 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-23 20:12:00.179  5120  5208 W cr_AWNetworkFetcherTask: 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:48)
+12-23 20:12:24.117  6165  6165 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-23 20:12:29.250  6229  6229 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-23 20:12:31.342  6263  6263 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-23 20:12:37.467  6580  6580 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-23 20:12:40.283  6627  6627 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-23 20:12:45.345  6653  6653 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-23 20:12:51.524  6710  6710 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-23 20:12:54.013  6732  6732 D nativeloader: InitDefaultPublicLibraries for_preload=1: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libicu.so:libicui18n.so:libicuuc.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativehelper.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
