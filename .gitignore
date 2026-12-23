@@ -21,3 +21,5 @@ demo/android/app/build/
 mobile/android/
 mobile/ios/
 mobile/package-lock.json
+website/dist/
+website/dist-preview/

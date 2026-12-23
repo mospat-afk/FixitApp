@@ -1,0 +1,19 @@
+{
+  "_help": "Fill these in, then run: node website/build.js. Anything left empty shows on the site as a highlighted gap, and the site stays hidden from search engines until every one is filled.",
+  "company": "",
+  "companyNumber": "",
+  "address": "",
+  "phone": "",
+  "whatsapp": "",
+  "email": "",
+  "privacyEmail": "",
+  "privacyOfficer": "",
+  "effectiveDate": "",
+  "jobRecordsKept": "",
+  "applicationRecordsKept": "",
+  "smsProvider": "",
+  "siteUrl": "",
+  "legalReviewed": false,
+  "coverLive": false,
+  "demoUrl": "https://mospat-afk.github.io/FixitApp/demo/"
+}
