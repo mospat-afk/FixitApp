@@ -303,6 +303,7 @@ test('deleting a provider account removes the profile and leaves past jobs reada
   assert.ok(A.rate(unrated.id, '74000092', 1, 'Late').ok);
   assert.strictEqual(left.ratingCount, 0);
   assert.strictEqual(A.exportData(C).jobs[0].provider, 'Former provider');
+  assert.ok(!JSON.stringify(A.exportData(C)).match(/formerProvider|72000002|Molefe/), 'the customer download does not name them');
   assert.ok(A.resolveCase(report.id, { outcome: 'refund' }).ok);
   assert.ok(!JSON.stringify(e.state).includes(K) && !JSON.stringify(e.state).includes('Kabo'), 'erased once the report is settled');
   // the number can apply again as someone new
@@ -329,4 +330,27 @@ test('an applicant can delete an application, photos included', () => {
   assert.ok(A.deleteAccount(P).ok);
   assert.ok(!JSON.stringify(e.state).includes('Neo Tester') && !JSON.stringify(e.state).includes(photo));
   assert.strictEqual(A.findProvider(provider.id).status, 'deleted');
+});
+
+test('a provider can download the profile, jobs and reports we hold, without customers\' details', () => {
+  const e = createEngine();
+  const A = e.api, C = '+26774000097', photo = 'data:image/png;base64,AAAA';
+  const j = A.createJob({ phone: C, name: 'Naledi Secret', trade: 'Plumber', lat: -24.6712, lng: 25.9634, landmark: 'Green gate', note: 'Key under pot', photo, providerId: 'p1', forOther: { name: 'Mma Hidden', phone: '71234567', consent: true } });
+  A.accept(j.id, 'p1'); A.markDone(j.id, 'p1'); A.rateCustomer(j.id, 'p1', 4); A.rate(j.id, C, 5, 'Neat work');
+  A.openCase({ jobId: j.id, phone: C, reason: 'damage', details: 'Tile cracked near the sink', claimAmount: 777 });
+  const other = A.createJob({ phone: C, trade: 'Electrician', lat: -24.65, lng: 25.925, providerId: 'p3' });
+  A.accept(other.id, 'p3');
+  const d = A.exportData('72000002').provider;
+  assert.strictEqual(d.profile.name, 'Kabo Molefe');
+  assert.ok(d.profile.idMasked && d.profile.lat && d.profile.reviews[0].text === 'Neat work' && d.profile.application.status === 'verified');
+  assert.deepStrictEqual(d.jobs.map((x) => [x.id, x.ratingReceived, x.ratingYouGave]), [[j.id, 5, 4]], 'only their own jobs');
+  assert.ok(d.reports.length === 1 && d.reports[0].reason === 'Damage to my property' && d.reports[0].timeline.length === 1);
+  const text = JSON.stringify(d);
+  for (const x of [C, 'Secret', 'Green gate', 'Key under', 'Hidden', '71234567', photo, '777', '-24.6712']) assert.ok(!text.includes(x), x + ' must not be in it');
+  assert.strictEqual(A.exportData(C).provider, undefined, 'customers get no provider section');
+  // an applicant sees which photos are held
+  A.registerProvider({ phone: '74000098', name: 'Neo Tester', trade: 'Painter', idNumber: '123456789', idPhoto: photo });
+  const ap = A.exportData('74000098').provider;
+  assert.deepStrictEqual([ap.profile.application.status, ap.profile.documentPhotosHeld, ap.jobs], ['pending', ['idPhoto'], []]);
+  assert.ok(!JSON.stringify(ap).includes(photo));
 });

@@ -99,6 +99,8 @@ const dj = await call('POST', '/api/jobs', { trade: 'Plumber', ...loc, providerI
 await call('POST', `/api/jobs/${dj.json.id}/accept`, {}, K);
 ok((await call('DELETE', '/api/me', null, K)).status === 409, 'provider cannot delete the account mid-job');
 await call('POST', `/api/jobs/${dj.json.id}/done`, {}, K);
+const kx = (await call('GET', '/api/me/export', null, K)).json.provider;
+ok(kx && kx.profile.name === 'Kabo Molefe' && kx.jobs.some((j) => j.id === dj.json.id) && !JSON.stringify(kx).includes('74000003'), 'provider downloads profile and jobs, no customer number');
 ok((await call('DELETE', '/api/me', null, K)).status === 200, 'provider deletes the account');
 ok((await call('GET', '/api/me', null, K)).status === 401, 'and is signed out');
 ok((await call('GET', '/api/providers/p1/profile', null, C)).status === 404, 'profile gone');

@@ -1,5 +1,5 @@
 // Network first, so an installed phone gets updates; the saved copy is used offline.
-const CACHE = 'fixit-connect-v6';
+const CACHE = 'fixit-connect-v7';
 const ASSETS = ['./', './index.html', './core.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-180.png',
   './vendor/tailwind.css', './vendor/leaflet.css', './vendor/leaflet.js', './vendor/lucide.min.js', './vendor/inter.woff2',
   './vendor/images/marker-icon.png', './vendor/images/marker-icon-2x.png', './vendor/images/marker-shadow.png'];

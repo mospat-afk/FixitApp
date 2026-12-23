@@ -791,11 +791,34 @@
 
     function exportData(phone) {
       phone = norm(phone);
-      return {
+      const out = {
         exportedAt: new Date(now()).toISOString(),
         user: state.users[phone] || null,
         jobs: state.jobs.filter((j) => j.customerPhone === phone).map((j) => Object.assign({}, j, { provider: j.providerId ? short(findProvider(j.providerId).name) : null })),
-        queries: state.cases.filter((c) => c.customerPhone === phone)
+        // without formerProvider: a deleted provider's name and number, kept for the team only
+        queries: state.cases.filter((c) => c.customerPhone === phone).map((c) => { const q = Object.assign({}, c); delete q.formerProvider; return q; })
+      };
+      const p = state.providers.find((x) => x.phone === phone);
+      if (p) out.provider = exportProvider(p);
+      return out;
+    }
+
+    // What we hold about a provider. Customers' names, numbers, pins, notes and photos are theirs, so they stay out,
+    // and so does a claim amount, which is between the customer and the team.
+    function exportProvider(p) {
+      const profile = Object.assign({}, p, { application: applicationStatus(p) });
+      delete profile.docs; // photos are too large to show as text: list which ones we still hold
+      profile.documentPhotosHeld = Object.keys(p.docs || {}).filter((k) => p.docs[k]);
+      return {
+        profile,
+        jobs: state.jobs.filter((j) => j.providerId === p.id).map((j) => ({
+          id: j.id, trade: j.trade, status: label(j.status), area: j.area, urgency: j.urgency, createdAt: j.createdAt, history: j.history,
+          ratingReceived: j.rating, ratingYouGave: j.customerRating, trail: j.trail
+        })),
+        reports: state.cases.filter((c) => c.providerId === p.id).map((c) => ({
+          id: c.id, jobId: c.jobId, reason: (reasonOf(c.reason) || {}).label || c.reason, status: c.status,
+          outcome: c.outcome ? CASE_OUTCOMES[c.outcome] : null, note: c.note, createdAt: c.createdAt, resolvedAt: c.resolvedAt, timeline: c.timeline
+        }))
       };
     }
 
