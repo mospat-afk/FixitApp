@@ -94,6 +94,20 @@ if (ADMIN) {
   ok((await admin('POST', `/admin/ads/${ad.id}/pause`)).json.ok && !(await call('GET', '/api/ads', null, C)).json.some((a) => a.id === ad.id), 'paused ad hidden');
   ok((await call('POST', `/api/ads/${ad.id}/view`, {}, C)).status === 404, 'paused ad takes no views');
 } else console.log('skip - admin flow (pass the ADMIN_TOKEN as the second argument)');
+// a provider deletes their account: not mid-job, then profile and sign-in are gone and the customer's history still loads
+const dj = await call('POST', '/api/jobs', { trade: 'Plumber', ...loc, providerId: 'p1' }, C);
+await call('POST', `/api/jobs/${dj.json.id}/accept`, {}, K);
+ok((await call('DELETE', '/api/me', null, K)).status === 409, 'provider cannot delete the account mid-job');
+await call('POST', `/api/jobs/${dj.json.id}/done`, {}, K);
+ok((await call('DELETE', '/api/me', null, K)).status === 200, 'provider deletes the account');
+ok((await call('GET', '/api/me', null, K)).status === 401, 'and is signed out');
+ok((await call('GET', '/api/providers/p1/profile', null, C)).status === 404, 'profile gone');
+const hist = await call('GET', '/api/jobs', null, C);
+ok(hist.status === 200 && hist.json.find((j) => j.id === dj.json.id).provider.name === 'Former provider' && !JSON.stringify(hist.json.map((j) => j.provider)).includes('Kabo'), 'past jobs show "Former provider"');
+if (process.argv[3]) {
+  const h = { Authorization: 'Bearer ' + process.argv[3], 'X-Admin-Token': process.argv[3] };
+  for (const p of ['providers', 'applications', 'reviews', 'queries']) ok((await fetch(B + '/admin/' + p, { headers: h })).status === 200, 'admin ' + p + ' still loads');
+}
 const exp = await call('GET', '/api/me/export', null, C); ok(exp.status === 200, 'export data');
 const web = await fetch(B + '/'); ok(web.status === 200, 'root responds ' + web.headers.get('content-type'));
 console.log('ALL PASSED');

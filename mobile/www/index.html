@@ -998,7 +998,7 @@
               </button>
             </div>
             <select id="prov-switcher" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 font-semibold">
-              ${engine.state.providers.map((p) => `<option value="${p.id}" ${p.id === prov.id ? 'selected' : ''}>${esc(p.name)} (${esc(p.trade)} · ${esc(api.placeName(p))})</option>`).join('')}
+              ${engine.state.providers.filter((p) => !p.deleted).map((p) => `<option value="${p.id}" ${p.id === prov.id ? 'selected' : ''}>${esc(p.name)} (${esc(p.trade)} · ${esc(api.placeName(p))})</option>`).join('')}
             </select>
             <p class="text-[11px] text-slate-500">${prov.online ? 'Visible to customers at ~500 m precision.' : 'Offline: location sharing stopped; server ignores updates.'}</p>
           </div>
@@ -1188,7 +1188,8 @@
           <button id="btn-confirm-del" class="w-full py-3 rounded-xl bg-rose-600 text-white text-xs font-bold">Confirm Account Deletion</button>
         `, () => {
           document.getElementById('btn-confirm-del').addEventListener('click', () => {
-            api.deleteAccount(appState.customer.phone);
+            const gone = api.deleteAccount(appState.customer.phone);
+            if (!gone.ok) { closeModal(); return showToast('Not deleted', gone.msg); }
             appState.loggedIn = false;
             try { localStorage.removeItem('fixit_connect_v2_prefs'); localStorage.removeItem('fixit_connect_v2_state'); } catch (e) {}
             closeModal();

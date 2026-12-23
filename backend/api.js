@@ -222,7 +222,7 @@
       if (path.startsWith('/admin/')) {
         if (!adminOk(headers)) return ok(403, { error: 'forbidden' });
         const post = method === 'POST';
-        if (path === '/admin/providers') return ok(200, state.providers.map((p) => ({ id: p.id, name: p.name, phone: p.phone, trade: p.trade, verified: p.verified, online: p.online, idMasked: p.idMasked })));
+        if (path === '/admin/providers') return ok(200, state.providers.filter((p) => !p.deleted).map((p) => ({ id: p.id, name: p.name, phone: p.phone, trade: p.trade, verified: p.verified, online: p.online, idMasked: p.idMasked })));
         if (path === '/admin/applications') return ok(200, state.providers
           .filter((p) => p.status === 'pending' || p.status === 'rejected')
           .sort((a, b) => (b.appliedAt || 0) - (a.appliedAt || 0))
@@ -246,7 +246,7 @@
           const p = A.findProvider(c.providerId), j = A.findJob(c.jobId);
           return Object.assign(caseView(c, false), {
             jobId: c.jobId, trade: c.trade, urgent: c.urgent, customerName: c.customerName, customerPhone: c.customerPhone,
-            provider: p ? { id: p.id, name: p.name, phone: p.phone, upheldCases: p.upheldCases || 0 } : null,
+            provider: p ? { id: p.id, name: c.formerProvider ? `${c.formerProvider.name} (account deleted)` : p.name, phone: c.formerProvider ? c.formerProvider.phone : p.phone, upheldCases: p.upheldCases || 0 } : null,
             cover: j ? j.cover : null, hasPhoto: !!c.photo, area: j ? j.area : null
           });
         }));
@@ -280,7 +280,7 @@
         return ok(200, { stored: true });
       }
       if (method === 'GET' && path === '/api/me/export') return ok(200, A.exportData(phone));
-      if (method === 'DELETE' && path === '/api/me') { A.deleteAccount(phone); for (const [k, v] of Object.entries(sessions)) if (v && v.phone === phone) delete sessions[k]; onSave(); return ok(200, { ok: true }); }
+      if (method === 'DELETE' && path === '/api/me') { const r = A.deleteAccount(phone); if (!r.ok) return ok(409, { error: r.msg }); for (const [k, v] of Object.entries(sessions)) if (v && v.phone === phone) delete sessions[k]; onSave(); return ok(200, { ok: true }); }
 
       if (method === 'GET' && path === '/api/ads') return ok(200, A.adsFor(phone, q('trade')));
       if ((m = path.match(/^\/api\/ads\/(ad\d+)\/(view|tap)$/)) && method === 'POST') {

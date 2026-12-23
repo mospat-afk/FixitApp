@@ -419,7 +419,8 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       if (/^267\d{8}$/.test(s)) s = '+' + s;
       return s;
     };
-    const short = (name) => { const [f, l] = name.split(' '); return l ? `${f} ${l[0]}` : f; };
+    const FORMER = 'Former provider'; // shown on past jobs once a provider has deleted their account
+    const short = (name) => { if (name === FORMER) return name; const [f, l] = name.split(' '); return l ? `${f} ${l[0]}` : f; };
     // "+267 71 234 567" or "+267 391 2345" for messages
     const phoneText = (ph) => { const d = String(ph).replace(/^\+267/, ''); return d === String(ph) ? ph : d.length === 8 ? `+267 ${d.slice(0, 2)} ${d.slice(2, 5)} ${d.slice(5)}` : `+267 ${d.slice(0, 3)} ${d.slice(3)}`; };
     // Someone booked for: "Dineo", or "Mma Dineo" when the name starts with a title.
@@ -431,6 +432,7 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
     const ACTIVE = ['offered', 'onway', 'arrived', 'done'];
 
     function push(to, title, body, data) {
+      if (to === 'deleted') return; // the account is gone
       log({ type: 'push', to, message: `${title}: ${body}` });
       pushOut(to, { title, body, data: data || {} });
     }
@@ -545,7 +547,8 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       };
       state.jobs.push(job);
       log({ type: 'engine', message: `Job #${job.id}: ${trade} near ${job.area}${job.cover ? ' (protected)' : ''}${followUpOf ? `, free follow-up for #${followUpOf}` : ''}${other ? `, booked for ${callName(other.name)} (no app)` : ''}` });
-      const first = providerId ? findProvider(providerId) : (match(trade, lat, lng, exclude)[0] || {}).p;
+      const asked = providerId && findProvider(providerId);
+      const first = asked && !asked.deleted ? asked : (match(trade, lat, lng, exclude)[0] || {}).p;
       if (first) offer(job, first); else noneFree(job);
       onChange();
       return job;
@@ -636,14 +639,16 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       const job = findJob(jobId); stars = Number(stars);
       if (!job || job.customerPhone !== norm(phone) || job.status !== 'done' || !(stars >= 1 && stars <= 5)) return { ok: false };
       const p = findProvider(job.providerId);
-      p.rating = Math.round(((p.rating * p.ratingCount + stars) / (p.ratingCount + 1)) * 100) / 100;
-      p.ratingCount += 1;
-      if (p.dist) p.dist[5 - stars] += 1;
-      if (p.reviews) p.reviews.unshift({ stars, text: String(text || '').trim().slice(0, 300), by: short(job.customerName || 'Customer'), daysAgo: 0, jobId: job.id });
+      if (!p.deleted) {
+        p.rating = Math.round(((p.rating * p.ratingCount + stars) / (p.ratingCount + 1)) * 100) / 100;
+        p.ratingCount += 1;
+        if (p.dist) p.dist[5 - stars] += 1;
+      }
+      if (p.reviews && !p.deleted) p.reviews.unshift({ stars, text: String(text || '').trim().slice(0, 300), by: short(job.customerName || 'Customer'), daysAgo: 0, jobId: job.id });
       job.rating = stars;
       job.trail = []; // trip trail deleted once the job is closed
       job.shareToken = null; // "Share my trip" links stop working when the job ends
-      if (stars <= 2) {
+      if (stars <= 2 && !p.deleted) {
         p.lowRatings = (p.lowRatings || 0) + 1;
         if (p.lowRatings >= LOW_RATINGS_FOR_REVIEW && !p.underReview) {
           p.underReview = true;
@@ -835,7 +840,7 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
 
     function verifyProvider(id) {
       const p = findProvider(id);
-      if (!p || p.verified || p.status === 'rejected') return false;
+      if (!p || p.deleted || p.verified || p.status === 'rejected') return false;
       p.verified = true; p.status = 'verified'; p.progress = 4; p.docs = null; p.rejectReason = null;
       p.checks = Array.from(new Set((p.checks || []).concat(['ID checked'], LICENSED.includes(p.trade) ? ['Licence checked'] : [], ['Met in person'])));
       push(p.phone, "You're verified", 'Go online to start receiving nearby jobs.');
@@ -934,7 +939,8 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       }
       const words = CASE_OUTCOMES[outcome] + (outcome === 'claim_paid' ? ` (P${c.claim.amount})` : '');
       c.timeline.push({ at: now(), by: 'team', text: words + (c.note ? `. ${c.note}` : '') });
-      if (outcome !== 'not_upheld' && prov) {
+      delete c.formerProvider; // kept only while the report was open
+      if (outcome !== 'not_upheld' && prov && !prov.deleted) {
         prov.upheldCases = (prov.upheldCases || 0) + 1;
         if ((c.urgent || prov.upheldCases >= UPHELD_FOR_REVIEW) && !prov.underReview) {
           prov.underReview = true;
@@ -1024,8 +1030,25 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       };
     }
 
+    // A provider's profile goes with their account. Past jobs and reports point at the provider, so an anonymous
+    // "Former provider" entry with the same id takes its place. While a report is open, the team keeps the name and
+    // number on that report alone, and they are erased when it is resolved.
+    function removeProvider(p) {
+      p.online = false; // first, so passing on a request cannot come back to them
+      state.jobs.filter((j) => j.status === 'offered' && j.offeredTo === p.id).forEach((j) => decline(j.id, p.id, 'left FixIt'));
+      state.jobs.filter((j) => j.providerId === p.id).forEach((j) => { j.trail = []; });
+      state.cases.filter((c) => c.providerId === p.id && c.status === 'open').forEach((c) => { c.formerProvider = { name: p.name, phone: p.phone }; });
+      state.providers[state.providers.indexOf(p)] = {
+        id: p.id, name: FORMER, phone: 'deleted', trade: p.trade, deleted: true, status: 'deleted', verified: false, online: false,
+        rating: 0, ratingCount: 0, fee: null, lat: null, lng: null, checks: [], reviews: [], languages: []
+      };
+    }
+
     function deleteAccount(phone) {
       phone = norm(phone);
+      const prov = state.providers.find((p) => p.phone === phone);
+      if (prov && busy(prov.id)) return { ok: false, msg: 'You have a job in progress. Finish it, or ask the customer to cancel, then delete your account.' };
+      if (prov) removeProvider(prov);
       state.jobs.forEach((j) => {
         if (j.customerPhone === phone) {
           if (['offered', 'onway', 'unmatched'].includes(j.status)) touch(j, 'cancelled');
@@ -1035,8 +1058,9 @@ td button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1
       });
       state.cases.forEach((c) => { if (c.customerPhone === phone) { c.customerPhone = 'deleted'; c.customerName = null; c.photo = null; } });
       delete state.users[phone];
-      log({ type: 'engine', message: 'Account deleted; job pins blurred to 500 m, trails removed' });
+      log({ type: 'engine', message: prov ? 'Provider account deleted: profile, position and documents removed' : 'Account deleted; job pins blurred to 500 m, trails removed' });
       onChange();
+      return { ok: true };
     }
 
     return {

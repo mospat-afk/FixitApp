@@ -275,3 +275,58 @@ test('ads: sample ads only when asked, by audience, trade first, views counted o
   assert.ok(r.ok && r.ad.cpm === 0 && r.ad.url === null && !r.ad.sample);
   assert.ok(!e.api.addAd({ advertiser: 'X', headline: '' }).ok);
 });
+
+test('deleting a provider account removes the profile and leaves past jobs readable', () => {
+  const e = createEngine();
+  const A = e.api, K = '+26772000002', C = '74000091';
+  const rated = finishedJob(e, C, 5), unrated = finishedJob(e, '74000092', 0);
+  const waiting = A.createJob({ phone: '74000093', trade: 'Plumber', lat: -24.67, lng: 25.96, providerId: 'p1' });
+  const report = A.openCase({ jobId: rated.id, phone: C, reason: 'poor_work', details: 'The tap still drips a lot' }).case;
+  assert.deepStrictEqual(A.deleteAccount(K), { ok: true });
+  const left = A.findProvider('p1');
+  assert.strictEqual(left.name, 'Former provider');
+  assert.strictEqual(A.short(left.name), 'Former provider');
+  for (const k of ['idMasked', 'licenceNo', 'bio', 'docs']) assert.strictEqual(left[k], undefined, k + ' is gone');
+  assert.strictEqual(left.lat, null);
+  // only the open report still names them, for the team
+  const rest = JSON.stringify(Object.assign({}, e.state, { cases: [] }));
+  assert.ok(!rest.includes(K) && !rest.includes('Kabo'), 'no name or number anywhere else');
+  assert.deepStrictEqual(report.formerProvider, { name: 'Kabo Molefe', phone: K });
+  // a waiting request goes to someone else, and nobody can find or book them
+  assert.ok(waiting.offeredTo !== 'p1' && waiting.declined.includes('p1'));
+  assert.strictEqual(A.profile('p1'), null);
+  assert.ok(!A.match('Plumber', -24.67, 25.96).some((x) => x.p.id === 'p1'));
+  assert.strictEqual(A.verifyProvider('p1'), false);
+  assert.notStrictEqual(A.createJob({ phone: '74000094', trade: 'Plumber', lat: -24.67, lng: 25.96, providerId: 'p1' }).offeredTo, 'p1');
+  // customers can still finish up
+  assert.deepStrictEqual(unrated.trail, []);
+  assert.ok(A.rate(unrated.id, '74000092', 1, 'Late').ok);
+  assert.strictEqual(left.ratingCount, 0);
+  assert.strictEqual(A.exportData(C).jobs[0].provider, 'Former provider');
+  assert.ok(A.resolveCase(report.id, { outcome: 'refund' }).ok);
+  assert.ok(!JSON.stringify(e.state).includes(K) && !JSON.stringify(e.state).includes('Kabo'), 'erased once the report is settled');
+  // the number can apply again as someone new
+  const again = A.registerProvider({ phone: K, name: 'Kabo Molefe', trade: 'Painter', idNumber: '123456789' });
+  assert.ok(again.ok && again.provider.id !== 'p1' && again.provider.ratingCount === 0);
+});
+
+test('a provider cannot delete the account in the middle of a job', () => {
+  const e = createEngine();
+  const A = e.api, K = '72000002';
+  const j = A.createJob({ phone: '74000095', trade: 'Plumber', lat: -24.67, lng: 25.96, providerId: 'p1' });
+  A.accept(j.id, 'p1');
+  const r = A.deleteAccount(K);
+  assert.ok(!r.ok && /job in progress/.test(r.msg));
+  assert.strictEqual(A.findProvider('p1').name, 'Kabo Molefe', 'nothing was removed');
+  A.markDone(j.id, 'p1');
+  assert.ok(A.deleteAccount(K).ok);
+});
+
+test('an applicant can delete an application, photos included', () => {
+  const e = createEngine();
+  const A = e.api, P = '74000096', photo = 'data:image/png;base64,AAAA';
+  const { provider } = A.registerProvider({ phone: P, name: 'Neo Tester', trade: 'Painter', idNumber: '123456789', idPhoto: photo, selfie: photo });
+  assert.ok(A.deleteAccount(P).ok);
+  assert.ok(!JSON.stringify(e.state).includes('Neo Tester') && !JSON.stringify(e.state).includes(photo));
+  assert.strictEqual(A.findProvider(provider.id).status, 'deleted');
+});

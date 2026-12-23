@@ -103,12 +103,14 @@ Future<void> showMyData(BuildContext context) async {
 }
 
 Future<void> confirmDelete(BuildContext context) async {
+  final isProvider = context.read<AppState>().me?.provider != null;
   final yes = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
       title: const Text('Delete your account?'),
-      content: const Text(
-          'Your name, number and saved pins are removed. Past jobs keep only an area accurate to 500 m, so providers keep their ratings. This cannot be undone.'),
+      content: Text(isProvider
+          ? 'Your profile, Omang and licence details, ratings, reviews and position are removed, and customers can no longer find you. Past jobs show "Former provider". If a customer report is still open, our team keeps your name and number until it is settled. This cannot be undone.'
+          : 'Your name, number and saved pins are removed. Past jobs keep only an area accurate to 500 m, so providers keep their ratings. This cannot be undone.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Keep my account')),
         TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete for good', style: TextStyle(color: Brand.red))),
